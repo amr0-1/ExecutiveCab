@@ -1,0 +1,47 @@
+/* ─── Global reset + Executive Ride base tokens ──────────────────────────── */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+:root {
+  font-family:    system-ui, 'Helvetica Neue', Arial, sans-serif;
+  line-height:    1.5;
+  font-weight:    400;
+
+  /* Force dark color scheme — never allow a light OS override to bleed in */
+  color-scheme:   dark;
+  color:          rgba(255, 255, 255, 0.87);
+  background-color: #000000;
+
+  font-synthesis:               none;
+  text-rendering:               optimizeLegibility;
+  -webkit-font-smoothing:       antialiased;
+  -moz-osx-font-smoothing:      grayscale;
+}
+
+body {
+  margin:     0;
+  padding:    0;
+  /* Full viewport — do NOT use place-items:center which breaks canvas layout */
+  width:      100vw;
+  height:     100vh;
+  overflow:   hidden;
+  background: #000000;
+}
+
+/* Wipe the Vite default button styles so CommandCenter / Home CTA look correct */
+button {
+  all:    unset;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+input {
+  all:    unset;
+  box-sizing: border-box;
+}
+
+h1, h2, h3, p {
+  margin: 0;
+}

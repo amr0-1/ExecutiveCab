@@ -1,0 +1,531 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   SurgeControlCenter.css — Phase 3 · Pricing Algorithm Dashboard
+   Aesthetic: Matte Platinum sliders · Rigid snap toggles · Machined metal UI
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Panel shell ────────────────────────────────────────────────────────── */
+.scc-panel {
+  display:           flex;
+  flex-direction:    column;
+  background:        rgba(8, 8, 8, 0.82);
+  backdrop-filter:   blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border:            1px solid rgba(200, 191, 176, 0.12);
+  border-radius:     4px;
+  overflow:          hidden;
+  font-family:       'JetBrains Mono', 'Courier New', monospace;
+  color-scheme:      dark;
+
+  /* Inset machine-lathed rim */
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.60),
+    0 8px 40px rgba(0, 0, 0, 0.70);
+}
+
+/* ─── Header ─────────────────────────────────────────────────────────────── */
+.scc-header {
+  display:         flex;
+  align-items:     center;
+  justify-content: space-between;
+  padding:         18px 22px 16px;
+  background:      rgba(0, 0, 0, 0.40);
+  border-bottom:   1px solid rgba(200, 191, 176, 0.08);
+  flex-shrink:     0;
+}
+
+.scc-header__left {
+  display:    flex;
+  align-items: center;
+  gap:         12px;
+}
+
+.scc-header__icon {
+  font-size:   20px;
+  line-height: 1;
+  filter:      drop-shadow(0 0 6px rgba(255, 194, 100, 0.50));
+}
+
+.scc-header__title {
+  font-size:      11px;
+  font-weight:    700;
+  letter-spacing: 0.22em;
+  color:          rgba(255, 255, 255, 0.90);
+  margin:         0;
+  text-transform: uppercase;
+}
+
+.scc-header__sub {
+  font-size:      7.5px;
+  font-weight:    400;
+  letter-spacing: 0.18em;
+  color:          rgba(200, 191, 176, 0.40);
+  margin:         3px 0 0;
+  text-transform: uppercase;
+}
+
+.scc-header__status {
+  display:     flex;
+  align-items: center;
+  gap:         6px;
+  font-size:   7.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color:       rgba(120, 230, 140, 0.80);
+  text-transform: uppercase;
+}
+
+.scc-header__dot {
+  width:         6px;
+  height:        6px;
+  border-radius: 50%;
+  background:    #4ae86a;
+  animation:     scc-dot-pulse 2.4s ease-in-out infinite;
+  flex-shrink:   0;
+}
+
+@keyframes scc-dot-pulse {
+  0%, 100% { opacity: 1;    box-shadow: 0 0 0   0   rgba(74, 232, 106, 0.40); }
+  50%       { opacity: 0.55; box-shadow: 0 0 0  7px  rgba(74, 232, 106, 0);   }
+}
+
+/* ─── Scrollable body ─────────────────────────────────────────────────────── */
+.scc-body {
+  flex:          1;
+  overflow-y:    auto;
+  padding:       20px 22px 24px;
+  display:       flex;
+  flex-direction: column;
+  gap:           24px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(200, 191, 176, 0.18) transparent;
+}
+
+.scc-body::-webkit-scrollbar       { width: 3px; }
+.scc-body::-webkit-scrollbar-track { background: transparent; }
+.scc-body::-webkit-scrollbar-thumb { background: rgba(200, 191, 176, 0.18); border-radius: 2px; }
+
+/* ─── Section ────────────────────────────────────────────────────────────── */
+.scc-section {
+  display:        flex;
+  flex-direction: column;
+  gap:            20px;
+}
+
+.scc-section__title {
+  font-size:       7px;
+  font-weight:     700;
+  letter-spacing:  0.24em;
+  color:           rgba(200, 191, 176, 0.32);
+  text-transform:  uppercase;
+  padding-bottom:  8px;
+  border-bottom:   1px solid rgba(200, 191, 176, 0.07);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   PLATINUM SLIDER
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.scc-slider-row {
+  display:        flex;
+  flex-direction: column;
+  gap:            0;
+  position:       relative;
+}
+
+.scc-slider-row__header {
+  display:         flex;
+  justify-content: space-between;
+  align-items:     baseline;
+  margin-bottom:   10px;
+}
+
+.scc-slider-row__label {
+  font-size:       8.5px;
+  font-weight:     600;
+  letter-spacing:  0.18em;
+  color:           rgba(255, 255, 255, 0.50);
+  text-transform:  uppercase;
+  cursor:          default;
+}
+
+.scc-slider-row__value {
+  font-size:       15px;
+  font-weight:     700;
+  letter-spacing:  -0.02em;
+  font-variant-numeric: tabular-nums;
+  transition:      color 0.22s ease;
+  line-height:     1;
+}
+
+/* ── Track wrapper — carries the Platinum gradient fill ── */
+.scc-track-wrap {
+  position:      relative;
+  height:        6px;
+  border-radius: 3px;
+  overflow:      hidden;
+  /* Machined channel inset shadow */
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.80),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.04);
+  margin-bottom: 0;
+  pointer-events: none;
+  transition:    background 0.08s linear;
+}
+
+/* Bloom glow overlay — overlaid on filled portion */
+.scc-track-glow {
+  position:      absolute;
+  top:           0;
+  left:          0;
+  height:        100%;
+  background:    linear-gradient(
+    90deg,
+    rgba(200, 191, 176, 0)   0%,
+    rgba(240, 230, 210, 0.38) 70%,
+    rgba(255, 248, 230, 0.62) 100%
+  );
+  filter:        blur(2px);
+  border-radius: 3px;
+  pointer-events: none;
+  transition:    width 0.08s linear, opacity 0.15s ease;
+}
+
+/* ── Native range input — overlaid over track, handles styled ── */
+.scc-slider {
+  position:    relative;
+  width:       100%;
+  height:      6px;
+  margin-top:  -6px;    /* sit directly on track-wrap */
+  appearance:  none;
+  -webkit-appearance: none;
+  background:  transparent;
+  outline:     none;
+  cursor:      pointer;
+  z-index:     2;
+}
+
+/* Thumb — machined knob */
+.scc-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width:         18px;
+  height:        18px;
+  border-radius: 50%;
+  background:    radial-gradient(circle at 38% 32%, #f8f4ec 0%, #c8bfb0 48%, #8a847e 100%);
+  border:        1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.70),
+    0 0  10px rgba(200, 191, 176, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.30);
+  transition:
+    transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.12s ease;
+  cursor: grab;
+}
+
+.scc-slider::-moz-range-thumb {
+  width:         18px;
+  height:        18px;
+  border-radius: 50%;
+  background:    radial-gradient(circle at 38% 32%, #f8f4ec 0%, #c8bfb0 48%, #8a847e 100%);
+  border:        1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.70),
+    0 0  10px rgba(200, 191, 176, 0.28);
+  cursor: grab;
+}
+
+.scc-slider:active::-webkit-slider-thumb {
+  transform:  scale(1.18);
+  box-shadow:
+    0 3px 12px rgba(0, 0, 0, 0.80),
+    0 0   18px rgba(200, 191, 176, 0.50),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  cursor: grabbing;
+}
+
+.scc-slider:active::-moz-range-thumb {
+  transform: scale(1.18);
+  cursor: grabbing;
+}
+
+/* Surge variant — red glow on thumb when high */
+.scc-slider--surge::-webkit-slider-thumb {
+  background:  radial-gradient(circle at 38% 32%, #fff0e8 0%, #e8a060 48%, #a05030 100%);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.70),
+    0 0  12px rgba(255, 140, 60, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+/* ── Tick marks ── */
+.scc-ticks {
+  position:     relative;
+  height:       8px;
+  margin-top:   5px;
+}
+
+.scc-tick {
+  position:     absolute;
+  top:          2px;
+  width:        1px;
+  height:       4px;
+  background:   rgba(200, 191, 176, 1);
+  border-radius: 0.5px;
+  transform:    translateX(-50%);
+  transition:   opacity 0.08s linear;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SNAP TOGGLE
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.scc-toggle-row {
+  display:         flex;
+  align-items:     center;
+  justify-content: space-between;
+  gap:             16px;
+  cursor:          pointer;
+  padding:         12px 14px;
+  border-radius:   3px;
+  background:      rgba(255, 255, 255, 0.02);
+  border:          1px solid rgba(255, 255, 255, 0.04);
+  transition:      background 0.15s ease, border-color 0.15s ease;
+}
+
+.scc-toggle-row:hover {
+  background:  rgba(200, 191, 176, 0.04);
+  border-color: rgba(200, 191, 176, 0.10);
+}
+
+.scc-toggle-row__text {
+  display:        flex;
+  flex-direction: column;
+  gap:            3px;
+  flex:           1;
+  min-width:      0;
+}
+
+.scc-toggle-row__label {
+  font-size:       8.5px;
+  font-weight:     700;
+  letter-spacing:  0.16em;
+  color:           rgba(255, 255, 255, 0.70);
+  text-transform:  uppercase;
+}
+
+.scc-toggle-row__desc {
+  font-size:       7px;
+  font-weight:     400;
+  letter-spacing:  0.04em;
+  color:           rgba(200, 191, 176, 0.35);
+  line-height:     1.4;
+}
+
+/* Hide real checkbox */
+.scc-toggle__input {
+  position:  absolute;
+  opacity:   0;
+  width:     0;
+  height:    0;
+  margin:    0;
+  pointer-events: none;
+}
+
+/* ── Toggle housing ── */
+.scc-toggle {
+  flex-shrink: 0;
+  position:    relative;
+}
+
+.scc-toggle__track {
+  width:         42px;
+  height:        22px;
+  border-radius: 11px;
+  background:    rgb(22, 22, 22);
+  border:        1px solid rgba(255, 255, 255, 0.10);
+  position:      relative;
+  overflow:      hidden;
+  /* Inset rim — machined housing shadow */
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.85),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.04),
+    0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: background 0s;    /* snap — no colour fade */
+}
+
+/* Rigid snap: use step-start so the colour change is instantaneous */
+.scc-toggle--on .scc-toggle__track {
+  background:  rgba(26, 80, 40, 0.90);
+  border-color: rgba(74, 232, 106, 0.28);
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.70),
+    inset 0 -1px 2px rgba(74, 232, 106, 0.10),
+    0 0   10px rgba(74, 232, 106, 0.14),
+    0 1px 0 rgba(255, 255, 255, 0.04);
+  transition: background 0s, border-color 0s, box-shadow 0s;
+}
+
+/* ── Knob ── */
+.scc-toggle__knob {
+  position:      absolute;
+  top:           2px;
+  left:          2px;
+  width:         16px;
+  height:        16px;
+  border-radius: 50%;
+  background:    radial-gradient(circle at 38% 32%, #e8e4dc 0%, #b0a89e 55%, #706c68 100%);
+  border:        1px solid rgba(255, 255, 255, 0.18);
+
+  /* Physical weight shadow — knob sitting in housing */
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.85),
+    0 1px 2px rgba(0, 0, 0, 0.70),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.30);
+
+  /* Rigid snap — stepped transition simulates physical click */
+  transition: transform 0.06s steps(3, end);
+  will-change: transform;
+}
+
+.scc-toggle--on .scc-toggle__knob {
+  transform: translateX(20px);
+  background: radial-gradient(circle at 38% 32%, #d0f0d8 0%, #4ae86a 55%, #28804a 100%);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.75),
+    0 0   8px  rgba(74, 232, 106, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.30),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+  /* Same stepped snap on the return journey */
+  transition: transform 0.06s steps(3, end);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   FARE PREVIEW BLOCK
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.scc-preview {
+  background:  rgba(200, 191, 176, 0.04);
+  border:      1px solid rgba(200, 191, 176, 0.09);
+  border-radius: 3px;
+  padding:     14px 16px;
+}
+
+.scc-preview__title {
+  font-size:       7px;
+  font-weight:     700;
+  letter-spacing:  0.22em;
+  color:           rgba(200, 191, 176, 0.35);
+  text-transform:  uppercase;
+  display:         block;
+  margin-bottom:   12px;
+}
+
+.scc-preview__grid {
+  display:               grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap:                   1px;
+  background:            rgba(255, 255, 255, 0.04);
+  border:                1px solid rgba(255, 255, 255, 0.04);
+  border-radius:         2px;
+  overflow:              hidden;
+}
+
+.scc-preview__cell {
+  display:        flex;
+  flex-direction: column;
+  align-items:    center;
+  gap:            4px;
+  padding:        10px 8px;
+  background:     rgba(8, 8, 8, 0.60);
+}
+
+.scc-preview__dist {
+  font-size:       7px;
+  font-weight:     500;
+  letter-spacing:  0.12em;
+  color:           rgba(200, 191, 176, 0.38);
+  text-transform:  uppercase;
+}
+
+.scc-preview__fare {
+  font-size:       16px;
+  font-weight:     700;
+  letter-spacing:  -0.02em;
+  color:           rgba(200, 191, 176, 0.88);
+  font-variant-numeric: tabular-nums;
+  line-height:     1;
+}
+
+/* ─── Action buttons ─────────────────────────────────────────────────────── */
+.scc-actions {
+  display:   flex;
+  gap:       10px;
+  margin-top: 4px;
+}
+
+.scc-btn {
+  flex:            1;
+  padding:         11px 16px;
+  font-family:     inherit;
+  font-size:       8.5px;
+  font-weight:     700;
+  letter-spacing:  0.20em;
+  text-transform:  uppercase;
+  border-radius:   2px;
+  cursor:          pointer;
+  transition:      all 0.10s ease;
+  border:          none;
+  outline:         none;
+}
+
+.scc-btn:focus-visible {
+  outline: 2px solid rgba(200, 191, 176, 0.50);
+  outline-offset: 2px;
+}
+
+/* Ghost — outline only */
+.scc-btn--ghost {
+  background:  transparent;
+  color:       rgba(200, 191, 176, 0.45);
+  border:      1px solid rgba(200, 191, 176, 0.15);
+}
+
+.scc-btn--ghost:hover {
+  background:  rgba(200, 191, 176, 0.06);
+  color:       rgba(200, 191, 176, 0.70);
+  border-color: rgba(200, 191, 176, 0.28);
+}
+
+.scc-btn--ghost:active {
+  transform:   scale(0.96);
+  background:  rgba(200, 191, 176, 0.10);
+}
+
+/* Primary — Platinum filled */
+.scc-btn--primary {
+  background:  linear-gradient(180deg, #c8bfb0 0%, #9a9490 50%, #706c68 100%);
+  color:       #0a0a0a;
+  border:      1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.60),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.scc-btn--primary:hover {
+  background:  linear-gradient(180deg, #ddd5c4 0%, #b0a8a0 50%, #888480 100%);
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.65),
+    0 0   12px rgba(200, 191, 176, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.scc-btn--primary:active {
+  transform:   scale(0.97);
+  background:  linear-gradient(180deg, #a8a098 0%, #807c74 50%, #605c58 100%);
+  box-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.80),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}

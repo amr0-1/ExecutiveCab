@@ -1,0 +1,366 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   ActiveJourneyTracker — persistent bottom banner for the active ride
+   Smoked glass substrate, mechanical slot numbers, icon-only actions
+   z-index: 20 (above map, below full-screen overlays)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Root container ───────────────────────────────────────────────────────── */
+.ajt {
+  position:         fixed;
+  bottom:           0;
+  left:             0;
+  right:            0;
+  z-index:          20;
+  pointer-events:   auto;   /* re-enable: parent app-ui wrapper is pointer-events:none */
+
+  /* Smoked glass substrate */
+  background:       rgba(10, 10, 10, 0.65);
+  backdrop-filter:  blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+
+  /* Chamfered top edge — catches ambient light */
+  border-top:       1px solid rgba(255, 255, 255, 0.13);
+  border-radius:    20px 20px 0 0;
+
+  padding:          16px 20px 40px; /* bottom padding = safe area for notch phones */
+  display:          flex;
+  flex-direction:   column;
+  gap:              14px;
+
+  /* Spring snap-up entrance handled by Framer Motion */
+  transition:       transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes ajt-enter {
+  from { transform: translateY(120px); opacity: 0; }
+  to   { transform: translateY(0);     opacity: 1; }
+}
+
+/* ── Drag handle ──────────────────────────────────────────────────────────── */
+.ajt__handle {
+  width:            40px;
+  height:           4px;
+  border-radius:    999px;
+  background:       rgba(255, 255, 255, 0.18);
+  margin:           0 auto -4px;
+}
+
+/* ── Status headline ──────────────────────────────────────────────────────── */
+.ajt-status {
+  display:          flex;
+  align-items:      center;
+  gap:              10px;
+  padding:          0 2px;
+}
+
+.ajt-status__text {
+  font-family:      system-ui, sans-serif;
+  font-size:        13px;
+  font-weight:      600;
+  letter-spacing:   0.10em;
+  text-transform:   uppercase;
+  color:            rgba(200, 191, 176, 0.55);
+  white-space:      nowrap;
+}
+
+.ajt-status__text--onboard {
+  color:            rgba(200, 191, 176, 0.85);
+  font-size:        15px;
+  letter-spacing:   0.06em;
+}
+
+/* ── Slot number (mirrors TopLiveBadge) ───────────────────────────────────── */
+.ajt-slot-number {
+  display:          flex;
+  align-items:      center;
+}
+
+.ajt-slot-digit {
+  position:         relative;
+  display:          inline-block;
+  width:            0.62em;
+  height:           1.15em;
+  overflow:         hidden;
+  font-family:      'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  font-size:        28px;
+  font-weight:      700;
+  color:            rgba(255, 255, 255, 0.92);
+  letter-spacing:   -0.02em;
+}
+
+.ajt-slot-digit--static {
+  width:            auto;
+  overflow:         visible;
+}
+
+.ajt-slot-digit__face {
+  position:         absolute;
+  inset:            0;
+  display:          flex;
+  align-items:      center;
+  justify-content:  center;
+}
+
+/* Outgoing digit slides/fades out downward */
+.ajt-slot-digit__face--out {
+  animation: ajt-slot-out 0.32s ease forwards;
+}
+
+@keyframes ajt-slot-out {
+  from { transform: translateY(0);    opacity: 1; }
+  to   { transform: translateY(60%);  opacity: 0; }
+}
+
+/* Incoming digit slides/fades in from above */
+.ajt-slot-digit__face--in {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.ajt-slot-digit__face--in-active {
+  animation: ajt-slot-in 0.32s ease forwards;
+}
+
+@keyframes ajt-slot-in {
+  from { transform: translateY(-60%); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+.ajt-slot-unit {
+  font-family:      'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  font-size:        13px;
+  font-weight:      600;
+  color:            rgba(200, 191, 176, 0.55);
+  letter-spacing:   0.08em;
+  margin-left:      3px;
+  align-self:       flex-end;
+  padding-bottom:   3px;
+}
+
+/* ── Progress track ───────────────────────────────────────────────────────── */
+.ajt__progress-track {
+  height:           2px;
+  background:       rgba(255, 255, 255, 0.07);
+  border-radius:    999px;
+  overflow:         hidden;
+}
+
+.ajt__progress-fill {
+  height:           100%;
+  border-radius:    999px;
+  background:       linear-gradient(90deg, #c8bfb0, #e8e0d0, #c8bfb0);
+  background-size:  200% 100%;
+  transition:       width 1s linear;
+  animation:        ajt-progress-shimmer 2.5s linear infinite;
+}
+
+@keyframes ajt-progress-shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ── Driver identity ──────────────────────────────────────────────────────── */
+.ajt-driver {
+  display:          flex;
+  align-items:      center;
+  gap:              14px;
+}
+
+.ajt-driver__avatar {
+  position:         relative;
+  width:            46px;
+  height:           46px;
+  border-radius:    50%;
+  background:       linear-gradient(135deg, #2a2a2a, #181818);
+  border:           1px solid rgba(255, 255, 255, 0.12);
+  display:          flex;
+  align-items:      center;
+  justify-content:  center;
+  font-family:      system-ui, sans-serif;
+  font-size:        13px;
+  font-weight:      700;
+  letter-spacing:   0.06em;
+  color:            rgba(200, 191, 176, 0.80);
+  flex-shrink:      0;
+}
+
+.ajt-driver__online-dot {
+  position:         absolute;
+  bottom:           2px;
+  right:            2px;
+  width:            9px;
+  height:           9px;
+  border-radius:    50%;
+  background:       #34c759;   /* System green */
+  border:           2px solid rgba(10, 10, 10, 0.8);
+}
+
+.ajt-driver__info {
+  flex:             1;
+  display:          flex;
+  flex-direction:   column;
+  gap:              2px;
+  min-width:        0;
+}
+
+.ajt-driver__name {
+  font-family:      system-ui, sans-serif;
+  font-size:        15px;
+  font-weight:      600;
+  color:            rgba(255, 255, 255, 0.90);
+  white-space:      nowrap;
+  overflow:         hidden;
+  text-overflow:    ellipsis;
+}
+
+.ajt-driver__vehicle {
+  font-family:      system-ui, sans-serif;
+  font-size:        12px;
+  font-weight:      400;
+  color:            rgba(200, 191, 176, 0.55);
+  white-space:      nowrap;
+  overflow:         hidden;
+  text-overflow:    ellipsis;
+}
+
+.ajt-driver__plate {
+  font-family:      'JetBrains Mono', 'SF Mono', monospace;
+  font-size:        11px;
+  font-weight:      600;
+  letter-spacing:   0.10em;
+  color:            rgba(255, 255, 255, 0.30);
+}
+
+.ajt-driver__rating {
+  display:          flex;
+  align-items:      center;
+  gap:              3px;
+  flex-shrink:      0;
+}
+
+.ajt-driver__rating-star {
+  font-size:        12px;
+  color:            #c8bfb0;
+  line-height:      1;
+}
+
+.ajt-driver__rating-value {
+  font-family:      'JetBrains Mono', 'SF Mono', monospace;
+  font-size:        12px;
+  font-weight:      700;
+  color:            rgba(255, 255, 255, 0.60);
+  letter-spacing:   -0.01em;
+}
+
+/* ── Divider ──────────────────────────────────────────────────────────────── */
+.ajt__divider {
+  height:           1px;
+  background:       rgba(255, 255, 255, 0.06);
+  margin:           0 -2px;
+}
+
+/* ── Quick action row ─────────────────────────────────────────────────────── */
+.ajt__actions {
+  display:          flex;
+  gap:              10px;
+  justify-content:  space-between;
+}
+
+/* ── Icon-only action button ──────────────────────────────────────────────── */
+.ajt-action {
+  flex:             1;
+  display:          flex;
+  flex-direction:   column;
+  align-items:      center;
+  gap:              5px;
+  padding:          12px 6px 10px;
+  background:       rgba(255, 255, 255, 0.04);
+  border:           1px solid rgba(255, 255, 255, 0.08);
+  border-radius:    14px;
+  cursor:           pointer;
+  transition:       background 0.18s ease, border-color 0.18s ease, transform 0.14s ease;
+}
+
+.ajt-action:hover {
+  background:       rgba(255, 255, 255, 0.08);
+  border-color:     rgba(200, 191, 176, 0.20);
+}
+
+.ajt-action:active {
+  transform: scale(0.94);
+}
+
+/* Cancel variant — warm red tint */
+.ajt-action--cancel {
+  background:       rgba(255, 60, 40, 0.06);
+  border-color:     rgba(255, 60, 40, 0.15);
+}
+
+.ajt-action--cancel:hover {
+  background:       rgba(255, 60, 40, 0.12);
+  border-color:     rgba(255, 60, 40, 0.28);
+}
+
+.ajt-action__icon {
+  font-size:        18px;
+  line-height:      1;
+}
+
+.ajt-action__label {
+  font-family:      system-ui, sans-serif;
+  font-size:        9px;
+  font-weight:      600;
+  letter-spacing:   0.08em;
+  text-transform:   uppercase;
+  color:            rgba(255, 255, 255, 0.35);
+  white-space:      nowrap;
+}
+
+.ajt-action--cancel .ajt-action__label {
+  color:            rgba(255, 100, 80, 0.60);
+}
+
+/* ── Fare strip ───────────────────────────────────────────────────────────── */
+.ajt__fare-strip {
+  display:          flex;
+  align-items:      center;
+  gap:              10px;
+  padding:          10px 14px;
+  background:       rgba(255, 255, 255, 0.03);
+  border:           1px solid rgba(255, 255, 255, 0.06);
+  border-radius:    12px;
+}
+
+.ajt__fare-label {
+  font-family:      system-ui, sans-serif;
+  font-size:        9px;
+  font-weight:      700;
+  letter-spacing:   0.14em;
+  text-transform:   uppercase;
+  color:            rgba(200, 191, 176, 0.40);
+  flex:             1;
+}
+
+.ajt__fare-value {
+  font-family:      'JetBrains Mono', 'SF Mono', monospace;
+  font-size:        17px;
+  font-weight:      700;
+  letter-spacing:   -0.02em;
+  color:            rgba(255, 255, 255, 0.85);
+}
+
+.ajt__tier-badge {
+  font-family:      system-ui, sans-serif;
+  font-size:        9px;
+  font-weight:      700;
+  letter-spacing:   0.12em;
+  text-transform:   uppercase;
+  /* Matte platinum gradient */
+  background: linear-gradient(100deg, #c8bfb0, #e8e0d4, #b8a890);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  padding:          3px 8px;
+  border:           1px solid rgba(200, 191, 176, 0.20);
+  border-radius:    999px;
+}

@@ -1,0 +1,130 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   GlobalNavigationBar — persistent smoked-glass top bar
+   Aesthetic: Vantablack/Machined Metal, z-index 50 (sits below the home
+   screen at z:100 and is revealed as home exits)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Root shell ───────────────────────────────────────────────────────────── */
+.global-nav {
+  position:              fixed;
+  top:                   0;
+  left:                  0;
+  right:                 0;
+  /* z:101 — sits above the home screen (z:100) so links are always clickable */
+  z-index:               101;
+  height:                56px;
+
+  display:               flex;
+  align-items:           center;
+  justify-content:       space-between;
+  padding:               0 24px;
+
+  /* Smoked-glass substrate — matches CommandCenter */
+  background:            rgba(10, 10, 10, 0.65);
+  backdrop-filter:       blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+
+  /* Chamfered bottom edge — catches ambient light */
+  border-bottom:         1px solid rgba(255, 255, 255, 0.15);
+  pointer-events:        auto;   /* ensure nav buttons are always clickable */
+}
+
+/* ── Left — Brand wordmark ────────────────────────────────────────────────── */
+.global-nav__brand {
+  display:               flex;
+  align-items:           baseline;
+  gap:                   6px;
+  user-select:           none;
+  -webkit-user-select:   none;
+}
+
+.global-nav__wordmark {
+  font-size:             12px;
+  font-weight:           700;
+  letter-spacing:        0.18em;
+  text-transform:        uppercase;
+  color:                 rgba(255, 255, 255, 0.88);
+}
+
+.global-nav__wordmark-sub {
+  font-size:             9px;
+  font-weight:           500;
+  letter-spacing:        0.22em;
+  text-transform:        uppercase;
+  color:                 rgba(200, 191, 176, 0.50);
+}
+
+/* ── Center — Navigation links ───────────────────────────────────────────── */
+.global-nav__links {
+  display:               flex;
+  align-items:           center;
+  gap:                   36px;
+  list-style:            none;
+  margin:                0;
+  padding:               0;
+}
+
+.global-nav__link {
+  position:              relative;
+  font-size:             11px;
+  font-weight:           600;
+  letter-spacing:        0.12em;
+  text-transform:        uppercase;
+  text-decoration:       none;
+  padding:               8px 0;
+  cursor:                pointer;
+  /* color transitions are handled by Framer Motion's animate prop */
+}
+
+/* ── Active / hover underline (rendered via Framer Motion layoutId) ───────── */
+.global-nav__underline {
+  position:              absolute;
+  bottom:                0;
+  left:                  0;
+  right:                 0;
+  height:                1px;
+  background:            rgba(255, 255, 255, 0.90);
+  /* Glowing pure-white line */
+  box-shadow:
+    0 0 6px  rgba(255, 255, 255, 0.60),
+    0 0 14px rgba(255, 255, 255, 0.25);
+  border-radius:         999px;
+  pointer-events:        none;
+}
+
+/* ── Right — User avatar button ──────────────────────────────────────────── */
+.global-nav__right {
+  display:               flex;
+  align-items:           center;
+}
+
+.global-nav__avatar-btn {
+  width:                 34px;
+  height:                34px;
+  border-radius:         50%;
+  border:                1px solid rgba(255, 255, 255, 0.16);
+  background:            rgba(255, 255, 255, 0.05);
+  display:               flex;
+  align-items:           center;
+  justify-content:       center;
+  cursor:                pointer;
+}
+
+.global-nav__avatar-initials {
+  font-size:             10px;
+  font-weight:           700;
+  letter-spacing:        0.06em;
+  color:                 rgba(200, 191, 176, 0.80);
+  user-select:           none;
+  -webkit-user-select:   none;
+}
+
+/* ── Responsive: hide center links on narrow viewports ──────────────────── */
+@media (max-width: 599px) {
+  .global-nav__links {
+    display:             none;
+  }
+  .global-nav {
+    padding:             0 18px;
+  }
+}

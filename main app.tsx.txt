@@ -1,0 +1,124 @@
+import { useState, useCallback } from 'react';
+import './App.css';
+import Home                 from './components/Home';
+import ExecutiveMap         from './components/ExecutiveMap';
+import CommandCenter        from './components/CommandCenter';
+import TopLiveBadge         from './components/TopLiveBadge';
+import RideCarousel         from './components/RideCarousel';
+import MatchingOverlay      from './components/MatchingOverlay';
+import ActiveJourneyTracker from './components/ActiveJourneyTracker';
+import AdminPanel from './components/AdminPortal';
+
+const DEV_SHOW = true; // ← flip this on/off
+
+// ─── Application-level state machine ─────────────────────────────────────────
+//
+//  'home'        → boot landing screen (Home.jsx)
+//  'discovery'   → user enters pickup / destination (CommandCenter)
+//  'estimation'  → route confirmed; show TopLiveBadge + RideCarousel
+//  'matching'    → user confirmed a tier; driver search in progress (MatchingOverlay)
+//  'active'      → driver matched; live journey tracking (ActiveJourneyTracker)
+//
+// All backend values are mocked in local state.
+// ─────────────────────────────────────────────────────────────────────────────
+
+function mockEstimate(pickup, dropoff) {
+  const seed = ((pickup.length * 7) + (dropoff.length * 13)) % 10;
+  return {
+    etaMinutes: 4 + seed,
+    distanceKm: parseFloat((1.8 + seed * 0.3).toFixed(1)),
+  };
+}
+
+function App() {
+  // Phase drives both UI layer visibility and ExecutiveMap rendering mode
+  const [phase,        setPhase]        = useState('home');
+  const [estimate,     setEstimate]     = useState({ etaMinutes: 8, distanceKm: 2.4 });
+  const [tier,         setTier]         = useState(null);
+  const [activeDriver, setActiveDriver] = useState(null);
+
+  // ── home → discovery ─────────────────────────────────────────────────────
+  // Home.jsx calls onEnter after its fade-out animation completes (~900 ms)
+  const handleHomeEnter = useCallback(() => {
+    setPhase('discovery');
+  }, []);
+
+  // ── discovery → estimation ────────────────────────────────────────────────
+  const handleRouteConfirmed = useCallback((pickup, dropoff) => {
+    setEstimate(mockEstimate(pickup, dropoff));
+    setPhase('estimation');
+  }, []);
+
+  // ── estimation → matching ─────────────────────────────────────────────────
+  const handleRideConfirmed = useCallback((selectedTier) => {
+    setTier(selectedTier);
+    setPhase('matching');
+  }, []);
+
+  // ── matching → active  (called by MatchingOverlay once a driver is revealed)
+  const handleDriverMatched = useCallback((driver) => {
+    setActiveDriver(driver);
+    setPhase('active');
+  }, []);
+
+  // ── any phase → discovery (cancel / end ride) ─────────────────────────────
+  const handleCancel = useCallback(() => {
+    setPhase('discovery');
+    setTier(null);
+    setActiveDriver(null);
+  }, []);
+
+  return (
+    <div className="app-shell">
+
+      {/* ── Layer 0 — Full-screen Mapbox canvas ──────────────────────────── */}
+      {/* Rendered unconditionally so the map is hot when Home fades out.    */}
+      {/* Phase prop drives route drawing + vehicle animation.                */}
+      <ExecutiveMap phase={phase} activeDriver={activeDriver} />
+
+      {/* ── Layer 10 — Phase-specific booking UI ─────────────────────────── */}
+      {phase === 'discovery' && (
+        <CommandCenter onRouteConfirmed={handleRouteConfirmed} />
+      )}
+
+      {phase === 'estimation' && (
+        <>
+          <TopLiveBadge
+            etaMinutes={estimate.etaMinutes}
+            distanceKm={estimate.distanceKm}
+          />
+          <RideCarousel
+            onSelect={setTier}
+            onConfirm={handleRideConfirmed}
+          />
+        </>
+      )}
+
+      {/* ── Layer 30 — Driver matching full-screen overlay ───────────────── */}
+      {phase === 'matching' && (
+        <MatchingOverlay
+          tier={tier}
+          onCancel={handleCancel}
+          onDriverMatched={handleDriverMatched}
+        />
+      )}
+
+      {/* ── Layer 20 — Active journey bottom banner ───────────────────────── */}
+      {phase === 'active' && activeDriver && (
+        <ActiveJourneyTracker
+          driver={activeDriver}
+          tier={tier}
+          onCancel={handleCancel}
+        />
+      )}
+
+      {/* ── Layer 100 — Home screen (unmounted after fade-out) ───────────── */}
+      {phase === 'home' && (
+        <Home onEnter={handleHomeEnter} />
+      )}
+
+    </div>
+  );
+}
+
+export default App;

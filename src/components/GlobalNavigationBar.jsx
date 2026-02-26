@@ -1,0 +1,114 @@
+import { useState } from 'react';
+import { motion } from 'framer-motion';
+import './GlobalNavigationBar.css';
+
+// ─── Nav link definitions ─────────────────────────────────────────────────────
+// phase: the app phase this link navigates to (null = decorative / placeholder)
+const NAV_LINKS = [
+  { id: 'home',  label: 'Home',  phase: 'home'      },
+  { id: 'ride',  label: 'Ride',  phase: 'discovery' },
+  { id: 'fleet', label: 'Fleet', phase: 'fleet'     },
+  { id: 'admin', label: 'Admin', phase: 'admin'     },
+];
+
+// Map the current app phase to which nav link should be "active"
+function resolveActiveId(phase) {
+  if (phase === 'home') return 'home';
+  if (['discovery', 'estimation', 'matching', 'active'].includes(phase)) return 'ride';
+  if (phase === 'fleet') return 'fleet';
+  if (phase === 'admin') return 'admin';
+  return 'ride';
+}
+
+// ─── Public component ─────────────────────────────────────────────────────────
+// Props:
+//   phase       {string}              Current app phase — drives active link
+//   onNavigate  {(phase) => void}     Called when a functional link is clicked
+export default function GlobalNavigationBar({ phase, onNavigate }) {
+  const [hoveredId, setHoveredId] = useState(null);
+
+  const activeId = resolveActiveId(phase);
+  // Underline follows the hovered link; falls back to the active link when idle
+  const indicatorOwnerId = hoveredId ?? activeId;
+
+  return (
+    <motion.nav
+      className="global-nav"
+      // Slide down from above on first mount
+      initial={{ y: -20, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: 0.05 }}
+      aria-label="Primary navigation"
+    >
+
+      {/* ── Left — Brand wordmark ─────────────────────────────────────────── */}
+      <div className="global-nav__brand" aria-label="Executive Ride">
+        <span className="global-nav__wordmark">Executive</span>
+        <span className="global-nav__wordmark-sub">Ride</span>
+      </div>
+
+      {/* ── Center — Navigation links ─────────────────────────────────────── */}
+      <div className="global-nav__links" role="list">
+        {NAV_LINKS.map((link) => (
+          <motion.a
+            key={link.id}
+            role="listitem"
+            className="global-nav__link"
+            href="#"
+            // Framer Motion smoothly interpolates the color on hover / active change
+            animate={{
+              color:
+                link.id === indicatorOwnerId
+                  ? 'rgba(255, 255, 255, 0.92)'
+                  : 'rgba(255, 255, 255, 0.36)',
+            }}
+            transition={{ duration: 0.18 }}
+            onHoverStart={() => setHoveredId(link.id)}
+            onHoverEnd={() => setHoveredId(null)}
+            onClick={(e) => {
+              e.preventDefault();
+              if (link.phase) onNavigate?.(link.phase);
+            }}
+            aria-current={link.id === activeId ? 'page' : undefined}
+          >
+            {link.label}
+
+            {/*
+              Glowing underline — a single <motion.span> that lives inside
+              whichever link currently "owns" the indicator. Framer Motion's
+              layoutId causes it to smoothly interpolate its position between
+              links as indicatorOwnerId changes, creating the seamless slide.
+            */}
+            {link.id === indicatorOwnerId && (
+              <motion.span
+                layoutId="nav-active-underline"
+                className="global-nav__underline"
+                // Suppress the very-first mount pop-in; subsequent moves animate
+                initial={false}
+              />
+            )}
+          </motion.a>
+        ))}
+      </div>
+
+      {/* ── Right — User profile avatar ───────────────────────────────────── */}
+      <div className="global-nav__right">
+        <motion.button
+          className="global-nav__avatar-btn"
+          whileHover={{
+            scale: 1.07,
+            borderColor: 'rgba(200, 191, 176, 0.45)',
+            backgroundColor: 'rgba(255, 255, 255, 0.09)',
+          }}
+          whileTap={{ scale: 0.93 }}
+          transition={{ type: 'spring', stiffness: 420, damping: 26 }}
+          aria-label="User profile"
+          type="button"
+        >
+          <span className="global-nav__avatar-initials">ER</span>
+        </motion.button>
+      </div>
+
+    </motion.nav>
+  );
+}

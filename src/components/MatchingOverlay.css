@@ -1,0 +1,398 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   MatchingOverlay — full-screen driver matching UI
+   Layers above everything (z-index: 30)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Backdrop ─────────────────────────────────────────────────────────────── */
+.matching-overlay {
+  position:   fixed;
+  inset:      0;
+  z-index:    30;
+  pointer-events: auto;   /* re-enable: parent app-ui wrapper is pointer-events:none */
+  display:    flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.matching-overlay__backdrop {
+  position:   absolute;
+  inset:      0;
+  background: rgba(0, 0, 0, 0.82);
+  animation:  backdrop-fade 0.35s ease both;
+}
+
+@keyframes backdrop-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* ── Content well ─────────────────────────────────────────────────────────── */
+.matching-overlay__well {
+  position:       relative;
+  z-index:        1;
+  width:          100%;
+  max-width:      480px;
+  padding:        0 0 40px;
+  display:        flex;
+  flex-direction: column;
+  align-items:    center;
+  gap:            14px;
+}
+
+/* ── Searching status text ────────────────────────────────────────────────── */
+.matching-overlay__status-text {
+  margin:         0;
+  font-family:    system-ui, sans-serif;
+  font-size:      13px;
+  font-weight:    600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color:          rgba(200, 191, 176, 0.55);
+}
+
+/* Animated dots */
+.matching-overlay__dots {
+  display:  flex;
+  gap:      6px;
+}
+.matching-overlay__dots span {
+  width:          5px;
+  height:         5px;
+  border-radius:  50%;
+  background:     rgba(200, 191, 176, 0.50);
+  animation:      dot-bounce 1.2s ease-in-out infinite;
+}
+.matching-overlay__dots span:nth-child(2) { animation-delay: 0.18s; }
+.matching-overlay__dots span:nth-child(3) { animation-delay: 0.36s; }
+
+@keyframes dot-bounce {
+  0%, 80%, 100% { transform: translateY(0);    opacity: 0.50; }
+  40%            { transform: translateY(-6px); opacity: 1;    }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   DRIVER SKELETON with horizontal metallic shimmer sweep
+   ══════════════════════════════════════════════════════════════════════════ */
+.driver-skeleton {
+  position:       relative;
+  overflow:       hidden;         /* clip the shimmer */
+  width:          calc(100% - 40px);
+  padding:        20px 18px;
+  background:     rgba(10, 10, 10, 0.65);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border:         1px solid rgba(255, 255, 255, 0.10);
+  border-radius:  20px;
+  display:        flex;
+  flex-direction: column;
+  gap:            12px;
+}
+
+/* The shimmer pseudo-element — sweeps left→right */
+.driver-skeleton::after {
+  content:    '';
+  position:   absolute;
+  inset:      0;
+  background: linear-gradient(
+    105deg,
+    transparent             0%,
+    transparent            38%,
+    rgba(229, 228, 226, 0.07) 46%,
+    rgba(229, 228, 226, 0.14) 50%,
+    rgba(229, 228, 226, 0.07) 54%,
+    transparent            62%,
+    transparent           100%
+  );
+  animation:  shimmer-sweep 1.80s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes shimmer-sweep {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(200%);  }
+}
+
+.driver-skeleton__top {
+  display:    flex;
+  align-items: center;
+  gap:        14px;
+}
+
+.driver-skeleton__name-col {
+  flex:       1;
+  display:    flex;
+  flex-direction: column;
+  gap:        8px;
+}
+
+.driver-skeleton__bottom {
+  display:    flex;
+  gap:        10px;
+}
+
+/* ── Generic skeleton block ───────────────────────────────────────────────── */
+.skeleton-block {
+  background:      rgba(255, 255, 255, 0.07);
+  border-radius:   6px;
+}
+
+.skeleton-avatar {
+  width:           52px;
+  height:          52px;
+  border-radius:   50%;
+  flex-shrink:     0;
+}
+
+.skeleton-name-line             { height: 14px; }
+.skeleton-name-line--long       { width:  70%; }
+.skeleton-name-line--medium     { width:  42%; }
+
+.skeleton-divider-line {
+  height:          1px;
+  border-radius:   0;
+  background:      rgba(255, 255, 255, 0.06);
+}
+
+.skeleton-meta        { height: 28px; }
+.skeleton-meta--short { width:  80px; }
+.skeleton-meta--long  { flex:   1;    }
+
+.skeleton-cta {
+  height:          50px;
+  border-radius:   999px;
+  margin-top:      4px;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   DRIVER CARD — physics spring snap-in
+   ══════════════════════════════════════════════════════════════════════════ */
+.matching-overlay__card-wrap {
+  width:          100%;
+  /* Entry position — starts below viewport */
+  transform:      translateY(120px);
+  opacity:        0;
+}
+
+/* Spring snap: overshoot → settle */
+.matching-overlay__card-wrap--snapped {
+  animation: spring-snap 0.60s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes spring-snap {
+  0%   { transform: translateY(120px); opacity: 0;   }
+  60%  { transform: translateY(-10px); opacity: 1;   }   /* overshoot */
+  80%  { transform: translateY(4px);                 }   /* rebound   */
+  100% { transform: translateY(0);     opacity: 1;   }   /* settle    */
+}
+
+/* ── Card substrate ───────────────────────────────────────────────────────── */
+.driver-card {
+  width:          calc(100% - 40px);
+  margin:         0 auto;
+  padding:        22px 20px 20px;
+  background:     rgba(10, 10, 10, 0.75);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border:         1px solid rgba(255, 255, 255, 0.12);
+  border-radius:  20px;
+  display:        flex;
+  flex-direction: column;
+  gap:            14px;
+  box-shadow:
+    0 16px 48px rgba(0, 0, 0, 0.70),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* ── Header ───────────────────────────────────────────────────────────────── */
+.driver-card__header {
+  display:        flex;
+  align-items:    center;
+  gap:            14px;
+}
+
+.driver-card__avatar {
+  position:       relative;
+  width:          56px;
+  height:         56px;
+  border-radius:  50%;
+  background:     linear-gradient(135deg, #2a2a2a 0%, #1a1a1a 100%);
+  border:         1px solid rgba(229, 228, 226, 0.25);
+  display:        flex;
+  align-items:    center;
+  justify-content:center;
+  font-family:    system-ui, sans-serif;
+  font-size:      16px;
+  font-weight:    700;
+  color:          rgba(200, 191, 176, 0.90);
+  letter-spacing: 0.05em;
+  flex-shrink:    0;
+}
+
+/* Live-green online indicator */
+.driver-card__avatar-online {
+  position:       absolute;
+  bottom:         2px;
+  right:          2px;
+  width:          10px;
+  height:         10px;
+  border-radius:  50%;
+  background:     #4ade80;
+  border:         2px solid #0a0a0a;
+}
+
+.driver-card__identity {
+  display:        flex;
+  flex-direction: column;
+  gap:            3px;
+}
+
+/* ── SERIF name treatment ─────────────────────────────────────────────────── */
+.driver-card__name {
+  margin:         0;
+  font-family:    'Playfair Display', Georgia, 'Times New Roman', serif;
+  font-size:      22px;
+  font-weight:    700;
+  font-style:     normal;
+  letter-spacing: 0.01em;
+  color:          rgba(255, 255, 255, 0.95);
+  line-height:    1.1;
+}
+
+.driver-card__surname {
+  font-weight:    400;
+  color:          rgba(255, 255, 255, 0.65);
+}
+
+.driver-card__trips {
+  font-size:      10px;
+  font-weight:    500;
+  letter-spacing: 0.08em;
+  color:          rgba(255, 255, 255, 0.28);
+  text-transform: uppercase;
+  margin-top:     1px;
+}
+
+/* ── Star rating ──────────────────────────────────────────────────────────── */
+.star-rating {
+  display:        flex;
+  align-items:    center;
+  gap:            2px;
+}
+
+.star-rating__star {
+  font-size:      13px;
+  color:          rgba(255, 255, 255, 0.15);
+  line-height:    1;
+}
+.star-rating__star--full { color: #c8bfb0; }
+.star-rating__star--half { color: rgba(200, 191, 176, 0.55); }
+
+.star-rating__value {
+  font-family:    'JetBrains Mono', 'SF Mono', monospace;
+  font-size:      11px;
+  font-weight:    600;
+  color:          rgba(200, 191, 176, 0.70);
+  margin-left:    4px;
+}
+
+/* ── Divider ──────────────────────────────────────────────────────────────── */
+.driver-card__divider {
+  height:         1px;
+  background:     rgba(255, 255, 255, 0.06);
+}
+
+/* ── Vehicle row ──────────────────────────────────────────────────────────── */
+.driver-card__vehicle-row {
+  display:        flex;
+  align-items:    center;
+  justify-content:space-between;
+}
+
+.driver-card__vehicle-info {
+  display:        flex;
+  flex-direction: column;
+  gap:            3px;
+}
+
+.driver-card__vehicle-name {
+  font-size:      14px;
+  font-weight:    600;
+  color:          rgba(255, 255, 255, 0.85);
+  letter-spacing: 0.01em;
+}
+
+.driver-card__plate {
+  font-family:    'JetBrains Mono', 'SF Mono', monospace;
+  font-size:      11px;
+  font-weight:    500;
+  color:          rgba(255, 255, 255, 0.30);
+  letter-spacing: 0.10em;
+}
+
+.driver-card__tier-badge {
+  padding:        5px 12px;
+  border-radius:  999px;
+  background:     rgba(229, 228, 226, 0.08);
+  border:         1px solid rgba(229, 228, 226, 0.18);
+  font-size:      10px;
+  font-weight:    700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color:          rgba(200, 191, 176, 0.75);
+}
+
+/* ── ETA row ──────────────────────────────────────────────────────────────── */
+.driver-card__eta-row {
+  display:        flex;
+  align-items:    center;
+  justify-content:space-around;
+}
+
+.driver-card__eta-item {
+  display:        flex;
+  flex-direction: column;
+  align-items:    center;
+  gap:            2px;
+}
+
+.driver-card__eta-value {
+  font-size:      22px;
+  font-weight:    700;
+  color:          rgba(255, 255, 255, 0.92);
+  letter-spacing: -0.01em;
+}
+
+.driver-card__eta-label {
+  font-size:      10px;
+  font-weight:    500;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color:          rgba(255, 255, 255, 0.28);
+}
+
+.driver-card__eta-divider {
+  width:          1px;
+  height:         36px;
+  background:     rgba(255, 255, 255, 0.08);
+}
+
+/* ── Cancel button ────────────────────────────────────────────────────────── */
+.driver-card__cancel-btn {
+  width:          100%;
+  padding:        13px 24px;
+  border-radius:  999px;
+  background:     rgba(255, 255, 255, 0.05);
+  border:         1px solid rgba(255, 255, 255, 0.10);
+  color:          rgba(255, 255, 255, 0.50);
+  font-size:      13px;
+  font-weight:    600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor:         pointer;
+  transition:     background 160ms ease, color 160ms ease;
+}
+.driver-card__cancel-btn:hover {
+  background:     rgba(255, 60, 60, 0.10);
+  color:          rgba(255, 120, 120, 0.80);
+  border-color:   rgba(255, 60, 60, 0.20);
+}

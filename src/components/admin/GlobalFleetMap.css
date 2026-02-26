@@ -1,0 +1,206 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   GlobalFleetMap.css — Full-bleed admin map canvas + fleet marker styles
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Canvas fill ────────────────────────────────────────────────────────── */
+.fleet-map-canvas {
+  width:    100%;
+  height:   100%;
+  display:  block;
+}
+
+/* ─── Demand Heatmap toggle — HUD overlay button ─────────────────────────── */
+.heatmap-toggle {
+  position:        absolute;
+  top:             16px;
+  right:           16px;
+  z-index:         30;           /* above ActiveTripsPanel z-index:20 */
+  pointer-events:  auto;
+
+  display:         flex;
+  align-items:     center;
+  gap:             8px;
+  padding:         9px 14px;
+
+  font-family:     'JetBrains Mono', 'Courier New', monospace;
+  font-size:       8px;
+  font-weight:     700;
+  letter-spacing:  0.18em;
+  text-transform:  uppercase;
+  color:           rgba(200, 191, 176, 0.55);
+
+  background:      rgba(8, 8, 8, 0.70);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border:          1px solid rgba(200, 191, 176, 0.14);
+  border-radius:   3px;
+  cursor:          pointer;
+
+  box-shadow:
+    0 2px 14px rgba(0, 0, 0, 0.60),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+
+  transition:
+    background     0.15s ease,
+    border-color   0.15s ease,
+    color          0.15s ease,
+    box-shadow     0.15s ease;
+}
+
+.heatmap-toggle:hover {
+  background:   rgba(20, 8, 8, 0.78);
+  border-color: rgba(200, 60, 30, 0.28);
+  color:        rgba(240, 160, 80, 0.75);
+}
+
+.heatmap-toggle:focus-visible {
+  outline:        2px solid rgba(240, 160, 80, 0.50);
+  outline-offset: 2px;
+}
+
+/* Active state — heatmap is visible */
+.heatmap-toggle--active {
+  background:   rgba(30, 6, 0, 0.82);
+  border-color: rgba(240, 160, 20, 0.40);
+  color:        rgba(255, 220, 60, 0.92);
+  box-shadow:
+    0 2px 14px rgba(0, 0, 0, 0.60),
+    0 0   16px rgba(200, 60, 10, 0.18),
+    inset 0 1px 0 rgba(255, 220, 60, 0.08);
+}
+
+/* Indicator dot */
+.heatmap-toggle__dot {
+  width:         7px;
+  height:        7px;
+  border-radius: 50%;
+  flex-shrink:   0;
+  background:    rgba(200, 191, 176, 0.35);
+  transition:    background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.heatmap-toggle--active .heatmap-toggle__dot {
+  background:  #ffd43b;
+  box-shadow:  0 0 6px 2px rgba(255, 200, 20, 0.55);
+  animation:   heatmap-dot-pulse 2.0s ease-in-out infinite;
+}
+
+@keyframes heatmap-dot-pulse {
+  0%, 100% { box-shadow: 0 0  6px 2px rgba(255, 200, 20, 0.55); }
+  50%       { box-shadow: 0 0 10px 4px rgba(255, 200, 20, 0.22); }
+}
+
+.heatmap-toggle__label {
+  white-space: nowrap;
+}
+
+/* ─── Fleet marker shell ─────────────────────────────────────────────────── */
+.fleet-marker {
+  position:        relative;
+  width:           20px;
+  height:          20px;
+  display:         flex;
+  align-items:     center;
+  justify-content: center;
+  cursor:          default;
+}
+
+/* ─── Core dot ───────────────────────────────────────────────────────────── */
+.fleet-marker__core {
+  position:      relative;
+  z-index:       3;
+  border-radius: 50%;
+  transition:    transform 0.2s ease;
+}
+
+/* Idle — Champagne / Platinum */
+.fleet-marker__core--idle {
+  width:      8px;
+  height:     8px;
+  background: #c8bfb0;
+  box-shadow: 0 0 8px 1px rgba(200, 191, 176, 0.65),
+              0 0 3px     rgba(200, 191, 176, 0.90);
+}
+
+/* On-trip — Emerald green (active ride) */
+.fleet-marker__core--on-trip {
+  width:      8px;
+  height:     8px;
+  background: #4ade80;
+  box-shadow: 0 0 8px 1px rgba(74, 222, 128, 0.60),
+              0 0 3px     rgba(74, 222, 128, 0.85);
+}
+
+/* Offline — Dimmed static grey — no glow, no pulse */
+.fleet-marker--offline {
+  opacity: 0.35;
+}
+
+.fleet-marker__core--offline {
+  width:      5px;
+  height:     5px;
+  background: #585858;
+  box-shadow: none;
+}
+
+/* ─── Sonar pulse rings ──────────────────────────────────────────────────── */
+.fleet-marker__pulse {
+  position:       absolute;
+  inset:          0;
+  border-radius:  50%;
+  pointer-events: none;
+}
+
+/* Champagne pulse (idle) */
+.fleet-marker__pulse--idle {
+  background: rgba(200, 191, 176, 0.15);
+  border:     1px solid rgba(200, 191, 176, 0.32);
+  animation:  fleetPulseChampagne 2.6s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
+}
+
+/* Green pulse (on-trip) */
+.fleet-marker__pulse--on-trip {
+  background: rgba(74, 222, 128, 0.10);
+  border:     1px solid rgba(74, 222, 128, 0.28);
+  animation:  fleetPulseGreen 2.3s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
+}
+
+/* Second ring — offset by half the period */
+.fleet-marker__pulse--delay {
+  animation-delay: 1.15s;
+}
+
+@keyframes fleetPulseChampagne {
+  0%   { transform: scale(1);   opacity: 0.75; }
+  100% { transform: scale(3.4); opacity: 0;    }
+}
+
+@keyframes fleetPulseGreen {
+  0%   { transform: scale(1);   opacity: 0.75; }
+  100% { transform: scale(3.2); opacity: 0;    }
+}
+
+/* ─── Selected-driver fly-to highlight ring ─────────────────────────────── */
+.fleet-marker--selected .fleet-marker__core {
+  transform:  scale(1.5);
+}
+
+/* ─── Phase 2: 3D low-poly sedan marker ─────────────────────────────────── */
+.sedan-marker {
+  position:        relative;
+  width:           28px;
+  height:          44px;
+  display:         flex;
+  align-items:     center;
+  justify-content: center;
+  cursor:          default;
+  pointer-events:  none;
+}
+
+/* Selection highlight: amp up the drop-shadow glow */
+.sedan-marker--selected [data-sedan-rotate] {
+  filter:
+    drop-shadow(0 0 10px rgba(200, 191, 176, 1.0))
+    drop-shadow(0 0  4px rgba(255, 255, 255, 0.8))
+    drop-shadow(0 0 18px rgba(200, 191, 176, 0.55)) !important;
+}

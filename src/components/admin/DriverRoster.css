@@ -1,0 +1,209 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   DriverRoster.css — Scrollable driver list inside the Smoked Glass sidebar
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Roster container (takes all remaining sidebar height) ─────────────── */
+.roster {
+  display:        flex;
+  flex-direction: column;
+  flex:           1;
+  overflow:       hidden;
+  min-height:     0;
+}
+
+/* ─── Roster sub-header ─────────────────────────────────────────────────── */
+.roster__header {
+  padding:         14px 20px 8px;
+  flex-shrink:     0;
+  display:         flex;
+  justify-content: space-between;
+  align-items:     baseline;
+}
+
+.roster__title {
+  font-family:  'JetBrains Mono', monospace;
+  font-size:    8.5px;
+  font-weight:  600;
+  letter-spacing: 0.18em;
+  color:        rgba(255, 255, 255, 0.32);
+  text-transform: uppercase;
+}
+
+.roster__count {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      7.5px;
+  letter-spacing: 0.10em;
+  color:          rgba(200, 191, 176, 0.35);
+}
+
+/* ─── Scrollable list ───────────────────────────────────────────────────── */
+.roster__list {
+  list-style:    none;
+  margin:        0;
+  padding:       0 0 32px;
+  overflow-y:    auto;
+  flex:          1;
+  /* Thin, subtle scrollbar */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(200, 191, 176, 0.14) transparent;
+}
+
+.roster__list::-webkit-scrollbar {
+  width: 3px;
+}
+.roster__list::-webkit-scrollbar-track {
+  background: transparent;
+}
+.roster__list::-webkit-scrollbar-thumb {
+  background:    rgba(200, 191, 176, 0.14);
+  border-radius: 2px;
+}
+.roster__list::-webkit-scrollbar-thumb:hover {
+  background: rgba(200, 191, 176, 0.28);
+}
+
+/* ─── Individual roster item ────────────────────────────────────────────── */
+.roster__item {
+  display:       flex;
+  align-items:   flex-start;
+  gap:           10px;
+  padding:       9px 20px 9px 20px;
+  cursor:        pointer;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  border-left:   2px solid transparent;
+  transition:    background 0.12s ease, border-color 0.12s ease;
+  outline:       none;
+}
+
+.roster__item:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.roster__item--selected {
+  background:    rgba(200, 191, 176, 0.05);
+  border-left:   2px solid rgba(200, 191, 176, 0.50);
+  padding-left:  18px;
+}
+
+.roster__item:focus-visible {
+  outline:        1px solid rgba(200, 191, 176, 0.35);
+  outline-offset: -1px;
+}
+
+/* ─── Driver info block ─────────────────────────────────────────────────── */
+.roster__item-info {
+  display:    flex;
+  flex-direction: column;
+  gap:        2px;
+  min-width:  0;
+  flex:       1;
+}
+
+/* Driver name — premium serif */
+.roster__item-name {
+  font-family:    'Cormorant Garamond', 'Georgia', serif;
+  font-size:      14px;
+  font-weight:    600;
+  line-height:    1.2;
+  color:          rgba(255, 255, 255, 0.88);
+  white-space:    nowrap;
+  overflow:       hidden;
+  text-overflow:  ellipsis;
+}
+
+/* Vehicle model — monospace data field */
+.roster__item-vehicle {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      9px;
+  font-weight:    400;
+  letter-spacing: 0.04em;
+  color:          rgba(255, 255, 255, 0.38);
+  white-space:    nowrap;
+  overflow:       hidden;
+  text-overflow:  ellipsis;
+}
+
+/* License plate — de-emphasised coordinate-style data */
+.roster__item-plate {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      8px;
+  font-weight:    400;
+  letter-spacing: 0.10em;
+  color:          rgba(200, 191, 176, 0.25);
+}
+
+/* ─── Status indicator dot ──────────────────────────────────────────────── */
+.roster-dot {
+  position:        relative;
+  flex-shrink:     0;
+  width:           16px;
+  height:          16px;
+  display:         flex;
+  align-items:     center;
+  justify-content: center;
+  margin-top:      3px;
+}
+
+.roster-dot__core {
+  position:      relative;
+  z-index:       2;
+  border-radius: 50%;
+}
+
+/* Idle — Champagne */
+.roster-dot--idle .roster-dot__core {
+  width:      7px;
+  height:     7px;
+  background: #c8bfb0;
+  box-shadow: 0 0 5px rgba(200, 191, 176, 0.60);
+}
+
+/* On-trip — Emerald */
+.roster-dot--on-trip .roster-dot__core {
+  width:      7px;
+  height:     7px;
+  background: #4ade80;
+  box-shadow: 0 0 5px rgba(74, 222, 128, 0.60);
+}
+
+/* Offline — Muted grey */
+.roster-dot--offline .roster-dot__core {
+  width:      5px;
+  height:     5px;
+  background: #404040;
+  box-shadow: none;
+}
+
+/* Pulse rings on the dot */
+.roster-dot__pulse {
+  position:       absolute;
+  inset:          0;
+  border-radius:  50%;
+  pointer-events: none;
+}
+
+.roster-dot--idle .roster-dot__pulse {
+  background: rgba(200, 191, 176, 0.12);
+  border:     1px solid rgba(200, 191, 176, 0.26);
+  animation:  rosterPulseChampagne 3.0s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
+}
+
+.roster-dot--on-trip .roster-dot__pulse {
+  background: rgba(74, 222, 128, 0.10);
+  border:     1px solid rgba(74, 222, 128, 0.24);
+  animation:  rosterPulseGreen 2.8s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
+}
+
+.roster-dot__pulse--delay {
+  animation-delay: 1.4s;
+}
+
+@keyframes rosterPulseChampagne {
+  0%   { transform: scale(1);   opacity: 0.60; }
+  100% { transform: scale(2.6); opacity: 0;    }
+}
+
+@keyframes rosterPulseGreen {
+  0%   { transform: scale(1);   opacity: 0.60; }
+  100% { transform: scale(2.6); opacity: 0;    }
+}

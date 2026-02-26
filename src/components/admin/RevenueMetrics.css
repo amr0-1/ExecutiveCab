@@ -1,0 +1,314 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   RevenueMetrics.css — Phase 3 · Admin Revenue Dashboard
+   Aesthetic: Slot-machine live roll · Machined metal KPI cards
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Panel shell ────────────────────────────────────────────────────────── */
+.rm-panel {
+  display:           flex;
+  flex-direction:    column;
+  gap:               0;
+  background:        rgba(8, 8, 8, 0.80);
+  backdrop-filter:   blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border:            1px solid rgba(200, 191, 176, 0.10);
+  border-radius:     4px;
+  overflow:          hidden;
+  font-family:       'JetBrains Mono', 'Courier New', monospace;
+  color-scheme:      dark;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 8px 40px rgba(0, 0, 0, 0.65);
+}
+
+/* ─── Header ─────────────────────────────────────────────────────────────── */
+.rm-header {
+  padding:         14px 20px 12px;
+  background:      rgba(0, 0, 0, 0.38);
+  border-bottom:   1px solid rgba(200, 191, 176, 0.07);
+  flex-shrink:     0;
+}
+
+.rm-header__eyebrow {
+  font-size:       7px;
+  font-weight:     600;
+  letter-spacing:  0.22em;
+  color:           rgba(200, 191, 176, 0.30);
+  text-transform:  uppercase;
+  display:         block;
+  margin-bottom:   3px;
+}
+
+.rm-header__title {
+  font-size:       10px;
+  font-weight:     700;
+  letter-spacing:  0.24em;
+  color:           rgba(255, 255, 255, 0.80);
+  margin:          0;
+  text-transform:  uppercase;
+}
+
+/* ─── KPI grid ───────────────────────────────────────────────────────────── */
+.rm-grid {
+  display:               grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows:    auto auto;
+  gap:                   1px;
+  background:            rgba(255, 255, 255, 0.04);
+}
+
+/* ─── KPI card ───────────────────────────────────────────────────────────── */
+.rm-card {
+  background:      #090909;
+  padding:         16px 18px 14px;
+  display:         flex;
+  flex-direction:  column;
+  gap:             8px;
+  position:        relative;
+  overflow:        hidden;
+}
+
+/* Revenue card spans both columns */
+.rm-card--revenue {
+  grid-column: 1 / -1;
+  background:  radial-gradient(ellipse at 18% 55%, rgba(200,191,176,0.05) 0%, transparent 65%), #090909;
+}
+
+/* Surge high accent */
+.rm-card--surge-high {
+  background:  radial-gradient(ellipse at 15% 50%, rgba(255,72,40,0.06) 0%, transparent 60%), #090909;
+}
+
+/* Surge medium accent */
+.rm-card--surge-med {
+  background:  radial-gradient(ellipse at 15% 50%, rgba(255,194,100,0.05) 0%, transparent 60%), #090909;
+}
+
+/* Rides card */
+.rm-card--rides {
+  background:  radial-gradient(ellipse at 85% 50%, rgba(74,232,106,0.04) 0%, transparent 60%), #090909;
+}
+
+/* Card decor — top edge line */
+.rm-card::before {
+  content:    '';
+  position:   absolute;
+  top:        0;
+  left:       0;
+  right:      0;
+  height:     1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(200, 191, 176, 0.12) 30%,
+    rgba(200, 191, 176, 0.12) 70%,
+    transparent 100%
+  );
+}
+
+.rm-card--revenue::before {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(200, 191, 176, 0.28) 20%,
+    rgba(248, 240, 224, 0.35) 50%,
+    rgba(200, 191, 176, 0.28) 80%,
+    transparent 100%
+  );
+}
+
+/* ── Card header ── */
+.rm-card__header {
+  display:         flex;
+  align-items:     center;
+  justify-content: space-between;
+  gap:             8px;
+}
+
+.rm-card__label {
+  font-size:       7px;
+  font-weight:     700;
+  letter-spacing:  0.20em;
+  color:           rgba(200, 191, 176, 0.32);
+  text-transform:  uppercase;
+}
+
+.rm-card__badge {
+  font-size:       6.5px;
+  font-weight:     700;
+  letter-spacing:  0.18em;
+  color:           rgba(74, 232, 106, 0.72);
+  text-transform:  uppercase;
+  padding:         2px 5px;
+  border:          1px solid rgba(74, 232, 106, 0.20);
+  border-radius:   2px;
+  line-height:     1.4;
+}
+
+/* ── Card body ── */
+.rm-card__body {
+  display:     flex;
+  align-items: baseline;
+  gap:         6px;
+}
+
+/* ─── Surge zone count ───────────────────────────────────────────────────── */
+.rm-surge-count {
+  font-size:       36px;
+  font-weight:     700;
+  color:           rgba(200, 191, 176, 0.88);
+  letter-spacing:  -0.04em;
+  line-height:     1;
+  font-variant-numeric: tabular-nums;
+}
+
+.rm-surge-unit {
+  font-size:       8px;
+  font-weight:     500;
+  letter-spacing:  0.10em;
+  color:           rgba(200, 191, 176, 0.30);
+  text-transform:  uppercase;
+  align-self:      center;
+}
+
+.rm-card--surge-high .rm-surge-count { color: rgba(255, 90, 50, 0.90); }
+.rm-card--surge-med  .rm-surge-count { color: rgba(255, 194, 100, 0.88); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SLOT MACHINE ROLLING DIGITS
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.rm-rolling-number {
+  display:     flex;
+  align-items: baseline;
+}
+
+/* ── Prefix / suffix labels ── */
+.rm-rolling-prefix,
+.rm-rolling-suffix {
+  font-size:       18px;
+  font-weight:     500;
+  color:           rgba(200, 191, 176, 0.50);
+  align-self:      flex-end;
+  padding-bottom:  1px;
+  letter-spacing:  0;
+}
+
+.rm-rolling-prefix {
+  margin-right: 2px;
+}
+
+/* ── Digit clip window ── */
+.rm-slot-digit {
+  position:     relative;
+  display:      inline-block;
+  overflow:     hidden;
+  line-height:  1;
+  font-variant-numeric: tabular-nums;
+  color:        rgba(255, 255, 255, 0.92);
+}
+
+/* Large  — used for Revenue */
+.rm-slot-digit--lg {
+  width:       0.65em;
+  height:      1.1em;
+  font-size:   32px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+/* Medium — used for Completed Rides */
+.rm-slot-digit--md {
+  width:       0.65em;
+  height:      1.15em;
+  font-size:   28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.rm-slot-digit--static {
+  overflow: visible;
+  width:    auto;
+}
+
+/* ── Faces ── */
+.rm-slot-face {
+  position:   absolute;
+  left:       0;
+  width:      100%;
+  text-align: center;
+  will-change: transform, opacity;
+}
+
+/* Resting — visible, centered */
+.rm-slot-face--in {
+  top:     0;
+  opacity: 1;
+}
+
+/* ── Large (revenue) entrance: drop in from above with weighted overshoot ── */
+.rm-slot-face--in-active-lg {
+  animation: rm-enter-lg 0.38s cubic-bezier(0.16, 1.16, 0.40, 1) both;
+}
+
+/* ── Medium (rides) entrance: crisp lighter snap ── */
+.rm-slot-face--in-active-md {
+  animation: rm-enter-md 0.30s cubic-bezier(0.22, 1.0, 0.36, 1) both;
+}
+
+/* Outgoing — rolls downward off screen */
+.rm-slot-face--out-lg {
+  animation: rm-exit-lg 0.32s cubic-bezier(0.55, 0, 1, 0.45) both;
+}
+
+.rm-slot-face--out-md {
+  animation: rm-exit-md 0.26s cubic-bezier(0.55, 0, 1, 0.45) both;
+}
+
+@keyframes rm-enter-lg {
+  from { transform: translateY(-115%); opacity: 0;    }
+  75%  { transform: translateY(4%);    opacity: 1;    }   /* overshoots — physical weight */
+  to   { transform: translateY(0);     opacity: 1;    }
+}
+
+@keyframes rm-exit-lg {
+  from { transform: translateY(0);     opacity: 1;    }
+  to   { transform: translateY(115%);  opacity: 0;    }
+}
+
+@keyframes rm-enter-md {
+  from { transform: translateY(-110%); opacity: 0;    }
+  to   { transform: translateY(0);     opacity: 1;    }
+}
+
+@keyframes rm-exit-md {
+  from { transform: translateY(0);     opacity: 1;    }
+  to   { transform: translateY(110%);  opacity: 0;    }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   REVENUE SPARK BAR
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.rm-spark {
+  display:         flex;
+  align-items:     flex-end;
+  gap:             3px;
+  height:          28px;
+  padding:         0 20px 10px;
+  background:      rgba(0, 0, 0, 0.28);
+  border-top:      1px solid rgba(200, 191, 176, 0.05);
+}
+
+.rm-spark__bar {
+  flex:            1;
+  border-radius:   1px 1px 0 0;
+  background:      linear-gradient(
+    180deg,
+    rgba(248, 240, 224, 0.85) 0%,
+    rgba(200, 191, 176, 0.55) 100%
+  );
+  min-height:      2px;
+  transition:      height 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
