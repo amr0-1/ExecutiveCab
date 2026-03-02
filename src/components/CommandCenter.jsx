@@ -157,7 +157,7 @@ const S = {
 };
 
 // ─── Spring presets ──────────────────────────────────────────────────────────
-const SPRING_SHEET = { type: 'spring', stiffness: 280, damping: 28 };
+const SPRING_SHEET = { type: 'spring', damping: 25, stiffness: 120, mass: 1.2 };
 const SPRING_BTN   = { type: 'spring', stiffness: 420, damping: 26 };
 
 // Props:

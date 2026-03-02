@@ -18,6 +18,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { useState, useCallback } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import './AdminPortal.css';
 import GlobalFleetMap       from './GlobalFleetMap';
 import DriverRoster         from './DriverRoster';
@@ -49,17 +50,20 @@ function TabBar({ active, onChange }) {
   return (
     <nav className="admin-tab-bar" aria-label="Dashboard views">
       {TABS.map((tab) => (
-        <button
+        <motion.button
           key={tab.id}
           type="button"
           className={`admin-tab${active === tab.id ? ' admin-tab--active' : ''}`}
           onClick={() => onChange(tab.id)}
           aria-pressed={active === tab.id}
           aria-label={`Switch to ${tab.label}`}
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          transition={{ type: 'spring', stiffness: 420, damping: 26 }}
         >
           <span className="admin-tab__icon" aria-hidden="true">{tab.icon}</span>
           <span className="admin-tab__label">{tab.label}</span>
-        </button>
+        </motion.button>
       ))}
     </nav>
   );
@@ -112,7 +116,12 @@ export default function AdminPortal() {
   }, []);
 
   return (
-    <div className="admin-shell">
+    <motion.div
+      className="admin-shell"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+    >
 
       {/* ── Smoked Glass Sidebar ─────────────────────────────────────── */}
       <aside className="admin-sidebar" aria-label="Admin navigation panel">
@@ -186,21 +195,39 @@ export default function AdminPortal() {
         </main>
 
         {/* ── REVENUE tab ───────────────────────────────────────────── */}
-        {activeTab === 'revenue' && (
-          <div className="admin-dashboard-view" aria-label="Revenue metrics">
-            <RevenueMetrics />
-          </div>
-        )}
+        <AnimatePresence mode="wait">
+          {activeTab === 'revenue' && (
+            <motion.div
+              key="revenue"
+              className="admin-dashboard-view"
+              aria-label="Revenue metrics"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <RevenueMetrics />
+            </motion.div>
+          )}
 
-        {/* ── SURGE tab ─────────────────────────────────────────────── */}
-        {activeTab === 'surge' && (
-          <div className="admin-dashboard-view" aria-label="Surge control center">
-            <SurgeControlCenter />
-          </div>
-        )}
+          {/* ── SURGE tab ─────────────────────────────────────────────────── */}
+          {activeTab === 'surge' && (
+            <motion.div
+              key="surge"
+              className="admin-dashboard-view"
+              aria-label="Surge control center"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <SurgeControlCenter />
+            </motion.div>
+          )}
+        </AnimatePresence>
 
       </div>
 
-    </div>
+    </motion.div>
   );
 }

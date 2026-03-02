@@ -10,6 +10,7 @@ import MatchingOverlay       from './components/MatchingOverlay';
 import ActiveJourneyTracker  from './components/ActiveJourneyTracker';
 import GlobalNavigationBar   from './components/GlobalNavigationBar';
 import AdminPanel            from './components/admin/AdminPortal';
+import UserProfile           from './components/UserProfile';
 
 const DEV_SHOW =false; // ← set true to preview AdminPanel
 
@@ -39,6 +40,7 @@ function App() {
   const [estimate,     setEstimate]     = useState({ etaMinutes: 8, distanceKm: 2.4 });
   const [tier,         setTier]         = useState(null);
   const [activeDriver, setActiveDriver] = useState(null);
+  const [vehicleCoords, setVehicleCoords] = useState({ current: null, next: null });
 
   // ── home → discovery ─────────────────────────────────────────────────────
   const handleHomeEnter = useCallback(() => {
@@ -90,7 +92,7 @@ function App() {
       <GlobalNavigationBar phase={phase} onNavigate={handleNavigate} />
 
       {/* ── Layer 0 — Full-screen Mapbox canvas ──────────────────────────── */}
-      <ExecutiveMap phase={phase} activeDriver={activeDriver} />
+      <ExecutiveMap phase={phase} activeDriver={activeDriver} onVehicleMove={setVehicleCoords} />
 
       {/* ── Cinematic page-transition layer ──────────────────────────────── */}
       {/*                                                                      */}
@@ -101,7 +103,7 @@ function App() {
       {/* Home manages its own 900 ms CSS exit animation; after that,          */}
       {/* onEnter fires → phase changes → AnimatePresence unmounts the home    */}
       {/* wrapper while simultaneously mounting + animating in the app-ui.    */}
-      <AnimatePresence>
+      <AnimatePresence mode="wait">
 
         {phase === 'home' ? (
           // ── Home screen ─────────────────────────────────────────────────
@@ -129,7 +131,8 @@ function App() {
             key="app-ui"
             initial={{ scale: 0.98, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
             style={{ position: 'absolute', inset: 0, zIndex: 10, pointerEvents: 'none' }}
           >
 
@@ -166,6 +169,8 @@ function App() {
                 driver={activeDriver}
                 tier={tier}
                 onCancel={handleCancel}
+                currentCoord={vehicleCoords.current}
+                nextCoord={vehicleCoords.next}
               />
             )}
 
@@ -173,6 +178,13 @@ function App() {
             {(phase === 'fleet' || phase === 'admin') && (
               <AdminPanel />
             )}
+
+            {/* ── User profile overlay ──────────────────────────────────── */}
+            <AnimatePresence>
+              {phase === 'profile' && (
+                <UserProfile onClose={() => handleNavigate('discovery')} />
+              )}
+            </AnimatePresence>
 
           </motion.div>
         )}

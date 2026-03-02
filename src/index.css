@@ -1,3 +1,18 @@
+@import "tailwindcss";
+
+/* ─── Tailwind custom theme ───────────────────────────────────────────────── */
+@theme {
+  --color-vanta: #000000;
+  --color-charcoal: #0A0A0A;
+  --color-obsidian: #111111;
+  --color-platinum: #E5E4E2;
+  --color-champagne: #F7E7CE;
+  --color-smoke: rgba(0, 0, 0, 0.65);
+  --font-sans: 'Inter', system-ui, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  --font-display: 'Playfair Display', Georgia, serif;
+}
+
 /* ─── Global reset + Executive Ride base tokens ──────────────────────────── */
 
 *, *::before, *::after {

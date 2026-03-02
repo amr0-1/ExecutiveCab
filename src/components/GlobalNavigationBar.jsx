@@ -104,6 +104,10 @@ export default function GlobalNavigationBar({ phase, onNavigate }) {
           transition={{ type: 'spring', stiffness: 420, damping: 26 }}
           aria-label="User profile"
           type="button"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigate?.('profile');
+          }}
         >
           <span className="global-nav__avatar-initials">ER</span>
         </motion.button>

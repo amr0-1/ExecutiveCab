@@ -1,188 +1,60 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   Home — Full-screen landing / boot screen
-   Pure vantablack ground with cinematic fade-in + fade-out mechanics
+   Home / Landing — Minimal CSS for non-Tailwind animations
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ── Root shell ───────────────────────────────────────────────────────────── */
-.home {
-  position:   fixed;
-  inset:      0;
-  z-index:    100;            /* above everything — map, overlays, banners */
-  background: #000000;
-  display:    flex;
-  align-items: center;
-  justify-content: center;
-
-  /* Entrance: components start invisible, transition to visible */
+.landing-root {
   opacity: 0;
   transition: opacity 0.75s cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Smooth scrolling */
+  scroll-behavior: smooth;
+
+  /* Custom scrollbar — matches vantablack theme */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(229, 228, 226, 0.12) transparent;
 }
 
-/* Triggered one rAF after mount */
-.home--visible {
+.landing-root::-webkit-scrollbar {
+  width: 4px;
+}
+
+.landing-root::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.landing-root::-webkit-scrollbar-thumb {
+  background: rgba(229, 228, 226, 0.12);
+  border-radius: 999px;
+}
+
+.landing-root--visible {
   opacity: 1;
 }
 
-/* Full-screen cinematic fade-out */
-.home--exiting {
-  animation: home-exit-fade 0.9s cubic-bezier(0.4, 0, 1, 1) forwards;
-}
-
-@keyframes home-exit-fade {
-  0%   { opacity: 1; transform: scale(1);       }
-  60%  { opacity: 1; transform: scale(1.00);    }  /* hold */
-  100% { opacity: 0; transform: scale(1.03);    }  /* subtle push-in */
-}
-
-/* ── Grain texture overlay using CSS noise ────────────────────────────────── */
-.home__grain {
-  position:   absolute;
-  inset:      0;
-  pointer-events: none;
-  /* Subtle film-grain via repeated SVG noise */
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
-  background-size: 180px 180px;
-  opacity: 0.6;
-}
-
-/* ── Stage — the vertical stack ──────────────────────────────────────────── */
-.home__stage {
-  display:        flex;
-  flex-direction: column;
-  align-items:    center;
-  gap:            28px;
-  padding:        0 24px;
-  text-align:     center;
-  /* Stagger each child's entrance via animation-delay */
-}
-
-/* ── Chamfer rules ────────────────────────────────────────────────────────── */
-.home__chamfer {
-  width:      120px;
-  height:     1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(200, 191, 176, 0.35) 30%,
-    rgba(229, 228, 226, 0.55) 50%,
-    rgba(200, 191, 176, 0.35) 70%,
-    transparent
-  );
-  animation: chamfer-enter 1.2s ease both;
-}
-
-.home__chamfer--top    { animation-delay: 0.15s; }
-.home__chamfer--bottom { animation-delay: 0.45s; }
-
-@keyframes chamfer-enter {
-  from { opacity: 0; transform: scaleX(0.3); }
-  to   { opacity: 1; transform: scaleX(1);   }
-}
-
-/* ── Logotype ─────────────────────────────────────────────────────────────── */
-.home-logotype {
-  display:        flex;
-  flex-direction: column;
-  align-items:    center;
-  gap:            4px;
-  animation:      logotype-enter 1.1s cubic-bezier(0.2, 0, 0, 1) 0.2s both;
-}
-
-@keyframes logotype-enter {
-  from { opacity: 0; transform: translateY(18px); }
-  to   { opacity: 1; transform: translateY(0);    }
-}
-
-.home-logotype__rule {
-  display:    none; /* rules handled by home__chamfer above */
-}
-
-.home-logotype__wordmark {
-  font-family:    'SF Pro Display', 'Helvetica Neue', 'Arial', sans-serif;
-  font-size:      clamp(38px, 10vw, 72px);
-  font-weight:    800;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  /* Matte Platinum / Brushed-gold gradient — face of the letterforms */
-  background: linear-gradient(
-    165deg,
-    #e8e4df  0%,
-    #c8bfb0  25%,
-    #f0ece6  45%,
-    #b8a99a  62%,
-    #d4cdc4  78%,
-    #f2efe9  100%
-  );
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  /* Subtle emboss shadow that makes it read as machined metal */
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6));
-  line-height: 1;
-}
-
-.home-logotype__sub {
-  font-family:    'SF Pro Display', 'Helvetica Neue', 'Arial', sans-serif;
-  font-size:      clamp(11px, 2.5vw, 16px);
-  font-weight:    300;
-  letter-spacing: 0.68em;
-  text-transform: uppercase;
-  color:          rgba(200, 191, 176, 0.50);
-  padding-left:   0.68em; /* optical indent due to letter-spacing */
-}
-
-/* ── Tagline ──────────────────────────────────────────────────────────────── */
-.home__tagline {
-  margin:         0;
-  font-family:    'SF Pro Text', 'Helvetica Neue', 'Arial', sans-serif;
-  font-size:      clamp(13px, 2vw, 16px);
-  font-weight:    300;
-  letter-spacing: 0.04em;
-  color:          rgba(255, 255, 255, 0.28);
-  animation:      tagline-enter 1.2s ease 0.5s both;
-}
-
-.home__tagline-em {
-  color: rgba(200, 191, 176, 0.50);
-}
-
-@keyframes tagline-enter {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+/* ── Glint sweep keyframe (reused on CTA buttons) ────────────────────────── */
+@keyframes glint-sweep {
+  0%, 70%  { transform: translateX(0);     opacity: 0; }
+  72%      { opacity: 1; }
+  84%      { transform: translateX(460%);  opacity: 0; }
+  100%     { transform: translateX(460%);  opacity: 0; }
 }
 
 /* ── CTA button ───────────────────────────────────────────────────────────── */
 .home__cta {
   position:       relative;
-  overflow:       hidden;         /* clips the glint sweep */
+  overflow:       hidden;         
   margin-top:     8px;
   padding:        0;
-  width:          clamp(200px, 60vw, 280px);
+  width:          clamp(180px, 50vw, 240px); /* Slightly narrower to match the refined look */
   height:         54px;
-  border:         none;
+  background:     transparent; /* Removes the solid metallic gradient */
+  border:         1px solid rgba(223, 208, 184, 0.4); /* Subtle champagne boundary */
   border-radius:  999px;
   cursor:         pointer;
   outline:        none;
-
-  /* Matte Platinum → Brushed Gold gradient — same as requested */
-  background: linear-gradient(
-    100deg,
-    #c8bfb0  0%,
-    #e8e0d4  28%,
-    #d4c9b8  50%,
-    #b8a890  72%,
-    #e0d8cc  100%
-  );
-
-  /* Engraved ring */
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.18),
-    0 8px 32px rgba(0, 0, 0, 0.60),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.20);
-
-  transition: transform 0.18s ease, box-shadow 0.18s ease;
-  animation: cta-enter 1.0s cubic-bezier(0.34, 1.56, 0.64, 1) 0.72s both;
+  transition:     all 0.3s ease;
+  animation:      cta-enter 1.0s cubic-bezier(0.34, 1.56, 0.64, 1) 0.72s both;
 }
 
 @keyframes cta-enter {
@@ -191,12 +63,10 @@
 }
 
 .home__cta:hover {
-  transform:  translateY(-2px) scale(1.01);
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.24),
-    0 14px 40px rgba(0, 0, 0, 0.70),
-    inset 0 1px 0 rgba(255, 255, 255, 0.34),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.20);
+  transform:    translateY(-2px) scale(1.01);
+  border-color: rgba(223, 208, 184, 0.9); /* Brightens the champagne border on hover */
+  background:   rgba(223, 208, 184, 0.05); /* Adds a very faint champagne glow inside */
+  box-shadow:   0 8px 24px rgba(0, 0, 0, 0.6);
 }
 
 .home__cta:active {
@@ -208,14 +78,13 @@
   z-index:        1;
   font-family:    'SF Pro Display', 'Helvetica Neue', 'Arial', sans-serif;
   font-size:      13px;
-  font-weight:    700;
+  font-weight:    500; /* Dropped from 700 to match the lighter, outlined style */
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  /* Dark text to read on the light gradient */
-  color:          rgba(10, 8, 6, 0.85);
+  color:          #dfd0b8; /* Champagne text color to match the border */
 }
 
-/* Single-pass glint sweep on hover */
+/* Toned-down single-pass glint sweep for the transparent button */
 .home__cta-glint {
   position:   absolute;
   top:        0;
@@ -225,7 +94,7 @@
   background: linear-gradient(
     105deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.28) 50%,
+    rgba(223, 208, 184, 0.15) 50%, /* Subtle champagne glint instead of bright white */
     transparent 100%
   );
   animation: glint-sweep 3.5s ease-in-out 1.4s infinite;
@@ -237,16 +106,4 @@
   72%       { opacity: 1; }
   84%       { transform: translateX(460%); opacity: 0; }
   100%      { transform: translateX(460%); opacity: 0; }
-}
-
-/* ── Version stamp ────────────────────────────────────────────────────────── */
-.home__version {
-  font-family:    'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
-  font-size:      10px;
-  font-weight:    500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color:          rgba(255, 255, 255, 0.12);
-  animation: tagline-enter 1.2s ease 1.0s both;
-  margin-top:     -12px;
 }

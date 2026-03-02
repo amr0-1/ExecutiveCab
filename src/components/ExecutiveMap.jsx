@@ -91,6 +91,19 @@ function lerpCoord([lng1, lat1], [lng2, lat2], t) {
   return [lerp(lng1, lng2, t), lerp(lat1, lat2, t)];
 }
 
+/**
+ * calcMercatorBearing — heading from `currentCoord` → `nextCoord` using
+ * Mercator-projected coordinates.  Returns raw radians from Math.atan2(dy, dx).
+ * The +π/2 alignment offset is applied in the transformation matrix.
+ */
+function calcMercatorBearing(currentCoord, nextCoord) {
+  const cur = maplibregl.MercatorCoordinate.fromLngLat(currentCoord);
+  const nxt = maplibregl.MercatorCoordinate.fromLngLat(nextCoord);
+  const dx = nxt.x - cur.x;
+  const dy = nxt.y - cur.y;
+  return Math.atan2(dy, dx);
+}
+
 // ─── Three.js Custom Layer Factory ───────────────────────────────────────────
 //
 //  Returns a MapLibre CustomLayerInterface object that:
@@ -106,10 +119,17 @@ function lerpCoord([lng1, lat1], [lng2, lat2], t) {
 //  rAF animation loop calls without touching React state (no re-renders).
 // ─────────────────────────────────────────────────────────────────────────────
 function createVehicleLayer(initialCoords) {
+  // ── Scale directives ─────────────────────────────────────────────────────
+  // Confirm State: large, static, premium display
+  // Active State:  smaller, route-aligned tracker
+  const SCALE_CONFIRM = 120;
+  const SCALE_ACTIVE  = 50;
+
   // Internal mutable state — updated each animation frame from outside
   const state = {
-    coords:     [...initialCoords],  // [lng, lat]
-    bearingRad: 0,                   // radians, 0 = north, increases clockwise
+    coords:     [...initialCoords],
+    bearingRad: 0,
+    scaleMode:  'confirm',   // 'confirm' | 'active'
   };
 
   // Three.js objects — populated in onAdd
@@ -119,20 +139,8 @@ function createVehicleLayer(initialCoords) {
   let vehicleModel  = null;
   let mapRef_       = null;
 
-  // Mercator scale factor at the equator: 1 Mercator unit ≡ circumference of
-  // the Earth (2π r).  We need to convert metres → Mercator for model scaling.
-  const MERCATOR_CIRCUMFERENCE = 2 * Math.PI * 6378137;
-
-  // normFactor_ maps raw model units → metres (set once in onAdd after GLB loads)
+  // normFactor_ normalises raw model units → metres (set once after GLB loads)
   let normFactor_ = 1;
-
-  // ── Model forward-axis offset ────────────────────────────────────────────
-  // GLTF models are not always exported with their front bumper facing +Z.
-  // Math.PI  → model was exported nose-pointing backward (common in Blender)
-  // 0        → model nose already points north at bearingRad = 0
-  // ±Math.PI/2 → model was exported sideways
-  // Flip this constant if the car drives in reverse or perpendicular to road.
-  const MODEL_Y_OFFSET = Math.PI;
 
   const layer = {
     id:            '3d-car-layer',
@@ -204,12 +212,10 @@ function createVehicleLayer(initialCoords) {
           container.add(vehicleModel);
           vehicleModel = container;
 
-          // ── Action 1: Normalise so 1 unit ≈ 1 metre ────────────────────
+          // ── Normalise so 1 unit ≈ 1 metre ──────────────────────────────
           const carLengthM = 4.5;
-          // Override in case the GLB's bounding box is artificially inflated by invisible helpers
-          const MANUAL_SCALE_BOOST = 80;
           const maxDim     = Math.max(rawSize.x, rawSize.y, rawSize.z);
-          normFactor_      = (carLengthM / (maxDim || 1)) * MANUAL_SCALE_BOOST;
+          normFactor_      = carLengthM / (maxDim || 1);
 
           // Cast + receive shadows for all meshes
           vehicleModel.traverse((child) => {
@@ -218,6 +224,9 @@ function createVehicleLayer(initialCoords) {
               child.receiveShadow = true;
             }
           });
+
+          // Disable auto matrix computation — we override via projection matrix
+          vehicleModel.matrixAutoUpdate = false;
 
           threeScene.add(vehicleModel);
           map.triggerRepaint();
@@ -234,20 +243,19 @@ function createVehicleLayer(initialCoords) {
       const [lng, lat] = state.coords;
       const mc = maplibregl.MercatorCoordinate.fromLngLat({ lng, lat }, 0);
       const meterScale = mc.meterInMercatorCoordinateUnits();
-      const finalScale = normFactor_ * meterScale;
+      const staticScale = state.scaleMode === 'active' ? SCALE_ACTIVE : SCALE_CONFIRM;
+      const s = normFactor_ * staticScale * meterScale;
 
-      // Reset model transforms — the projection matrix handles everything
-      vehicleModel.position.set(0, 0, 0);
-      vehicleModel.rotation.set(0, 0, 0);
-      vehicleModel.scale.set(1, 1, 1);
-
-      // Build rotation matrices
+      // Build rotation matrices per transformation matrix formula:
+      // L = Translation(mc) × Scale(s, -s, s) × Rotation_x(π/2) × Rotation_z(bearing + π/2)
       const rotationX = new THREE.Matrix4().makeRotationAxis(
         new THREE.Vector3(1, 0, 0), Math.PI / 2,
       );
       const rotationY = new THREE.Matrix4().makeRotationAxis(
-        new THREE.Vector3(0, 1, 0), state.bearingRad + MODEL_Y_OFFSET,
+        new THREE.Vector3(0, 1, 0), 
+        -state.bearingRad + Math.PI,
       );
+      
 
       // Extract MapLibre's projection matrix safely (v4 compat)
       const m = new THREE.Matrix4().fromArray(
@@ -256,10 +264,10 @@ function createVehicleLayer(initialCoords) {
           : (matrix.modelViewProjectionMatrix || matrix.defaultProjectionData.mainMatrix),
       );
 
-      // Build local model → Mercator transform, then multiply into the view-projection
+      // L = Translation(mc.x, mc.y, mc.z) × Scale(s, -s, s) × Rotation_x(π/2) × Rotation_z(bearing + π/2)
       const l = new THREE.Matrix4()
         .makeTranslation(mc.x, mc.y, mc.z)
-        .scale(new THREE.Vector3(finalScale, -finalScale, finalScale))
+        .scale(new THREE.Vector3(s, -s, s))
         .multiply(rotationX)
         .multiply(rotationY);
 
@@ -290,8 +298,9 @@ function createVehicleLayer(initialCoords) {
     },
 
     // ── External API called from rAF loop ─────────────────────────────────
-    setCoords(lngLat) { state.coords     = lngLat; },
-    setBearing(rad)   { state.bearingRad = rad; },
+    setCoords(lngLat)    { state.coords     = lngLat; },
+    setBearing(rad)      { state.bearingRad = rad; },
+    setScaleMode(mode)   { state.scaleMode  = mode; },
   };
 
   return layer;
@@ -480,86 +489,6 @@ function createIdleDriversLayer(drivers) {
 //  layer renders on top of this; once the model is visible it visually
 //  supersedes the SVG).  We still use it for the halo glow effect.
 // ─────────────────────────────────────────────────────────────────────────────
-function createVehicleMarkerElement() {
-  const wrapper = document.createElement('div');
-  wrapper.className = 'vehicle-marker';
-
-  // Separate rotator so MapLibre positioning doesn't fight bearing transform
-  const rotator = document.createElement('div');
-  rotator.className = 'vehicle-marker__rotator';
-  rotator.innerHTML = `
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 80" width="44" height="80"
-         role="img" aria-label="Executive vehicle" style="overflow:visible;display:block;">
-      <defs>
-        <radialGradient id="bodyGrad" cx="40%" cy="30%" r="70%">
-          <stop offset="0%"   stop-color="#e8e4e0"/>
-          <stop offset="35%"  stop-color="#c8c0b8"/>
-          <stop offset="70%"  stop-color="#a09890"/>
-          <stop offset="100%" stop-color="#706860"/>
-        </radialGradient>
-        <linearGradient id="winGrad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%"   stop-color="#1a2030" stop-opacity="0.95"/>
-          <stop offset="100%" stop-color="#0a0e18" stop-opacity="0.98"/>
-        </linearGradient>
-        <radialGradient id="headGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%"   stop-color="#e8f0ff" stop-opacity="0.90"/>
-          <stop offset="60%"  stop-color="#c0d4ff" stop-opacity="0.50"/>
-          <stop offset="100%" stop-color="#8090c0" stop-opacity="0"/>
-        </radialGradient>
-        <radialGradient id="tailGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%"   stop-color="#ff4020" stop-opacity="0.85"/>
-          <stop offset="100%" stop-color="#ff2000" stop-opacity="0"/>
-        </radialGradient>
-        <filter id="dropShadow" x="-30%" y="-20%" width="160%" height="160%">
-          <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#000" flood-opacity="0.65"/>
-        </filter>
-      </defs>
-      <!-- Shadow blob -->
-      <ellipse cx="22" cy="74" rx="14" ry="4" fill="rgba(0,0,0,0.45)"/>
-      <!-- Body -->
-      <g filter="url(#dropShadow)">
-        <path d="M8,18 Q8,6 22,4 Q36,6 36,18 L38,52 Q38,62 22,63 Q6,62 6,52 Z"
-              fill="url(#bodyGrad)" stroke="rgba(255,255,255,0.12)" stroke-width="0.6"/>
-        <path d="M11,22 Q11,12 22,11 Q33,12 33,22 L34,46 Q34,54 22,55 Q10,54 10,46 Z"
-              fill="rgba(220,216,212,0.15)"/>
-        <!-- Windshield -->
-        <path d="M13,22 Q13,14 22,13 Q31,14 31,22 L30.5,32 Q30,36 22,36.5 Q14,36 13.5,32 Z"
-              fill="url(#winGrad)" stroke="rgba(255,255,255,0.10)" stroke-width="0.5"/>
-        <!-- Rear window -->
-        <path d="M13.5,46 Q14,42 22,41.5 Q30,42 30.5,46 L30,52 Q29,56 22,57 Q15,56 14,52 Z"
-              fill="url(#winGrad)" stroke="rgba(255,255,255,0.08)" stroke-width="0.5"/>
-        <line x1="8.5"  y1="30" x2="8.5"  y2="50" stroke="rgba(255,255,255,0.08)" stroke-width="0.8"/>
-        <line x1="35.5" y1="30" x2="35.5" y2="50" stroke="rgba(255,255,255,0.08)" stroke-width="0.8"/>
-        <line x1="14"   y1="22" x2="30"   y2="22" stroke="rgba(255,255,255,0.22)" stroke-width="0.7" stroke-linecap="round"/>
-      </g>
-      <!-- LED headlights -->
-      <ellipse cx="14" cy="9"  rx="5"   ry="2.5" fill="url(#headGlow)"/>
-      <ellipse cx="30" cy="9"  rx="5"   ry="2.5" fill="url(#headGlow)"/>
-      <path d="M10,8 Q14,7 18,8"  stroke="#d0e0ff" stroke-width="1.2" fill="none" stroke-linecap="round" opacity="0.8"/>
-      <path d="M26,8 Q30,7 34,8"  stroke="#d0e0ff" stroke-width="1.2" fill="none" stroke-linecap="round" opacity="0.8"/>
-      <!-- Taillights -->
-      <ellipse cx="12" cy="66" rx="4.5" ry="2"   fill="url(#tailGlow)"/>
-      <ellipse cx="32" cy="66" rx="4.5" ry="2"   fill="url(#tailGlow)"/>
-      <path d="M9,66  Q12,65.2 15,66" stroke="#ff5030" stroke-width="1.1" fill="none" stroke-linecap="round" opacity="0.75"/>
-      <path d="M29,66 Q32,65.2 35,66" stroke="#ff5030" stroke-width="1.1" fill="none" stroke-linecap="round" opacity="0.75"/>
-      <!-- Wheels -->
-      <rect x="2"    y="16" width="7" height="12" rx="2.5" fill="#1a1a1a" stroke="rgba(255,255,255,0.15)" stroke-width="0.5"/>
-      <rect x="3.5"  y="17.5" width="4" height="9"  rx="1.5" fill="#2a2a2a"/>
-      <rect x="35"   y="16" width="7" height="12" rx="2.5" fill="#1a1a1a" stroke="rgba(255,255,255,0.15)" stroke-width="0.5"/>
-      <rect x="36.5" y="17.5" width="4" height="9"  rx="1.5" fill="#2a2a2a"/>
-      <rect x="2"    y="50" width="7" height="12" rx="2.5" fill="#1a1a1a" stroke="rgba(255,255,255,0.15)" stroke-width="0.5"/>
-      <rect x="3.5"  y="51.5" width="4" height="9"  rx="1.5" fill="#2a2a2a"/>
-      <rect x="35"   y="50" width="7" height="12" rx="2.5" fill="#1a1a1a" stroke="rgba(255,255,255,0.15)" stroke-width="0.5"/>
-      <rect x="36.5" y="51.5" width="4" height="9"  rx="1.5" fill="#2a2a2a"/>
-    </svg>
-  `;
-
-  const halo = document.createElement('div');
-  halo.className = 'vehicle-marker__halo';
-  wrapper.appendChild(halo);
-  wrapper.appendChild(rotator);
-  return { wrapper, rotator };
-}
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  ExecutiveMap — phase-aware, animated executive map canvas
@@ -576,7 +505,7 @@ function createVehicleMarkerElement() {
 //    • The SVG DOM marker is rendered at the vehicle position to provide the
 //      halo glow effect; it is visually superseded by the GLB once loaded.
 // ═══════════════════════════════════════════════════════════════════════════════
-export default function ExecutiveMap({ phase = 'discovery' }) {
+export default function ExecutiveMap({ phase = 'discovery', onVehicleMove }) {
   const mapContainerRef    = useRef(null);
   const mapRef             = useRef(null);
   const idleLayerRef       = useRef(null);       // createIdleDriversLayer() instance
@@ -588,6 +517,11 @@ export default function ExecutiveMap({ phase = 'discovery' }) {
   const interpRef          = useRef(0);
   const lastTsRef          = useRef(null);
   const prevPhaseRef       = useRef(null);
+  const lastMoveTsRef      = useRef(0);          // throttle onVehicleMove callback
+  const onVehicleMoveRef   = useRef(onVehicleMove);
+
+  // Keep callback ref in sync with latest prop
+  useEffect(() => { onVehicleMoveRef.current = onVehicleMove; }, [onVehicleMove]);
 
   // ── One-time map init ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -714,22 +648,20 @@ export default function ExecutiveMap({ phase = 'discovery' }) {
     }
 
     const currentPos = lerpCoord(from, to, interpRef.current);
-    const bearing    = calcBearing(from, to);       // degrees → SVG rotation & MapLibre bearing
-    const bearingRad = calculateBearing(from, to);  // radians → Three.js model.rotation.y
+    const bearing    = calcBearing(from, to);         // degrees → SVG rotation & camera
+    const bearingRad = bearing * (Math.PI / 180); // radians → Three.js Z-axis rotation
+
+    // ── Throttled coordinate callback (once per second) ──────────────────
+    if (onVehicleMoveRef.current && timestamp - lastMoveTsRef.current > 1000) {
+      lastMoveTsRef.current = timestamp;
+      onVehicleMoveRef.current({ current: currentPos, next: to });
+    }
 
     // ── Update Three.js custom layer (geo-anchored 3D model) ─────────────
     const layer = vehicleLayerRef.current;
     if (layer) {
       layer.setCoords(currentPos);
       layer.setBearing(bearingRad);
-    }
-
-    // ── Update SVG halo marker ────────────────────────────────────────────
-    const vm = vehicleMarkerRef.current;
-    if (vm) {
-      vm.marker.setLngLat(currentPos);
-      vm.rotatorEl.style.transform  = `rotate(${bearing}deg)`;
-      vm.rotatorEl.style.transition = 'transform 0.3s linear';
     }
 
     // ── Trim route display — show only remaining path ahead ───────────────
@@ -756,18 +688,66 @@ export default function ExecutiveMap({ phase = 'discovery' }) {
     animateVehicleRef.current = animateVehicle;
   }, [animateVehicle]);
 
+  // ── Dispose idle-drivers-layer and its Three.js scene/assets ────────────
+  const disposeIdleLayer = useCallback(() => {
+    const map = mapRef.current;
+    if (map?.getLayer('3d-idle-drivers-layer')) {
+      try { map.removeLayer('3d-idle-drivers-layer'); } catch { /* intentional */ }
+    }
+    idleLayerRef.current = null;
+  }, []);
+
+  // ── Show static confirm-state vehicle at route start ────────────────────
+  const showConfirmVehicle = useCallback(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+
+    disposeIdleLayer();
+
+    const startCoord = MOCK_ROUTE_COORDS[0];
+
+    // Paint the full route as a Glowing Thread
+    map.getSource(ROUTE_SOURCE_ID)?.setData({
+      type: 'Feature',
+      geometry: { type: 'LineString', coordinates: MOCK_ROUTE_COORDS },
+    });
+
+    // Add the 3D vehicle layer in confirm scale if not present
+    if (!map.getLayer('3d-car-layer')) {
+      const layer = createVehicleLayer(startCoord);
+      vehicleLayerRef.current = layer;
+      map.addLayer(layer);
+    }
+
+    // Set initial bearing toward next route point
+    // Set initial bearing toward next route point
+    if (vehicleLayerRef.current) {
+      const bearingDeg = calcBearing(MOCK_ROUTE_COORDS[0], MOCK_ROUTE_COORDS[1]);
+      vehicleLayerRef.current.setCoords(startCoord);
+      // Convert degrees to radians here, matching the rAF loop behavior
+      vehicleLayerRef.current.setBearing(bearingDeg * (Math.PI / 180)); 
+    }
+
+    // Camera ease to route start
+    map.easeTo({
+      center:   startCoord,
+      zoom:     15.5,
+      pitch:    55,
+      bearing:  calcBearing(MOCK_ROUTE_COORDS[0], MOCK_ROUTE_COORDS[1]),
+      duration: 1400,
+      easing:   (t) => (t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t),
+    });
+  }, [disposeIdleLayer]);
+
   // ── Activate active-ride rendering ───────────────────────────────────────
   const startActiveRide = useCallback(() => {
     const map = mapRef.current;
     if (!map || !map.isStyleLoaded()) return;
 
-    // Remove idle 3D driver models before starting active ride
-    if (mapRef.current?.getLayer('3d-idle-drivers-layer')) {
-      try { mapRef.current.removeLayer('3d-idle-drivers-layer'); } catch { /* intentional */ }
-    }
-    idleLayerRef.current = null;
+    // Dispose idle layer if still present
+    disposeIdleLayer();
 
-    // Paint the full route immediately
+    // Paint the full route
     map.getSource(ROUTE_SOURCE_ID)?.setData({
       type: 'Feature',
       geometry: { type: 'LineString', coordinates: MOCK_ROUTE_COORDS },
@@ -775,20 +755,16 @@ export default function ExecutiveMap({ phase = 'discovery' }) {
 
     const startCoord = MOCK_ROUTE_COORDS[0];
 
-    // ── Add Three.js custom layer for 3D GLB model ────────────────────────
+    // ── Ensure Three.js vehicle layer exists ──────────────────────────────
     if (!map.getLayer('3d-car-layer')) {
       const layer = createVehicleLayer(startCoord);
       vehicleLayerRef.current = layer;
       map.addLayer(layer);
     }
 
-    // ── Add SVG halo DOM marker (rings around the 3D model) ──────────────
-    if (!vehicleMarkerRef.current) {
-      const { wrapper, rotator } = createVehicleMarkerElement();
-      const marker = new maplibregl.Marker({ element: wrapper, anchor: 'center' })
-        .setLngLat(startCoord)
-        .addTo(map);
-      vehicleMarkerRef.current = { marker, rotatorEl: rotator };
+    // ── Transition to active (smaller) scale ──────────────────────────────
+    if (vehicleLayerRef.current) {
+      vehicleLayerRef.current.setScaleMode('active');
     }
 
     // Cinematic camera swoop to the route start
@@ -806,7 +782,7 @@ export default function ExecutiveMap({ phase = 'discovery' }) {
     interpRef.current     = 0;
     lastTsRef.current     = null;
     animFrameRef.current  = requestAnimationFrame(animateVehicle);
-  }, [animateVehicle]);
+  }, [animateVehicle, disposeIdleLayer]);
 
   // ── Phase transitions ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -814,6 +790,17 @@ export default function ExecutiveMap({ phase = 'discovery' }) {
     const prev = prevPhaseRef.current;
     prevPhaseRef.current = phase;
 
+    // ── matching → show static confirm-state 3D vehicle ──────────────────
+    if (phase === 'matching' && prev !== 'matching') {
+      if (map && map.isStyleLoaded()) {
+        showConfirmVehicle();
+      } else if (map) {
+        map.once('load', showConfirmVehicle);
+      }
+      return;
+    }
+
+    // ── active → transition to smaller route-aligned tracker ─────────────
     if (phase === 'active' && prev !== 'active') {
       if (map && map.isStyleLoaded()) {
         startActiveRide();
@@ -823,6 +810,7 @@ export default function ExecutiveMap({ phase = 'discovery' }) {
       return;
     }
 
+    // ── leaving active → cleanup animation & layers ──────────────────────
     if (phase !== 'active' && prev === 'active') {
       cancelAnimationFrame(animFrameRef.current);
 
@@ -834,10 +822,11 @@ export default function ExecutiveMap({ phase = 'discovery' }) {
 
       // Remove Three.js custom layer (triggers onRemove → GPU cleanup)
       if (vehicleLayerRef.current) {
-        try { map?.removeLayer('3d-car-layer'); } catch { /* intentional — layer may already be gone */ }
+        try { map?.removeLayer('3d-car-layer'); } catch { /* intentional */ }
         vehicleLayerRef.current = null;
       }
 
+      // Clear route line
       if (map?.isStyleLoaded()) {
         map.getSource(ROUTE_SOURCE_ID)?.setData({
           type: 'Feature',
@@ -846,6 +835,21 @@ export default function ExecutiveMap({ phase = 'discovery' }) {
       }
     }
 
+    // ── leaving matching (non-active) → cleanup confirm vehicle ─────────
+    if (phase !== 'matching' && phase !== 'active' && prev === 'matching') {
+      if (vehicleLayerRef.current) {
+        try { map?.removeLayer('3d-car-layer'); } catch { /* intentional */ }
+        vehicleLayerRef.current = null;
+      }
+      if (map?.isStyleLoaded()) {
+        map.getSource(ROUTE_SOURCE_ID)?.setData({
+          type: 'Feature',
+          geometry: { type: 'LineString', coordinates: [] },
+        });
+      }
+    }
+
+    // ── discovery → restore idle driver models ───────────────────────────
     if (phase === 'discovery' && prev !== 'discovery' && map?.isStyleLoaded()) {
       if (!idleLayerRef.current && !map.getLayer('3d-idle-drivers-layer')) {
         const idleLayer = createIdleDriversLayer(NEARBY_DRIVERS);
@@ -854,7 +858,7 @@ export default function ExecutiveMap({ phase = 'discovery' }) {
       }
       map.easeTo({ center: NYC_CENTER, zoom: 13.5, pitch: 28, bearing: -8, duration: 1200 });
     }
-  }, [phase, startActiveRide]);
+  }, [phase, startActiveRide, showConfirmVehicle]);
 
   return (
     <div

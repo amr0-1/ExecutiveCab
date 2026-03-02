@@ -15,6 +15,7 @@
 //    onDriverSelect    {(driver)=>void} callback when a list item is clicked
 // ═══════════════════════════════════════════════════════════════════════════
 
+import { motion } from 'framer-motion';
 import './DriverRoster.css';
 import { FLEET_ROSTER } from '../../utils/mockAdminData';
 
@@ -56,7 +57,7 @@ export default function DriverRoster({ selectedDriverId, onDriverSelect }) {
         {FLEET_ROSTER.map((driver) => {
           const isSelected = driver.id === selectedDriverId;
           return (
-            <li
+            <motion.li
               key={driver.id}
               className={`roster__item${isSelected ? ' roster__item--selected' : ''}`}
               role="button"
@@ -70,6 +71,9 @@ export default function DriverRoster({ selectedDriverId, onDriverSelect }) {
                   onDriverSelect(driver);
                 }
               }}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 26 }}
             >
               <StatusDot status={driver.status} />
 
@@ -78,7 +82,7 @@ export default function DriverRoster({ selectedDriverId, onDriverSelect }) {
                 <span className="roster__item-vehicle">{driver.vehicleModel}</span>
                 <span className="roster__item-plate">{driver.licensePlate}</span>
               </div>
-            </li>
+            </motion.li>
           );
         })}
       </ul>

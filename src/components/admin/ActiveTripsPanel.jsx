@@ -16,6 +16,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import './ActiveTripsPanel.css';
 import { ACTIVE_TRIPS, FLEET_ROSTER } from '../../utils/mockAdminData';
 import { formatINR } from '../../utils/currency';
@@ -99,15 +100,18 @@ export default function ActiveTripsPanel({
     >
       {/* ── Panel header ─────────────────────────────────────────────── */}
       <header className="atp__header">
-        <button
+        <motion.button
           className="atp__collapse-btn"
           onClick={() => setCollapsed((c) => !c)}
           aria-expanded={!collapsed}
           aria-label={collapsed ? 'Expand active trips panel' : 'Collapse active trips panel'}
           title={collapsed ? 'Expand' : 'Collapse'}
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          transition={{ type: 'spring', stiffness: 420, damping: 26 }}
         >
           {collapsed ? '◀' : '▶'}
-        </button>
+        </motion.button>
 
         {!collapsed && (
           <>
@@ -170,30 +174,39 @@ export default function ActiveTripsPanel({
 
                 {/* ── Action button row ──────────────────────────────── */}
                 <div className="atp__actions" role="group" aria-label="Trip actions">
-                  <button
+                  <motion.button
                     className="atp__btn atp__btn--cancel"
                     onClick={(e) => { e.stopPropagation(); onForceCancel(trip.tripId); }}
                     title={`Force cancel trip ${formatTripId(trip.tripId)}`}
                     aria-label={`Force cancel ${formatTripId(trip.tripId)}`}
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 26 }}
                   >
                     ✕ CANCEL
-                  </button>
-                  <button
+                  </motion.button>
+                  <motion.button
                     className="atp__btn atp__btn--message"
                     onClick={(e) => { e.stopPropagation(); onMessageDriver(trip.driverId); }}
                     title={`Message ${driver?.name}`}
                     aria-label={`Message driver ${driver?.name}`}
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 26 }}
                   >
                     ✉ MSG
-                  </button>
-                  <button
+                  </motion.button>
+                  <motion.button
                     className="atp__btn atp__btn--route"
                     onClick={(e) => { e.stopPropagation(); onViewRoute(trip.tripId); }}
                     title="View route on map"
                     aria-label={`View route for ${formatTripId(trip.tripId)}`}
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 26 }}
                   >
                     ⌖ ROUTE
-                  </button>
+                  </motion.button>
                 </div>
               </div>
             );

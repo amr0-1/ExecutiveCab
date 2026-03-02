@@ -1,46 +1,30 @@
-import { useState, useEffect, useCallback, useReducer } from 'react';
-import { motion } from 'framer-motion';
+import { useState, useEffect, useCallback } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import './ActiveJourneyTracker.css';
 import TopLiveBadge from './TopLiveBadge';
+import { useToast } from './useToast';
+import ChatInterface from './ChatInterface';
+import ShareETASheet from './ShareETASheet';
 
-// ─── Slot-digit re-export for countdown display ───────────────────────────────
-// We reuse the same mechanical digit from TopLiveBadge's internals by importing
-// the SlotNumber sub-component pattern inline here.
+// ─── Heavy spring preset for weighted metallic snap ─────────────────────────────────
+const SPRING_HEAVY = { type: 'spring', damping: 25, stiffness: 120, mass: 1.2 };
 
-function slotReducer(state, action) {
-  switch (action.type) {
-    case 'START':
-      return { current: action.next, previous: state.current, animating: true };
-    case 'DONE':
-      return { ...state, previous: null, animating: false };
-    default:
-      return state;
-  }
-}
-
+// ─── Slot-digit for countdown display — Framer Motion mechanical watch complication ───
 function SlotDigit({ digit }) {
-  const [state, dispatch] = useReducer(slotReducer, {
-    current: digit, previous: null, animating: false,
-  });
-  const { current, previous, animating } = state;
-
-  useEffect(() => {
-    if (digit === current) return;
-    dispatch({ type: 'START', next: digit });
-    const t = setTimeout(() => dispatch({ type: 'DONE' }), 320);
-    return () => clearTimeout(t);
-  }, [digit]); // eslint-disable-line react-hooks/exhaustive-deps
-
   return (
     <span className="ajt-slot-digit" aria-hidden="true">
-      {animating && previous !== null && (
-        <span key={`out-${previous}`} className="ajt-slot-digit__face ajt-slot-digit__face--out">
-          {previous}
-        </span>
-      )}
-      <span key={`in-${digit}-${animating}`} className={`ajt-slot-digit__face ajt-slot-digit__face--in${animating ? ' ajt-slot-digit__face--in-active' : ''}`}>
-        {current}
-      </span>
+      <AnimatePresence mode="popLayout">
+        <motion.span
+          key={digit}
+          className="ajt-slot-digit__face ajt-slot-digit__face--in"
+          initial={{ y: -18, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: 18, opacity: 0 }}
+          transition={{ type: 'spring', stiffness: 300, damping: 22 }}
+        >
+          {digit}
+        </motion.span>
+      </AnimatePresence>
     </span>
   );
 }
@@ -61,16 +45,19 @@ function SlotNumber({ value, unit }) {
 // ─── Icon-only action button ───────────────────────────────────────────────────
 function ActionButton({ icon, label, variant, onClick }) {
   return (
-    <button
+    <motion.button
       className={`ajt-action${variant ? ` ajt-action--${variant}` : ''}`}
       onClick={onClick}
       type="button"
       aria-label={label}
       title={label}
+      whileHover={{ scale: 1.02 }}
+      whileTap={{ scale: 0.98 }}
+      transition={SPRING_HEAVY}
     >
       <span className="ajt-action__icon" aria-hidden="true">{icon}</span>
       <span className="ajt-action__label">{label}</span>
-    </button>
+    </motion.button>
   );
 }
 
@@ -135,11 +122,16 @@ function useCountdown(initialMinutes) {
 //   tier          { label, basePrice }
 //   onCancel      () => void
 //   onShareETA    () => void  (optional)
-export default function ActiveJourneyTracker({ driver, tier, onCancel, onShareETA }) {
+export default function ActiveJourneyTracker({ driver, tier, onCancel, onShareETA, currentCoord, nextCoord }) {
   // journeyPhase simulates: first the driver approaches, then you're onboard
   const [journeyPhase, setJourneyPhase] = useState('arriving');
   // collapsed = true → panel slides to a 60px peek strip so the map is visible
   const [collapsed, setCollapsed] = useState(false);
+  // Chat & Share panels
+  const [chatOpen, setChatOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+
+  const { showToast } = useToast();
 
   // Countdown from driver ETA
   const etaMinutes = useCountdown(driver?.eta ?? 5);
@@ -153,18 +145,21 @@ export default function ActiveJourneyTracker({ driver, tier, onCancel, onShareET
   }, [etaMinutes, journeyPhase]);
 
   const handleCall = useCallback(() => {
-    // In production: initiate tel: link or WebRTC
-    alert(`Calling ${driver?.name}…`);
-  }, [driver]);
+    const phoneNumber = '+91 98765 43210';
+    navigator.clipboard.writeText(phoneNumber).then(() => {
+      showToast({ message: `Number Copied: ${phoneNumber}`, type: 'success' });
+    }).catch(() => {
+      showToast({ message: 'Failed to copy number', type: 'warning' });
+    });
+  }, [showToast]);
 
   const handleMessage = useCallback(() => {
-    alert(`Opening chat with ${driver?.name}…`);
-  }, [driver]);
+    setChatOpen(true);
+  }, []);
 
   const handleShare = useCallback(() => {
-    if (onShareETA) onShareETA();
-    else alert('ETA sharing link copied to clipboard.');
-  }, [onShareETA]);
+    setShareOpen(true);
+  }, []);
 
   if (!driver) return null;
 
@@ -175,7 +170,7 @@ export default function ActiveJourneyTracker({ driver, tier, onCancel, onShareET
       aria-label="Active journey status"
       initial={{ y: '100%' }}
       animate={{ y: collapsed ? 'calc(100% - 60px)' : 0 }}
-      transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+      transition={SPRING_HEAVY}
     >
 
       {/* ── Drag handle — click to collapse / expand ───────────────── */}
@@ -256,7 +251,30 @@ export default function ActiveJourneyTracker({ driver, tier, onCancel, onShareET
         <span className="ajt__fare-value">₹{tier?.basePrice ?? 180}</span>
         <span className="ajt__tier-badge">{tier?.label ?? 'EXECUTIVE'}</span>
       </div>
+      {/* ── Chat overlay ───────────────────────────────────────────────────── */}
+      <AnimatePresence>
+        {chatOpen && (
+          <ChatInterface
+            driverName={`${driver?.name} ${driver?.surname ?? ''}`}
+            onClose={() => setChatOpen(false)}
+          />
+        )}
+      </AnimatePresence>
 
+      {/* ── Share ETA overlay ──────────────────────────────────────────────── */}
+      <AnimatePresence>
+        {shareOpen && (
+          <ShareETASheet
+            etaMinutes={etaMinutes}
+            driverName={`${driver?.name} ${driver?.surname ?? ''}`}
+            onClose={() => setShareOpen(false)}
+            onShare={(method) => {
+              setShareOpen(false);
+              showToast({ message: 'ETA copied to clipboard!', type: 'success' });
+            }}
+          />
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }

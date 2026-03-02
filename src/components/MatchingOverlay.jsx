@@ -1,6 +1,16 @@
 import { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import './MatchingOverlay.css';
 import { MATCHED_DRIVER } from '../utils/mockData';
+
+// ─── Framer presets — cinematic + heavy spring ────────────────────────────────
+const CINEMATIC_FADE = {
+  initial: { opacity: 0, y: 10 },
+  animate: { opacity: 1, y: 0 },
+  exit:    { opacity: 0, y: -10 },
+  transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] },
+};
+const SPRING_HEAVY = { type: 'spring', damping: 25, stiffness: 120, mass: 1.2 };
 
 // ─── Driver pool — the featured matched driver plus supplementary entries ──────
 const MOCK_DRIVERS = [
@@ -125,14 +135,17 @@ function DriverCard({ driver, tier, onCancel }) {
       </div>
 
       {/* ── Cancel CTA ───────────────────────────────────────────────────── */}
-      <button
+      <motion.button
         className="driver-card__cancel-btn"
         onClick={onCancel}
         type="button"
         aria-label="Cancel this ride"
+        whileHover={{ scale: 1.02 }}
+        whileTap={{ scale: 0.98 }}
+        transition={SPRING_HEAVY}
       >
         Cancel Ride
-      </button>
+      </motion.button>
 
     </div>
   );
@@ -172,33 +185,58 @@ export default function MatchingOverlay({ tier, onCancel, onDriverMatched }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="matching-overlay" role="dialog" aria-modal="true" aria-label="Matching you with a driver">
+    <motion.div
+      className="matching-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Matching you with a driver"
+      {...CINEMATIC_FADE}
+    >
 
       {/* ── Pure-black backdrop ──────────────────────────────────────────── */}
-      <div className="matching-overlay__backdrop" aria-hidden="true" />
+      <motion.div
+        className="matching-overlay__backdrop"
+        aria-hidden="true"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.4 }}
+      />
 
       {/* ── Content well ─────────────────────────────────────────────────── */}
       <div className="matching-overlay__well">
 
-        {phase === 'searching' && (
-          <>
-            <p className="matching-overlay__status-text">Finding your driver</p>
-            <div className="matching-overlay__dots" aria-hidden="true">
-              <span /><span /><span />
-            </div>
-            <DriverSkeleton />
-          </>
-        )}
+        <AnimatePresence mode="wait">
+          {phase === 'searching' && (
+            <motion.div
+              key="searching"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <p className="matching-overlay__status-text">Finding your driver</p>
+              <div className="matching-overlay__dots" aria-hidden="true">
+                <span /><span /><span />
+              </div>
+              <DriverSkeleton />
+            </motion.div>
+          )}
 
-        {(phase === 'revealing' || phase === 'matched') && driver && (
-          <div
-            className={`matching-overlay__card-wrap${phase === 'matched' ? ' matching-overlay__card-wrap--snapped' : ''}`}
-          >
-            <DriverCard driver={driver} tier={tier} onCancel={onCancel} />
-          </div>
-        )}
+          {(phase === 'revealing' || phase === 'matched') && driver && (
+            <motion.div
+              key="matched"
+              className={`matching-overlay__card-wrap${phase === 'matched' ? ' matching-overlay__card-wrap--snapped' : ''}`}
+              initial={{ y: 80, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={SPRING_HEAVY}
+            >
+              <DriverCard driver={driver} tier={tier} onCancel={onCancel} />
+            </motion.div>
+          )}
+        </AnimatePresence>
 
       </div>
-    </div>
+    </motion.div>
   );
 }

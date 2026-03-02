@@ -17,17 +17,15 @@ const VEHICLE_TIERS = _TIERS.map((t) => ({
 function OdometerDigit({ digit }) {
   return (
     <span className="odometer-digit" aria-hidden="true">
-      {/* initial={false} suppresses the entry animation on first mount */}
-      <AnimatePresence initial={false}>
+      <AnimatePresence mode="popLayout" initial={false}>
         <motion.span
           key={digit}
-          // Re-use the existing CSS class for position:absolute + text-align:center
           className="odometer-digit__face"
           style={{ top: 0 }}
           initial={{ y: -20, opacity: 0 }}
           animate={{ y: 0,   opacity: 1 }}
           exit={{    y:  20, opacity: 0 }}
-          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ type: 'spring', stiffness: 300, damping: 22 }}
         >
           {digit}
         </motion.span>
@@ -53,12 +51,15 @@ function OdometerPrice({ price }) {
 // ─── Single vehicle card ──────────────────────────────────────────────────────
 function VehicleCard({ tier, isActive, onClick }) {
   return (
-    <button
+    <motion.button
       className={`vehicle-card${isActive ? ' vehicle-card--active' : ''}`}
       onClick={onClick}
       aria-pressed={isActive}
       aria-label={`Select ${tier.label} ride for ₹${tier.basePrice}`}
       type="button"
+      whileHover={{ scale: 1.02 }}
+      whileTap={{ scale: 0.98 }}
+      transition={{ type: 'spring', stiffness: 420, damping: 26 }}
     >
       <div className="vehicle-card__icon" aria-hidden="true">{tier.icon}</div>
       <div className="vehicle-card__body">
@@ -69,7 +70,7 @@ function VehicleCard({ tier, isActive, onClick }) {
         <OdometerPrice price={tier.basePrice} />
         <span className="vehicle-card__eta">{tier.eta} min</span>
       </div>
-    </button>
+    </motion.button>
   );
 }
 
@@ -124,7 +125,7 @@ export default function RideCarousel({ onSelect, onConfirm }) {
       className="ride-carousel"
       initial={{ y: '100%' }}
       animate={{ y: 0 }}
-      transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+      transition={{ type: 'spring', damping: 25, stiffness: 120, mass: 1.2 }}
     >
 
       {/* ── Drag handle ─────────────────────────────────────────────────── */}

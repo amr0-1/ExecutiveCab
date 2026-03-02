@@ -1,0 +1,331 @@
+import { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  User, MapPin, Clock, CreditCard, ChevronRight, Shield,
+  Plus, Star, X, Car, ArrowLeft,
+} from 'lucide-react';
+import { formatINR } from '../utils/currency';
+import './UserProfile.css';
+
+/* ─── Framer Motion presets ────────────────────────────────────────────────── */
+const SPRING = { type: 'spring', stiffness: 340, damping: 28 };
+const STAGGER = {
+  hidden:  { opacity: 0 },
+  visible: { opacity: 1, transition: { staggerChildren: 0.07, delayChildren: 0.1 } },
+};
+const FADE_UP = {
+  hidden:  { opacity: 0, y: 24 },
+  visible: { opacity: 1, y: 0, transition: SPRING },
+};
+
+/* ─── Mock user data ──────────────────────────────────────────────────────── */
+const MOCK_USER = {
+  name:     'Arjun Patel',
+  initials: 'AP',
+  email:    'arjun.patel@email.com',
+  phone:    '+91 98765 43210',
+  member:   'Executive Elite',
+  rides:    47,
+  rating:   4.92,
+};
+
+const MOCK_RIDES = [
+  { id: 'r-01', from: 'Race Course Ring Rd',  to: 'Rajkot Airport',       date: '2026-02-28', time: '08:15', fare: 420,  tier: 'Executive',  rating: 5 },
+  { id: 'r-02', from: 'Kalawad Road',         to: 'Jubilee Garden',       date: '2026-02-25', time: '19:30', fare: 180,  tier: 'Economy',    rating: 4 },
+  { id: 'r-03', from: 'Amin Marg',            to: 'Galaxy Mall',          date: '2026-02-20', time: '14:45', fare: 650,  tier: 'Black',      rating: 5 },
+  { id: 'r-04', from: 'University Road',      to: 'Trikon Baug',         date: '2026-02-15', time: '10:00', fare: 210,  tier: 'Economy',    rating: 5 },
+  { id: 'r-05', from: 'Yagnik Road',          to: 'Crystal Mall',        date: '2026-02-10', time: '17:20', fare: 380,  tier: 'Executive',  rating: 4 },
+  { id: 'r-06', from: 'Pedak Road',           to: 'Rajkot Junction',     date: '2026-02-04', time: '06:50', fare: 290,  tier: 'Economy',    rating: 5 },
+];
+
+const MOCK_CARDS = [
+  {
+    id:      'card-01',
+    type:    'visa',
+    last4:   '4291',
+    expiry:  '09/28',
+    holder:  'ARJUN PATEL',
+    variant: 'platinum',   // gradient variant
+    primary: true,
+  },
+  {
+    id:      'card-02',
+    type:    'mastercard',
+    last4:   '8107',
+    expiry:  '03/27',
+    holder:  'ARJUN PATEL',
+    variant: 'charcoal',
+    primary: false,
+  },
+];
+
+/* ─── Sub-components ──────────────────────────────────────────────────────── */
+
+function ProfileHeader({ user }) {
+  return (
+    <motion.div className="profile-header" variants={FADE_UP}>
+      {/* Avatar */}
+      <div className="profile-header__avatar">
+        <span className="profile-header__initials">{user.initials}</span>
+        <div className="profile-header__badge">
+          <Shield size={10} />
+        </div>
+      </div>
+
+      <div className="profile-header__info">
+        <h2 className="profile-header__name">{user.name}</h2>
+        <span className="profile-header__tier">{user.member}</span>
+      </div>
+
+      {/* Stats row */}
+      <div className="profile-header__stats">
+        <div className="profile-stat">
+          <span className="profile-stat__value font-mono">{user.rides}</span>
+          <span className="profile-stat__label">Rides</span>
+        </div>
+        <div className="profile-stat__divider" />
+        <div className="profile-stat">
+          <span className="profile-stat__value font-mono">{user.rating}</span>
+          <span className="profile-stat__label">Rating</span>
+        </div>
+        <div className="profile-stat__divider" />
+        <div className="profile-stat">
+          <span className="profile-stat__value font-mono">
+            {formatINR(MOCK_RIDES.reduce((s, r) => s + r.fare, 0))}
+          </span>
+          <span className="profile-stat__label">Total Spent</span>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+function PaymentCard({ card }) {
+  return (
+    <motion.div
+      className={`payment-card payment-card--${card.variant}`}
+      variants={FADE_UP}
+      whileHover={{ y: -4, scale: 1.02 }}
+      transition={SPRING}
+    >
+      {/* Metallic sheen overlay */}
+      <div className="payment-card__sheen" />
+
+      {/* Card network icon */}
+      <div className="payment-card__top">
+        <span className="payment-card__network">
+          {card.type === 'visa' ? 'VISA' : 'MC'}
+        </span>
+        {card.primary && (
+          <span className="payment-card__primary-tag">PRIMARY</span>
+        )}
+      </div>
+
+      {/* Card number */}
+      <div className="payment-card__number font-mono">
+        <span className="payment-card__dots">••••</span>
+        <span className="payment-card__dots">••••</span>
+        <span className="payment-card__dots">••••</span>
+        <span>{card.last4}</span>
+      </div>
+
+      {/* Bottom row */}
+      <div className="payment-card__bottom">
+        <div className="payment-card__holder-block">
+          <span className="payment-card__label">CARD HOLDER</span>
+          <span className="payment-card__holder">{card.holder}</span>
+        </div>
+        <div className="payment-card__expiry-block">
+          <span className="payment-card__label">EXPIRES</span>
+          <span className="payment-card__expiry font-mono">{card.expiry}</span>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+function RideHistoryItem({ ride }) {
+  const tierColor = ride.tier === 'Black'
+    ? 'text-white'
+    : ride.tier === 'Executive'
+      ? 'text-champagne'
+      : 'text-white/50';
+
+  return (
+    <motion.div className="ride-history-item" variants={FADE_UP}>
+      <div className="ride-history-item__icon">
+        <Car size={16} />
+      </div>
+
+      <div className="ride-history-item__body">
+        <div className="ride-history-item__route">
+          <span className="ride-history-item__from">{ride.from}</span>
+          <ChevronRight size={12} className="ride-history-item__arrow" />
+          <span className="ride-history-item__to">{ride.to}</span>
+        </div>
+        <div className="ride-history-item__meta">
+          <span className="font-mono ride-history-item__date">{ride.date}</span>
+          <span className="ride-history-item__dot">·</span>
+          <span className="font-mono ride-history-item__time">{ride.time}</span>
+          <span className="ride-history-item__dot">·</span>
+          <span className={`ride-history-item__tier ${tierColor}`}>{ride.tier}</span>
+        </div>
+      </div>
+
+      <div className="ride-history-item__fare">
+        <span className="font-mono">{formatINR(ride.fare)}</span>
+        <div className="ride-history-item__stars">
+          {Array.from({ length: ride.rating }, (_, i) => (
+            <Star key={i} size={8} fill="currentColor" />
+          ))}
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+/* ─── Tabs ─────────────────────────────────────────────────────────────────── */
+const TABS = [
+  { id: 'rides',   label: 'Ride History',     icon: Clock },
+  { id: 'payment', label: 'Payment Methods',  icon: CreditCard },
+];
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   UserProfile — Full-screen overlay page
+   ═══════════════════════════════════════════════════════════════════════════════ */
+export default function UserProfile({ onClose }) {
+  const [activeTab, setActiveTab] = useState('rides');
+
+  return (
+    <motion.div
+      className="profile-overlay"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.35, ease: 'easeInOut' }}
+    >
+      {/* Scroll container */}
+      <div className="profile-scroll">
+
+        <div className="profile-container">
+
+          {/* ── Top bar ──────────────────────────────────────────────────── */}
+          <motion.div
+            className="profile-topbar"
+            initial={{ y: -20, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ delay: 0.1, ...SPRING }}
+          >
+            <motion.button
+              className="profile-topbar__back"
+              onClick={onClose}
+              whileHover={{ scale: 1.1 }}
+              whileTap={{ scale: 0.9 }}
+              transition={SPRING}
+              aria-label="Close profile"
+              type="button"
+            >
+              <ArrowLeft size={18} />
+            </motion.button>
+            <span className="profile-topbar__title">Profile</span>
+            <div style={{ width: 34 }} /> {/* balance spacer */}
+          </motion.div>
+
+          {/* ── User header ──────────────────────────────────────────────── */}
+          <motion.div
+            initial="hidden"
+            animate="visible"
+            variants={STAGGER}
+          >
+            <ProfileHeader user={MOCK_USER} />
+          </motion.div>
+
+          {/* ── Quick details ────────────────────────────────────────────── */}
+          <motion.div
+            className="profile-details"
+            initial="hidden"
+            animate="visible"
+            variants={STAGGER}
+          >
+            <motion.div className="profile-detail-row" variants={FADE_UP}>
+              <MapPin size={14} className="profile-detail-row__icon" />
+              <span>Rajkot, Gujarat, India</span>
+            </motion.div>
+            <motion.div className="profile-detail-row" variants={FADE_UP}>
+              <User size={14} className="profile-detail-row__icon" />
+              <span>{MOCK_USER.email}</span>
+            </motion.div>
+          </motion.div>
+
+          {/* ── Tab switcher ─────────────────────────────────────────────── */}
+          <div className="profile-tabs">
+            {TABS.map((tab) => (
+              <motion.button
+                key={tab.id}
+                className={`profile-tab ${activeTab === tab.id ? 'profile-tab--active' : ''}`}
+                onClick={() => setActiveTab(tab.id)}
+                whileTap={{ scale: 0.95 }}
+                type="button"
+              >
+                <tab.icon size={14} />
+                <span>{tab.label}</span>
+                {activeTab === tab.id && (
+                  <motion.div
+                    className="profile-tab__indicator"
+                    layoutId="profile-tab-indicator"
+                    initial={false}
+                  />
+                )}
+              </motion.button>
+            ))}
+          </div>
+
+          {/* ── Tab content ──────────────────────────────────────────────── */}
+          <AnimatePresence mode="wait">
+            {activeTab === 'rides' ? (
+              <motion.div
+                key="rides-tab"
+                className="profile-tab-content"
+                initial="hidden"
+                animate="visible"
+                exit={{ opacity: 0, y: -10 }}
+                variants={STAGGER}
+              >
+                {MOCK_RIDES.map((ride) => (
+                  <RideHistoryItem key={ride.id} ride={ride} />
+                ))}
+              </motion.div>
+            ) : (
+              <motion.div
+                key="payment-tab"
+                className="profile-tab-content"
+                initial="hidden"
+                animate="visible"
+                exit={{ opacity: 0, y: -10 }}
+                variants={STAGGER}
+              >
+                {MOCK_CARDS.map((card) => (
+                  <PaymentCard key={card.id} card={card} />
+                ))}
+
+                {/* Add new card button */}
+                <motion.button
+                  className="payment-add-btn"
+                  variants={FADE_UP}
+                  whileHover={{ scale: 1.02, borderColor: 'rgba(200, 191, 176, 0.35)' }}
+                  whileTap={{ scale: 0.98 }}
+                  transition={SPRING}
+                  type="button"
+                >
+                  <Plus size={16} />
+                  <span>Add Payment Method</span>
+                </motion.button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+        </div>
+      </div>
+    </motion.div>
+  );
+}

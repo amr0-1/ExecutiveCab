@@ -14,6 +14,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { useState, useCallback } from 'react';
+import { motion } from 'framer-motion';
 import './SurgeControlCenter.css';
 
 // ─── Platinum gradient track glow helper ─────────────────────────────────
@@ -251,22 +252,28 @@ export default function SurgeControlCenter() {
 
         {/* ── Action bar ───────────────────────────────────────────────── */}
         <div className="scc-actions">
-          <button
+          <motion.button
             type="button"
             className="scc-btn scc-btn--ghost"
             onClick={handleReset}
             aria-label="Reset to defaults"
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 26 }}
           >
             RESET
-          </button>
-          <button
+          </motion.button>
+          <motion.button
             type="button"
             className="scc-btn scc-btn--primary"
             onClick={handleApply}
             aria-label="Apply pricing changes"
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 26 }}
           >
             APPLY CHANGES
-          </button>
+          </motion.button>
         </div>
       </div>
 
