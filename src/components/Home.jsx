@@ -315,9 +315,24 @@ function AboutSection() {
 /* ─── Services / Fleet section ─────────────────────────────────────────────── */
 function ServicesSection() {
   const tiers = [
-    { name: 'Executive Sedan', subtitle: 'The benchmark', price: 'From ₹85' },
-    { name: 'Executive SUV', subtitle: 'Presence redefined', price: 'From ₹120' },
-    { name: 'Executive Armored', subtitle: 'Absolute security', price: 'From ₹240' },
+    {
+      name: 'Executive Sedan',
+      subtitle: 'The benchmark',
+      price: 'From ₹850',
+      image: '/public/images/executive sedan.jpg'
+    },
+    {
+      name: 'Executive SUV',
+      subtitle: 'Presence redefined',
+      price: 'From ₹1200',
+      image: '/public/images/executive suv.jpg'
+    },
+    {
+      name: 'Luxury Elite',
+      subtitle: 'Elevated prestige',
+      price: 'From ₹2400',
+      image: '/public/images/luxury elite.jpg'
+    },
   ];
 
   return (
@@ -345,20 +360,23 @@ function ServicesSection() {
         variants={FADE_UP}
         className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-20 max-w-5xl w-full"
       >
-        {tiers.map((t, i) => (
+        {tiers.map((t) => (
           <motion.div
             key={t.name}
             variants={FADE_ITEM}
             className="group relative rounded-2xl overflow-hidden border border-white/6 bg-charcoal hover:border-white/12 transition-all duration-500"
           >
-            {/* Dark placeholder — vehicle silhouette area */}
-            <div className="h-48 bg-linear-to-b from-white/2 to-transparent flex items-center justify-center">
-              <span className="font-mono text-[10px] font-medium tracking-[0.2em] uppercase text-white/10">
-                {String(i + 1).padStart(2, '0')}
-              </span>
+            {/* Vehicle Image */}
+            <div className="h-48 overflow-hidden">
+              <img
+                src={t.image}
+                alt={t.name}
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-charcoal via-transparent to-transparent opacity-80" />
             </div>
 
-            <div className="p-6 pt-0">
+            <div className="p-6">
               <h3 className="font-sans text-base font-bold tracking-[0.06em] text-platinum">
                 {t.name}
               </h3>

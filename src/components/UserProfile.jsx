@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   User, MapPin, Clock, CreditCard, ChevronRight, Shield,
-  Plus, Star, X, Car, ArrowLeft,
+  Plus, Star, X, Car, ArrowLeft, Pencil, Phone, Mail, Save,
 } from 'lucide-react';
 import { formatINR } from '../utils/currency';
 import './UserProfile.css';
@@ -17,6 +17,105 @@ const FADE_UP = {
   hidden:  { opacity: 0, y: 24 },
   visible: { opacity: 1, y: 0, transition: SPRING },
 };
+
+const SPRING_HEAVY = { type: 'spring', damping: 25, stiffness: 120, mass: 1.2 };
+
+/* ─── Styled dark input for edit form ─────────────────────────────────────── */
+function ProfileInput({ label, type = 'text', value, onChange, icon: Icon }) {
+  return (
+    <div className="profile-edit__field">
+      <label className="profile-edit__label">{label}</label>
+      <div className="profile-edit__input-wrap">
+        {Icon && <Icon size={14} className="profile-edit__input-icon" />}
+        <input
+          type={type}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className={`profile-edit__input${Icon ? ' profile-edit__input--has-icon' : ''}`}
+        />
+      </div>
+    </div>
+  );
+}
+
+/* ─── Edit Profile Bottom Sheet ───────────────────────────────────────────── */
+function EditProfileSheet({ user, onClose, onSave }) {
+  const [name, setName]   = useState(user.name);
+  const [email, setEmail] = useState(user.email);
+  const [phone, setPhone] = useState(user.phone);
+
+  function handleSave(e) {
+    e.preventDefault();
+    onSave({ name, email, phone });
+  }
+
+  return (
+    <motion.div
+      className="profile-edit-overlay"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}
+    >
+      {/* Scrim */}
+      <motion.div
+        className="profile-edit-scrim"
+        onClick={onClose}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+      />
+
+      {/* Sheet */}
+      <motion.div
+        className="profile-edit-sheet"
+        initial={{ y: '100%' }}
+        animate={{ y: 0 }}
+        exit={{ y: '100%' }}
+        transition={SPRING_HEAVY}
+      >
+        {/* Drag handle */}
+        <div className="profile-edit-sheet__handle" aria-hidden="true">
+          <span className="profile-edit-sheet__handle-bar" />
+        </div>
+
+        {/* Header */}
+        <div className="profile-edit-sheet__header">
+          <h3 className="profile-edit-sheet__title">Edit Profile</h3>
+          <motion.button
+            className="profile-edit-sheet__close"
+            onClick={onClose}
+            whileHover={{ scale: 1.1 }}
+            whileTap={{ scale: 0.9 }}
+            transition={SPRING}
+            type="button"
+            aria-label="Close edit profile"
+          >
+            <X size={16} />
+          </motion.button>
+        </div>
+
+        {/* Form */}
+        <form onSubmit={handleSave} className="profile-edit-sheet__form">
+          <ProfileInput label="Full Name" value={name} onChange={setName} icon={User} />
+          <ProfileInput label="Email" type="email" value={email} onChange={setEmail} icon={Mail} />
+          <ProfileInput label="Phone" type="tel" value={phone} onChange={setPhone} icon={Phone} />
+
+          <motion.button
+            type="submit"
+            className="profile-edit__save-btn"
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.97 }}
+            transition={SPRING_HEAVY}
+          >
+            <Save size={14} />
+            <span>Save Changes</span>
+          </motion.button>
+        </form>
+      </motion.div>
+    </motion.div>
+  );
+}
 
 /* ─── Mock user data ──────────────────────────────────────────────────────── */
 const MOCK_USER = {
@@ -195,6 +294,19 @@ const TABS = [
    ═══════════════════════════════════════════════════════════════════════════════ */
 export default function UserProfile({ onClose }) {
   const [activeTab, setActiveTab] = useState('rides');
+  const [editing, setEditing]     = useState(false);
+  const [user, setUser]           = useState(MOCK_USER);
+
+  function handleSaveProfile(updated) {
+    setUser(prev => ({
+      ...prev,
+      name:     updated.name,
+      email:    updated.email,
+      phone:    updated.phone,
+      initials: updated.name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2),
+    }));
+    setEditing(false);
+  }
 
   return (
     <motion.div
@@ -228,7 +340,17 @@ export default function UserProfile({ onClose }) {
               <ArrowLeft size={18} />
             </motion.button>
             <span className="profile-topbar__title">Profile</span>
-            <div style={{ width: 34 }} /> {/* balance spacer */}
+            <motion.button
+              className="profile-topbar__edit"
+              onClick={() => setEditing(true)}
+              whileHover={{ scale: 1.1 }}
+              whileTap={{ scale: 0.9 }}
+              transition={SPRING}
+              aria-label="Edit profile"
+              type="button"
+            >
+              <Pencil size={14} />
+            </motion.button>
           </motion.div>
 
           {/* ── User header ──────────────────────────────────────────────── */}
@@ -237,7 +359,7 @@ export default function UserProfile({ onClose }) {
             animate="visible"
             variants={STAGGER}
           >
-            <ProfileHeader user={MOCK_USER} />
+            <ProfileHeader user={user} />
           </motion.div>
 
           {/* ── Quick details ────────────────────────────────────────────── */}
@@ -253,7 +375,7 @@ export default function UserProfile({ onClose }) {
             </motion.div>
             <motion.div className="profile-detail-row" variants={FADE_UP}>
               <User size={14} className="profile-detail-row__icon" />
-              <span>{MOCK_USER.email}</span>
+              <span>{user.email}</span>
             </motion.div>
           </motion.div>
 
@@ -326,6 +448,18 @@ export default function UserProfile({ onClose }) {
 
         </div>
       </div>
+
+      {/* ── Edit Profile Bottom Sheet ───────────────────────────────────── */}
+      <AnimatePresence>
+        {editing && (
+          <EditProfileSheet
+            user={user}
+            onClose={() => setEditing(false)}
+            onSave={handleSaveProfile}
+          />
+        )}
+      </AnimatePresence>
+
     </motion.div>
   );
 }

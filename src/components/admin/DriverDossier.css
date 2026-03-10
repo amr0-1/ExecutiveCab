@@ -1,0 +1,324 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   DriverDossier.css — Side-panel driver profile with performance metrics
+   Vantablack · Smoked Glass panel · Sparkline chart
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Panel shell ───────────────────────────────────────────────────────── */
+.dossier {
+  display:          flex;
+  flex-direction:   column;
+  width:            360px;
+  height:           100%;
+  background:       rgba(6, 6, 6, 0.96);
+  backdrop-filter:  blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  border-left:      1px solid rgba(200, 191, 176, 0.08);
+  box-shadow:       -6px 0 32px rgba(0, 0, 0, 0.55);
+  overflow-y:       auto;
+  overflow-x:       hidden;
+  scrollbar-width:  thin;
+  scrollbar-color:  rgba(200, 191, 176, 0.14) transparent;
+}
+
+.dossier::-webkit-scrollbar       { width: 3px; }
+.dossier::-webkit-scrollbar-track { background: transparent; }
+.dossier::-webkit-scrollbar-thumb { background: rgba(200, 191, 176, 0.14); border-radius: 2px; }
+
+/* ─── Close bar ─────────────────────────────────────────────────────────── */
+.dossier__close-bar {
+  display:         flex;
+  justify-content: flex-end;
+  padding:         12px 16px 0;
+  flex-shrink:     0;
+}
+
+.dossier__close-btn {
+  width:           28px;
+  height:          28px;
+  border-radius:   50%;
+  border:          1px solid rgba(200, 191, 176, 0.10);
+  background:      rgba(255, 255, 255, 0.02);
+  color:           rgba(200, 191, 176, 0.40);
+  font-size:       12px;
+  line-height:     1;
+  cursor:          pointer;
+  display:         flex;
+  align-items:     center;
+  justify-content: center;
+  transition:      background 0.12s ease, color 0.12s ease;
+  outline:         none;
+}
+
+.dossier__close-btn:hover {
+  background: rgba(200, 191, 176, 0.06);
+  color:      rgba(255, 255, 255, 0.72);
+}
+
+.dossier__close-btn:focus-visible {
+  outline:        2px solid rgba(200, 191, 176, 0.40);
+  outline-offset: -2px;
+}
+
+/* ─── Identity block ────────────────────────────────────────────────────── */
+.dossier__identity {
+  display:        flex;
+  flex-direction: column;
+  align-items:    center;
+  gap:            12px;
+  padding:        20px 24px 24px;
+}
+
+.dossier__avatar {
+  width:           56px;
+  height:          56px;
+  border-radius:   50%;
+  background:      rgba(200, 191, 176, 0.06);
+  border:          2px solid rgba(200, 191, 176, 0.12);
+  display:         flex;
+  align-items:     center;
+  justify-content: center;
+  font-family:     system-ui, 'Helvetica Neue', sans-serif;
+  font-size:       18px;
+  font-weight:     700;
+  color:           rgba(200, 191, 176, 0.50);
+}
+
+.dossier__name {
+  font-family:     'Cormorant Garamond', 'Georgia', serif;
+  font-size:       22px;
+  font-weight:     600;
+  color:           rgba(255, 255, 255, 0.92);
+  text-align:      center;
+  line-height:     1.2;
+  margin:          0;
+}
+
+.dossier__subtitle {
+  font-family:     'JetBrains Mono', monospace;
+  font-size:       9px;
+  font-weight:     400;
+  letter-spacing:  0.08em;
+  color:           rgba(200, 191, 176, 0.38);
+  text-align:      center;
+}
+
+.dossier__plate-tag {
+  display:         inline-block;
+  font-family:     'JetBrains Mono', monospace;
+  font-size:       9px;
+  font-weight:     500;
+  letter-spacing:  0.12em;
+  color:           rgba(200, 191, 176, 0.50);
+  padding:         3px 10px;
+  border:          1px solid rgba(200, 191, 176, 0.10);
+  border-radius:   3px;
+  background:      rgba(200, 191, 176, 0.03);
+}
+
+/* Divider rule */
+.dossier__rule {
+  height:     1px;
+  margin:     0 24px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(200, 191, 176, 0.12) 20%,
+    rgba(200, 191, 176, 0.12) 80%,
+    transparent 100%
+  );
+  flex-shrink: 0;
+}
+
+/* ─── Section label ─────────────────────────────────────────────────────── */
+.dossier__section-label {
+  font-family:     'JetBrains Mono', monospace;
+  font-size:       7.5px;
+  font-weight:     600;
+  letter-spacing:  0.20em;
+  text-transform:  uppercase;
+  color:           rgba(200, 191, 176, 0.30);
+  padding:         18px 24px 8px;
+  flex-shrink:     0;
+}
+
+/* ─── Performance metrics grid ──────────────────────────────────────────── */
+.dossier__metrics-grid {
+  display:               grid;
+  grid-template-columns: 1fr 1fr;
+  gap:                   1px;
+  margin:                0 24px 2px;
+  background:            rgba(200, 191, 176, 0.05);
+  border-radius:         4px;
+  overflow:              hidden;
+}
+
+.dossier__metric {
+  padding:          14px 12px 12px;
+  background:       rgba(10, 10, 10, 0.92);
+  display:          flex;
+  flex-direction:   column;
+  gap:              5px;
+}
+
+.dossier__metric-label {
+  font-family:     'JetBrains Mono', monospace;
+  font-size:       7px;
+  font-weight:     500;
+  letter-spacing:  0.16em;
+  text-transform:  uppercase;
+  color:           rgba(200, 191, 176, 0.30);
+}
+
+.dossier__metric-value {
+  font-family:     'JetBrains Mono', monospace;
+  font-size:       18px;
+  font-weight:     500;
+  letter-spacing:  -0.02em;
+  color:           rgba(200, 191, 176, 0.88);
+  line-height:     1;
+}
+
+.dossier__metric-value--accent {
+  color: rgba(74, 222, 128, 0.88);
+}
+
+.dossier__metric-value--warn {
+  color: rgba(255, 194, 100, 0.88);
+}
+
+.dossier__metric-unit {
+  font-family:     'JetBrains Mono', monospace;
+  font-size:       8px;
+  font-weight:     400;
+  letter-spacing:  0.06em;
+  color:           rgba(200, 191, 176, 0.25);
+}
+
+/* ─── Sparkline chart container ─────────────────────────────────────────── */
+.dossier__sparkline-wrap {
+  margin:        14px 24px 24px;
+  background:    rgba(10, 10, 10, 0.80);
+  border:        1px solid rgba(200, 191, 176, 0.06);
+  border-radius: 4px;
+  padding:       16px 14px 10px;
+}
+
+.dossier__sparkline-header {
+  display:         flex;
+  align-items:     baseline;
+  justify-content: space-between;
+  margin-bottom:   12px;
+}
+
+.dossier__sparkline-title {
+  font-family:     'JetBrains Mono', monospace;
+  font-size:       8px;
+  font-weight:     600;
+  letter-spacing:  0.14em;
+  text-transform:  uppercase;
+  color:           rgba(200, 191, 176, 0.35);
+}
+
+.dossier__sparkline-current {
+  font-family:     'JetBrains Mono', monospace;
+  font-size:       12px;
+  font-weight:     500;
+  color:           rgba(200, 191, 176, 0.78);
+}
+
+/* SVG sparkline */
+.dossier__sparkline-svg {
+  display: block;
+  width:   100%;
+  height:  48px;
+}
+
+.dossier__sparkline-area {
+  fill: url(#sparkGradient);
+}
+
+.dossier__sparkline-line {
+  fill:             none;
+  stroke:           rgba(200, 191, 176, 0.55);
+  stroke-width:     1.5;
+  stroke-linecap:   round;
+  stroke-linejoin:  round;
+}
+
+/* Threshold line at y = 4.0 */
+.dossier__sparkline-threshold {
+  stroke:           rgba(200, 191, 176, 0.10);
+  stroke-width:     0.5;
+  stroke-dasharray: 3 3;
+}
+
+/* Y-axis labels */
+.dossier__sparkline-ylabel {
+  font-family: 'JetBrains Mono', monospace;
+  font-size:   6px;
+  fill:        rgba(200, 191, 176, 0.20);
+}
+
+/* ─── Contact strip ─────────────────────────────────────────────────────── */
+.dossier__actions {
+  display:   flex;
+  gap:       8px;
+  padding:   0 24px 24px;
+  flex-shrink: 0;
+}
+
+.dossier__action-btn {
+  flex:           1;
+  padding:        8px 0;
+  border:         1px solid rgba(200, 191, 176, 0.12);
+  border-radius:  4px;
+  background:     rgba(255, 255, 255, 0.02);
+  color:          rgba(200, 191, 176, 0.60);
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      8px;
+  font-weight:    600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor:         pointer;
+  transition:     background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  outline:        none;
+}
+
+.dossier__action-btn:hover {
+  background:   rgba(200, 191, 176, 0.05);
+  border-color: rgba(200, 191, 176, 0.24);
+  color:        rgba(255, 255, 255, 0.82);
+}
+
+.dossier__action-btn:focus-visible {
+  outline:        2px solid rgba(200, 191, 176, 0.40);
+  outline-offset: -2px;
+}
+
+.dossier__action-btn--danger {
+  border-color: rgba(255, 100, 100, 0.16);
+  color:        rgba(255, 100, 100, 0.60);
+}
+
+.dossier__action-btn--danger:hover {
+  background:   rgba(255, 100, 100, 0.06);
+  border-color: rgba(255, 100, 100, 0.28);
+  color:        rgba(255, 100, 100, 0.88);
+}
+
+/* ─── Empty / no-selection state ────────────────────────────────────────── */
+.dossier--empty {
+  display:          flex;
+  align-items:      center;
+  justify-content:  center;
+}
+
+.dossier__empty-msg {
+  font-family:     'JetBrains Mono', monospace;
+  font-size:       9px;
+  letter-spacing:  0.10em;
+  color:           rgba(200, 191, 176, 0.20);
+  text-align:      center;
+  max-width:       200px;
+  line-height:     1.6;
+}

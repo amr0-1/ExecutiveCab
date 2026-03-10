@@ -1,0 +1,380 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   BroadcastConsole.css — God-Eye Broadcast Modal
+   Aesthetic: Machined-metal modal · Mechanical push-button radios ·
+              Metallic-focus textarea · Dark ops backdrop
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Backdrop ────────────────────────────────────────────────────────────── */
+.bc-backdrop {
+  position:        fixed;
+  inset:           0;
+  z-index:         9000;
+  display:         flex;
+  align-items:     center;
+  justify-content: center;
+  background:      rgba(0, 0, 0, 0.72);
+  backdrop-filter:   blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* ─── Modal shell ─────────────────────────────────────────────────────────── */
+.bc-modal {
+  width:             100%;
+  max-width:         420px;
+  display:           flex;
+  flex-direction:    column;
+  background:        rgba(10, 10, 10, 0.88);
+  backdrop-filter:   blur(32px);
+  -webkit-backdrop-filter: blur(32px);
+  border:            1px solid rgba(200, 191, 176, 0.12);
+  border-radius:     5px;
+  overflow:          hidden;
+  font-family:       'JetBrains Mono', 'Courier New', monospace;
+  color-scheme:      dark;
+
+  /* Inset machine-lathed rim */
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.90),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.60),
+    0 24px 80px rgba(0, 0, 0, 0.80),
+    0 0 120px rgba(200, 191, 176, 0.04);
+}
+
+/* ─── Header ──────────────────────────────────────────────────────────────── */
+.bc-header {
+  display:         flex;
+  align-items:     center;
+  justify-content: space-between;
+  padding:         18px 22px 16px;
+  background:      rgba(0, 0, 0, 0.44);
+  border-bottom:   1px solid rgba(200, 191, 176, 0.08);
+}
+
+.bc-header__left {
+  display:     flex;
+  align-items: center;
+  gap:         12px;
+}
+
+.bc-header__icon {
+  font-size:   20px;
+  line-height: 1;
+  filter:      drop-shadow(0 0 6px rgba(255, 194, 100, 0.50));
+}
+
+.bc-header__title {
+  font-size:      11px;
+  font-weight:    700;
+  letter-spacing: 0.22em;
+  color:          rgba(255, 255, 255, 0.90);
+  margin:         0;
+  text-transform: uppercase;
+}
+
+.bc-header__sub {
+  font-size:      7.5px;
+  font-weight:    400;
+  letter-spacing: 0.18em;
+  color:          rgba(200, 191, 176, 0.40);
+  margin:         3px 0 0;
+  text-transform: uppercase;
+}
+
+.bc-header__status {
+  display:        flex;
+  align-items:    center;
+  gap:            6px;
+  font-size:      7.5px;
+  font-weight:    600;
+  letter-spacing: 0.16em;
+  color:          rgba(120, 230, 140, 0.80);
+  text-transform: uppercase;
+}
+
+.bc-header__dot {
+  width:         6px;
+  height:        6px;
+  border-radius: 50%;
+  background:    #4ae86a;
+  animation:     bc-dot-pulse 2.4s ease-in-out infinite;
+  flex-shrink:   0;
+}
+
+@keyframes bc-dot-pulse {
+  0%, 100% { opacity: 1;    box-shadow: 0 0 0  0   rgba(74, 232, 106, 0.40); }
+  50%      { opacity: 0.55; box-shadow: 0 0 0  7px  rgba(74, 232, 106, 0); }
+}
+
+/* ─── Body ────────────────────────────────────────────────────────────────── */
+.bc-body {
+  padding:        20px 22px 10px;
+  display:        flex;
+  flex-direction: column;
+  gap:            22px;
+}
+
+/* ─── Section ─────────────────────────────────────────────────────────────── */
+.bc-section {
+  display:        flex;
+  flex-direction: column;
+  gap:            10px;
+}
+
+.bc-section__title {
+  font-size:      7px;
+  font-weight:    700;
+  letter-spacing: 0.24em;
+  color:          rgba(200, 191, 176, 0.32);
+  text-transform: uppercase;
+  padding-bottom: 6px;
+  border-bottom:  1px solid rgba(200, 191, 176, 0.07);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   MECHANICAL PUSH-BUTTON RADIO SELECTORS
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.bc-targets {
+  display: flex;
+  gap:     8px;
+}
+
+/* Hidden real radio */
+.bc-pushbtn__input {
+  position:       absolute;
+  opacity:        0;
+  width:          0;
+  height:         0;
+  pointer-events: none;
+}
+
+/* ── Button housing ── */
+.bc-pushbtn {
+  flex:            1;
+  position:        relative;
+  cursor:          pointer;
+  display:         flex;
+  flex-direction:  column;
+  align-items:     center;
+  gap:             0;
+  border-radius:   4px;
+  overflow:        hidden;
+  user-select:     none;
+  -webkit-user-select: none;
+  transition:      box-shadow 0.06s steps(2, end),
+                   transform 0.05s steps(2, end);
+}
+
+/* Default — raised button */
+.bc-pushbtn .bc-pushbtn__face {
+  display:        flex;
+  flex-direction: column;
+  align-items:    center;
+  justify-content: center;
+  gap:            5px;
+  width:          100%;
+  padding:        14px 8px 10px;
+  background:     rgba(20, 20, 20, 0.90);
+  border:         1px solid rgba(255, 255, 255, 0.08);
+  border-radius:  4px;
+
+  /* Raised bevel — physical button height */
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.70),
+    0 3px 0 rgba(0, 0, 0, 0.85),
+    0 4px 10px rgba(0, 0, 0, 0.50);
+  transition: box-shadow 0.04s steps(2, end),
+              transform 0.04s steps(2, end),
+              background 0s,
+              border-color 0s;
+}
+
+.bc-pushbtn:hover .bc-pushbtn__face {
+  background:   rgba(28, 28, 28, 0.92);
+  border-color: rgba(200, 191, 176, 0.14);
+}
+
+/* Depressed (active) — button pushed in */
+.bc-pushbtn--active .bc-pushbtn__face {
+  transform:    translateY(2px);
+  background:   rgba(14, 14, 14, 0.95);
+  border-color: rgba(200, 191, 176, 0.20);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.90),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+    0 0 0  rgba(0, 0, 0, 0),
+    0 0 10px rgba(200, 191, 176, 0.05);
+}
+
+.bc-pushbtn__icon {
+  font-size:   16px;
+  line-height: 1;
+  filter:      grayscale(0.7) brightness(0.8);
+  transition:  filter 0s;
+}
+
+.bc-pushbtn--active .bc-pushbtn__icon {
+  filter: grayscale(0) brightness(1) drop-shadow(0 0 6px rgba(200, 191, 176, 0.40));
+}
+
+.bc-pushbtn__label {
+  font-size:      7px;
+  font-weight:    700;
+  letter-spacing: 0.14em;
+  color:          rgba(255, 255, 255, 0.35);
+  text-transform: uppercase;
+  text-align:     center;
+  transition:     color 0s;
+}
+
+.bc-pushbtn--active .bc-pushbtn__label {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* ── LED indicator light at bottom edge ── */
+.bc-pushbtn__led {
+  display:       block;
+  width:         16px;
+  height:        3px;
+  border-radius: 1.5px;
+  margin-top:    6px;
+  background:    rgba(255, 255, 255, 0.06);
+  box-shadow:    inset 0 1px 2px rgba(0, 0, 0, 0.50);
+  transition:    background 0s, box-shadow 0s;
+}
+
+.bc-pushbtn--active .bc-pushbtn__led {
+  background: rgba(200, 191, 176, 0.80);
+  box-shadow:
+    0 0 6px  rgba(200, 191, 176, 0.50),
+    0 0 14px rgba(200, 191, 176, 0.20),
+    inset 0 0 2px rgba(255, 255, 255, 0.40);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   METALLIC-FOCUS TEXTAREA
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.bc-textarea {
+  width:          100%;
+  min-height:     100px;
+  resize:         vertical;
+  padding:        14px 16px;
+  border-radius:  4px;
+  border:         1px solid rgba(255, 255, 255, 0.08);
+  background:     rgba(8, 8, 8, 0.80);
+  color:          rgba(255, 255, 255, 0.88);
+  font-family:    'JetBrains Mono', 'Courier New', monospace;
+  font-size:      12px;
+  font-weight:    400;
+  line-height:    1.65;
+  letter-spacing: 0.01em;
+  outline:        none;
+  transition:     border-color 0.12s ease,
+                  box-shadow 0.12s ease;
+
+  /* Machined channel inset */
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.80),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.03);
+
+  scrollbar-width: thin;
+  scrollbar-color: rgba(200, 191, 176, 0.18) transparent;
+}
+
+.bc-textarea::-webkit-scrollbar       { width: 3px; }
+.bc-textarea::-webkit-scrollbar-track { background: transparent; }
+.bc-textarea::-webkit-scrollbar-thumb { background: rgba(200, 191, 176, 0.18); border-radius: 2px; }
+
+.bc-textarea::placeholder {
+  color:          rgba(200, 191, 176, 0.22);
+  font-style:     italic;
+  font-weight:    400;
+}
+
+/* ── Metallic border glow on focus ── */
+.bc-textarea:focus {
+  border-color: rgba(200, 191, 176, 0.40);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.75),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.04),
+    0 0 0  2px rgba(200, 191, 176, 0.08),
+    0 0 16px    rgba(200, 191, 176, 0.10),
+    0 0 40px    rgba(200, 191, 176, 0.04);
+}
+
+.bc-charcount {
+  align-self:     flex-end;
+  font-size:      7px;
+  font-weight:    500;
+  letter-spacing: 0.10em;
+  color:          rgba(200, 191, 176, 0.25);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   FOOTER ACTIONS
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.bc-footer {
+  display:         flex;
+  justify-content: flex-end;
+  gap:             10px;
+  padding:         14px 22px 18px;
+  border-top:      1px solid rgba(200, 191, 176, 0.07);
+}
+
+.bc-btn {
+  font-family:    'JetBrains Mono', 'Courier New', monospace;
+  font-size:      8px;
+  font-weight:    700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  padding:        10px 22px;
+  border-radius:  3px;
+  border:         1px solid;
+  cursor:         pointer;
+  outline:        none;
+  transition:     background 0.10s ease,
+                  border-color 0.10s ease,
+                  box-shadow 0.10s ease,
+                  opacity 0.10s ease;
+}
+
+.bc-btn--cancel {
+  background:   transparent;
+  border-color: rgba(255, 255, 255, 0.10);
+  color:        rgba(255, 255, 255, 0.45);
+}
+
+.bc-btn--cancel:hover {
+  background:   rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.18);
+  color:        rgba(255, 255, 255, 0.65);
+}
+
+.bc-btn--send {
+  background:   rgba(200, 191, 176, 0.12);
+  border-color: rgba(200, 191, 176, 0.28);
+  color:        rgba(255, 255, 255, 0.90);
+
+  /* Subtle platinum halo */
+  box-shadow:
+    0 0 10px rgba(200, 191, 176, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.bc-btn--send:hover:not(:disabled) {
+  background:   rgba(200, 191, 176, 0.20);
+  border-color: rgba(200, 191, 176, 0.40);
+  box-shadow:
+    0 0 18px rgba(200, 191, 176, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+.bc-btn--send:disabled {
+  opacity: 0.35;
+  cursor:  not-allowed;
+}

@@ -160,11 +160,21 @@
   100% { background-position: -200% 0; }
 }
 
-/* ── Driver identity ──────────────────────────────────────────────────────── */
+/* ── Driver identity (clickable — opens DriverInfoSheet) ─────────────────── */
 .ajt-driver {
   display:          flex;
   align-items:      center;
   gap:              14px;
+  padding:          8px 10px;
+  margin:           -8px -10px;
+  border-radius:    12px;
+  transition:       background 0.18s ease;
+}
+.ajt-driver:hover {
+  background:       rgba(255, 255, 255, 0.04);
+}
+.ajt-driver:active {
+  background:       rgba(255, 255, 255, 0.06);
 }
 
 .ajt-driver__avatar {

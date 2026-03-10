@@ -1,0 +1,135 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   LiveAlertTicker.css — Persistent thin metallic banner
+   Fixed at top of viewport; monospace alerts scroll / cycle through
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Banner shell ───────────────────────────────────────────────────────── */
+.alert-ticker {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 9999;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(3, 3, 3, 0.94) 0%,
+      rgba(10, 10, 10, 0.90) 50%,
+      rgba(3, 3, 3, 0.94) 100%
+    );
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid rgba(200, 191, 176, 0.10);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.03),
+    0 2px 16px rgba(0, 0, 0, 0.60);
+}
+
+/* Machined edge highlight */
+.alert-ticker::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(200, 191, 176, 0.08) 25%,
+    rgba(200, 191, 176, 0.14) 50%,
+    rgba(200, 191, 176, 0.08) 75%,
+    transparent 100%
+  );
+}
+
+/* ── Severity indicator pip ─────────────────────────────────────────────── */
+.alert-ticker__pip {
+  flex-shrink: 0;
+  margin-left: 14px;
+  margin-right: 10px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 72, 40, 0.85);
+  box-shadow: 0 0 8px rgba(255, 72, 40, 0.40);
+  animation: alert-pip-pulse 2s ease-in-out infinite;
+}
+
+@keyframes alert-pip-pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.35; }
+}
+
+/* ── Alert text container ───────────────────────────────────────────────── */
+.alert-ticker__track {
+  flex: 1;
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+/* ── Individual alert message ───────────────────────────────────────────── */
+.alert-ticker__message {
+  position: absolute;
+  white-space: nowrap;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(200, 191, 176, 0.72);
+}
+
+/* ── Alert level tints ──────────────────────────────────────────────────── */
+.alert-ticker__message--critical {
+  color: rgba(255, 72, 40, 0.88);
+}
+
+.alert-ticker__message--warning {
+  color: rgba(255, 194, 100, 0.88);
+}
+
+.alert-ticker__message--info {
+  color: rgba(200, 191, 176, 0.62);
+}
+
+/* ── Timestamp badge ────────────────────────────────────────────────────── */
+.alert-ticker__time {
+  flex-shrink: 0;
+  margin-left: 12px;
+  margin-right: 14px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  color: rgba(200, 191, 176, 0.30);
+}
+
+/* ── Left / right fade masks ────────────────────────────────────────────── */
+.alert-ticker__track::before,
+.alert-ticker__track::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 32px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.alert-ticker__track::before {
+  left: 0;
+  background: linear-gradient(90deg, rgba(3, 3, 3, 0.94), transparent);
+}
+
+.alert-ticker__track::after {
+  right: 0;
+  background: linear-gradient(270deg, rgba(3, 3, 3, 0.94), transparent);
+}

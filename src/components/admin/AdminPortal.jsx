@@ -25,6 +25,8 @@ import DriverRoster         from './DriverRoster';
 import ActiveTripsPanel     from './ActiveTripsPanel';
 import RevenueMetrics       from './RevenueMetrics';
 import SurgeControlCenter   from './SurgeControlCenter';
+import FleetAssetsLedger    from './FleetAssetsLedger';
+import DriverDossier        from './DriverDossier';
 import { GLOBAL_METRICS } from '../../utils/mockAdminData';
 
 // ─── KPI tile component (keeps JSX clean) ────────────────────────────────
@@ -42,6 +44,7 @@ function KpiTile({ label, value, accent }) {
 // ─── Tab bar ──────────────────────────────────────────────────────────────
 const TABS = [
   { id: 'map',     label: 'FLEET MAP',  icon: '◎' },
+  { id: 'fleet',   label: 'FLEET MGMT', icon: '▦' },
   { id: 'revenue', label: 'REVENUE',    icon: '▲' },
   { id: 'surge',   label: 'SURGE CTRL', icon: '⚡' },
 ];
@@ -74,6 +77,7 @@ export default function AdminPortal() {
   const [selectedDriver,  setSelectedDriver]  = useState(null);
   const [selectedTripIds, setSelectedTripIds] = useState(new Set());
   const [activeTab,       setActiveTab]       = useState('map');
+  const [dossierDriver,   setDossierDriver]   = useState(null);
 
   // ── Driver roster handlers ────────────────────────────────────────────
   const handleDriverSelect = useCallback((driver) => {
@@ -113,6 +117,15 @@ export default function AdminPortal() {
     });
     // Switch back to map so the operator can see the route highlighted
     setActiveTab('map');
+  }, []);
+
+  // ── Fleet ledger — open dossier panel on row click ────────────────────
+  const handleDossierOpen = useCallback((asset) => {
+    setDossierDriver((prev) => (prev?.id === asset.id ? null : asset));
+  }, []);
+
+  const handleDossierClose = useCallback(() => {
+    setDossierDriver(null);
   }, []);
 
   return (
@@ -193,6 +206,23 @@ export default function AdminPortal() {
             onViewRoute={handleViewRoute}
           />
         </main>
+
+        {/* ── FLEET MGMT tab ─────────────────────────────────────────── */}
+        {activeTab === 'fleet' && (
+          <div
+            className="admin-fleet-area"
+            aria-label="Fleet management"
+            style={{ display: 'flex', flex: 1, overflow: 'hidden' }}
+          >
+            <div style={{ flex: 1, overflow: 'hidden' }}>
+              <FleetAssetsLedger onRowClick={handleDossierOpen} />
+            </div>
+            <DriverDossier
+              driver={dossierDriver}
+              onClose={handleDossierClose}
+            />
+          </div>
+        )}
 
         {/* ── REVENUE tab ───────────────────────────────────────────── */}
         <AnimatePresence mode="wait">

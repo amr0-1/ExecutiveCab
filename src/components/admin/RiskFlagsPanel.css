@@ -1,0 +1,353 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   RiskFlagsPanel.css — Smoked-glass fraud detection dashboard
+   Matte crimson severity · JetBrains Mono · Cormorant Garamond accents
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Panel shell ────────────────────────────────────────────────────────── */
+.rfp {
+  display:                flex;
+  flex-direction:         column;
+  width:                  100%;
+  background:             rgba(5, 5, 5, 0.90);
+  backdrop-filter:        blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  border:                 1px solid rgba(200, 191, 176, 0.10);
+  border-radius:          6px;
+  overflow:               hidden;
+  box-shadow:             0 8px 48px rgba(0, 0, 0, 0.50),
+                          inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  font-family:            'JetBrains Mono', 'Courier New', monospace;
+}
+
+/* ─── Header ─────────────────────────────────────────────────────────────── */
+.rfp__header {
+  display:        flex;
+  align-items:    center;
+  gap:            10px;
+  padding:        13px 16px 11px;
+  border-bottom:  1px solid rgba(200, 191, 176, 0.09);
+  flex-shrink:    0;
+}
+
+.rfp__alert-pip {
+  width:          6px;
+  height:         6px;
+  border-radius:  50%;
+  background:     #8B0000;
+  box-shadow:     0 0 8px rgba(139, 0, 0, 0.60);
+  animation:      rfp-pip-pulse 2s ease-in-out infinite;
+  flex-shrink:    0;
+}
+
+@keyframes rfp-pip-pulse {
+  0%, 100% { opacity: 1;    box-shadow: 0 0 8px rgba(139, 0, 0, 0.60); }
+  50%      { opacity: 0.50; box-shadow: 0 0 3px rgba(139, 0, 0, 0.25); }
+}
+
+.rfp__title {
+  font-size:      9.5px;
+  font-weight:    500;
+  letter-spacing: 0.20em;
+  color:          rgba(200, 191, 176, 0.65);
+  text-transform: uppercase;
+  flex:           1;
+}
+
+.rfp__severity {
+  font-size:      8.5px;
+  font-weight:    600;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  padding:        2px 8px;
+  border-radius:  3px;
+  line-height:    1.5;
+}
+
+.rfp__severity--elevated {
+  color:      #c45050;
+  background: rgba(139, 0, 0, 0.18);
+  border:     1px solid rgba(139, 0, 0, 0.35);
+}
+
+.rfp__severity--critical {
+  color:      #d46060;
+  background: rgba(139, 0, 0, 0.25);
+  border:     1px solid rgba(139, 0, 0, 0.50);
+  animation:  rfp-severity-glow 3s ease-in-out infinite;
+}
+
+@keyframes rfp-severity-glow {
+  0%, 100% { box-shadow: 0 0 0 rgba(139, 0, 0, 0); }
+  50%      { box-shadow: 0 0 12px rgba(139, 0, 0, 0.20); }
+}
+
+/* ─── Cards grid ─────────────────────────────────────────────────────────── */
+.rfp__cards {
+  display:  grid;
+  grid-template-columns: 1fr 1fr;
+  gap:      1px;
+  padding:  12px;
+}
+
+/* ─── Individual risk card ───────────────────────────────────────────────── */
+.rfp__card {
+  position:      relative;
+  background:    rgba(10, 10, 10, 0.70);
+  border:        1px solid rgba(200, 191, 176, 0.07);
+  border-radius: 5px;
+  padding:       16px 14px 14px;
+  display:       flex;
+  flex-direction: column;
+  gap:           10px;
+  overflow:      hidden;
+  transition:    border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.rfp__card:hover {
+  border-color: rgba(200, 191, 176, 0.13);
+}
+
+/* Left edge severity bar */
+.rfp__card-bar {
+  position:      absolute;
+  left:          0;
+  top:           0;
+  bottom:        0;
+  width:         3px;
+  border-radius: 5px 0 0 5px;
+  transition:    background 0.18s, box-shadow 0.18s;
+}
+
+.rfp__card--high .rfp__card-bar {
+  background: linear-gradient(180deg, #8B0000 0%, #4A0000 100%);
+  box-shadow: 0 0 10px rgba(139, 0, 0, 0.40), 0 0 3px rgba(139, 0, 0, 0.80);
+}
+
+.rfp__card--medium .rfp__card-bar {
+  background: linear-gradient(180deg, rgba(255, 194, 100, 0.80) 0%, rgba(200, 160, 60, 0.60) 100%);
+  box-shadow: 0 0 8px rgba(255, 194, 100, 0.25);
+}
+
+.rfp__card--low .rfp__card-bar {
+  background: rgba(200, 191, 176, 0.25);
+  box-shadow: none;
+}
+
+/* Card header row */
+.rfp__card-header {
+  display:      flex;
+  align-items:  center;
+  gap:          8px;
+}
+
+.rfp__card-icon {
+  width:        22px;
+  height:       22px;
+  flex-shrink:  0;
+  color:        rgba(200, 191, 176, 0.45);
+  transition:   color 0.18s;
+}
+
+.rfp__card--high .rfp__card-icon  { color: #8B0000; }
+
+.rfp__card-title {
+  font-size:      10px;
+  font-weight:    600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color:          rgba(200, 191, 176, 0.70);
+  flex:           1;
+}
+
+.rfp__card-risk-tag {
+  font-size:      7.5px;
+  font-weight:    700;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  padding:        2px 6px;
+  border-radius:  2px;
+  line-height:    1.5;
+}
+
+.rfp__card--high .rfp__card-risk-tag {
+  color:      #c45050;
+  background: rgba(139, 0, 0, 0.20);
+  border:     1px solid rgba(139, 0, 0, 0.35);
+}
+
+.rfp__card--medium .rfp__card-risk-tag {
+  color:      rgba(255, 194, 100, 0.85);
+  background: rgba(255, 194, 100, 0.10);
+  border:     1px solid rgba(255, 194, 100, 0.25);
+}
+
+/* ─── Metric value block ─────────────────────────────────────────────────── */
+.rfp__metric {
+  display:      flex;
+  align-items:  baseline;
+  gap:          6px;
+  padding-left: 6px;
+}
+
+.rfp__metric-value {
+  font-size:      28px;
+  font-weight:    700;
+  letter-spacing: -0.02em;
+  line-height:    1;
+}
+
+.rfp__card--high .rfp__metric-value {
+  color: #8B0000;
+  text-shadow: 0 0 20px rgba(139, 0, 0, 0.30);
+}
+
+.rfp__card--medium .rfp__metric-value {
+  color: rgba(255, 194, 100, 0.85);
+}
+
+.rfp__metric-unit {
+  font-size:      9px;
+  font-weight:    500;
+  letter-spacing: 0.06em;
+  color:          rgba(200, 191, 176, 0.35);
+  text-transform: uppercase;
+}
+
+/* ─── Trend / sparkline row ──────────────────────────────────────────────── */
+.rfp__trend {
+  display:      flex;
+  align-items:  center;
+  gap:          8px;
+  padding-left: 6px;
+}
+
+.rfp__trend-arrow {
+  font-size: 10px;
+}
+
+.rfp__trend-arrow--up   { color: #8B0000; }
+.rfp__trend-arrow--down { color: rgba(74, 222, 128, 0.70); }
+
+.rfp__trend-text {
+  font-size:      9px;
+  font-weight:    400;
+  color:          rgba(200, 191, 176, 0.40);
+  letter-spacing: 0.03em;
+}
+
+/* ─── Sparkline SVG ──────────────────────────────────────────────────────── */
+.rfp__sparkline {
+  width:     100%;
+  height:    32px;
+  display:   block;
+  margin-top: 2px;
+}
+
+/* ─── Flagged entities list ──────────────────────────────────────────────── */
+.rfp__flagged-list {
+  display:        flex;
+  flex-direction: column;
+  gap:            0;
+  padding-left:   6px;
+}
+
+.rfp__flagged-item {
+  display:       flex;
+  align-items:   center;
+  gap:           8px;
+  padding:       5px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.rfp__flagged-item:last-child {
+  border-bottom: none;
+}
+
+.rfp__flagged-dot {
+  width:         4px;
+  height:        4px;
+  border-radius: 50%;
+  flex-shrink:   0;
+}
+
+.rfp__card--high .rfp__flagged-dot {
+  background: #8B0000;
+  box-shadow: 0 0 4px rgba(139, 0, 0, 0.60);
+}
+
+.rfp__card--medium .rfp__flagged-dot {
+  background: rgba(255, 194, 100, 0.65);
+  box-shadow: 0 0 4px rgba(255, 194, 100, 0.30);
+}
+
+.rfp__flagged-name {
+  font-family: 'Cormorant Garamond', 'Garamond', Georgia, serif;
+  font-size:   13px;
+  font-style:  italic;
+  color:       rgba(200, 191, 176, 0.65);
+  flex:        1;
+  white-space: nowrap;
+  overflow:    hidden;
+  text-overflow: ellipsis;
+}
+
+.rfp__flagged-stat {
+  font-size:      9px;
+  font-weight:    500;
+  letter-spacing: 0.04em;
+  white-space:    nowrap;
+}
+
+.rfp__card--high .rfp__flagged-stat {
+  color: rgba(139, 0, 0, 0.80);
+}
+
+.rfp__card--medium .rfp__flagged-stat {
+  color: rgba(255, 194, 100, 0.65);
+}
+
+/* ─── Footer / timestamp ─────────────────────────────────────────────────── */
+.rfp__footer {
+  display:       flex;
+  align-items:   center;
+  justify-content: space-between;
+  padding:       10px 16px 12px;
+  border-top:    1px solid rgba(200, 191, 176, 0.06);
+  flex-shrink:   0;
+}
+
+.rfp__last-scan {
+  font-size:      8.5px;
+  font-weight:    400;
+  letter-spacing: 0.06em;
+  color:          rgba(200, 191, 176, 0.28);
+  text-transform: uppercase;
+}
+
+.rfp__rescan-btn {
+  font-family:    'JetBrains Mono', 'Courier New', monospace;
+  font-size:      8px;
+  font-weight:    600;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  padding:        4px 10px;
+  border-radius:  3px;
+  border:         1px solid rgba(139, 0, 0, 0.30);
+  background:     rgba(139, 0, 0, 0.10);
+  color:          rgba(180, 80, 80, 0.75);
+  cursor:         pointer;
+  transition:     background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
+  line-height:    1.4;
+}
+
+.rfp__rescan-btn:hover {
+  background:   rgba(139, 0, 0, 0.18);
+  border-color: rgba(139, 0, 0, 0.50);
+  color:        #c45050;
+  box-shadow:   0 0 12px rgba(139, 0, 0, 0.15);
+}
+
+.rfp__rescan-btn:focus-visible {
+  outline:        2px solid rgba(139, 0, 0, 0.55);
+  outline-offset: 2px;
+}

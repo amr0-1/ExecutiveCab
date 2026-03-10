@@ -395,3 +395,35 @@ export const ADMIN_LIVE_GPS_STREAM = {
   'trip-gamma-003': { advancePerTick: 0.38 },
   'trip-delta-004': { advancePerTick: 0.62 },
 };
+
+
+// ─── 5. Fleet Assets Ledger (derived from FLEET_ROSTER + enrichment) ─────────
+//
+//  Each asset adds:
+//    assetStatus   'active' | 'expiring' | 'expired'
+//    acceptanceRate  0–100
+//    revenue         monthly INR
+//    totalTrips      lifetime count
+//    ratingTrend     30-day array of daily average ratings (3.0–5.0)
+
+function generateRatingTrend(base) {
+  return Array.from({ length: 30 }, (_, i) => {
+    const drift = (Math.sin(i * 0.35) * 0.25) + (Math.random() - 0.5) * 0.18;
+    return Math.round(Math.min(5.0, Math.max(3.2, base + drift)) * 100) / 100;
+  });
+}
+
+const ASSET_STATUSES = ['active', 'active', 'active', 'active', 'expiring', 'expired'];
+
+export const FLEET_ASSETS = FLEET_ROSTER.map((driver, idx) => ({
+  id:              driver.id,
+  driverName:      driver.name,
+  vehicleModel:    driver.vehicleModel,
+  licensePlate:    driver.licensePlate,
+  fleetStatus:     driver.status,
+  assetStatus:     ASSET_STATUSES[idx % ASSET_STATUSES.length],
+  acceptanceRate:  Math.round(72 + Math.random() * 26),
+  revenue:         Math.round(18000 + Math.random() * 62000),
+  totalTrips:      Math.round(120 + Math.random() * 1400),
+  ratingTrend:     generateRatingTrend(4.0 + (Math.random() - 0.3) * 0.6),
+}));

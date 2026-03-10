@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import './App.css';
 import Home                  from './components/Home';
@@ -8,6 +9,7 @@ import TopLiveBadge          from './components/TopLiveBadge';
 import RideCarousel          from './components/RideCarousel';
 import MatchingOverlay       from './components/MatchingOverlay';
 import ActiveJourneyTracker  from './components/ActiveJourneyTracker';
+import DriverInfoSheet       from './components/DriverInfoSheet';
 import GlobalNavigationBar   from './components/GlobalNavigationBar';
 import AdminPanel            from './components/admin/AdminPortal';
 import UserProfile           from './components/UserProfile';
@@ -21,6 +23,7 @@ const DEV_SHOW =false; // ← set true to preview AdminPanel
 //  'estimation'  → route confirmed; show TopLiveBadge + RideCarousel
 //  'matching'    → user confirmed a tier; driver search in progress (MatchingOverlay)
 //  'active'      → driver matched; live journey tracking (ActiveJourneyTracker)
+//                    DriverInfoSheet is toggled via clicking the driver identity strip
 //
 // All backend values are mocked in local state.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -35,12 +38,15 @@ function mockEstimate(pickup, dropoff) {
 
 function App() {
 
+  const navigate = useNavigate();
+
   // Phase drives both UI layer visibility and ExecutiveMap rendering mode
   const [phase,        setPhase]        = useState('home');
   const [estimate,     setEstimate]     = useState({ etaMinutes: 8, distanceKm: 2.4 });
   const [tier,         setTier]         = useState(null);
   const [activeDriver, setActiveDriver] = useState(null);
   const [vehicleCoords, setVehicleCoords] = useState({ current: null, next: null });
+  const [showDriverInfo, setShowDriverInfo] = useState(false);
 
   // ── home → discovery ─────────────────────────────────────────────────────
   const handleHomeEnter = useCallback(() => {
@@ -59,26 +65,40 @@ function App() {
     setPhase('matching');
   }, []);
 
-  // ── matching → active
+  // ── matching → active (driver matched, go straight to live journey)
   const handleDriverMatched = useCallback((driver) => {
     setActiveDriver(driver);
+    setShowDriverInfo(false);
     setPhase('active');
   }, []);
 
-  // ── any phase → discovery
+  // ── any phase → discovery (full reset)
   const handleCancel = useCallback(() => {
-    setPhase('discovery');
+    setShowDriverInfo(false);
     setTier(null);
     setActiveDriver(null);
+    setEstimate({ etaMinutes: 8, distanceKm: 2.4 });
+    setPhase('discovery');
+  }, []);
+
+  // ── Toggle driver info sheet from active ride UI ─────────────────────────
+  const handleToggleDriverInfo = useCallback(() => {
+    setShowDriverInfo(prev => !prev);
   }, []);
 
   // ── GlobalNavigationBar link handler ─────────────────────────────────────
   const handleNavigate = useCallback((targetPhase) => {
+    // 'admin' phase now lives on its own route
+    if (targetPhase === 'admin') {
+      navigate('/admin');
+      return;
+    }
     // Reset booking state when leaving ride flow
+    setShowDriverInfo(false);
     setTier(null);
     setActiveDriver(null);
     setPhase(targetPhase);
-  }, []);
+  }, [navigate]);
 
   // 🔒 DEV-ONLY EARLY RETURN (does not touch production logic)
   if (DEV_SHOW) {
@@ -115,7 +135,7 @@ function App() {
             key="home-screen"
             initial={{ opacity: 1 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0, transition: { duration: 0.8, ease: 'easeInOut' } }}
+            exit={{ opacity: 0, pointerEvents: 'none', transition: { duration: 0.8, ease: 'easeInOut' } }}
             style={{ position: 'absolute', inset: 0, zIndex: 100 }}
           >
             <Home onEnter={handleHomeEnter} />
@@ -135,6 +155,7 @@ function App() {
             transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
             style={{ position: 'absolute', inset: 0, zIndex: 10, pointerEvents: 'none' }}
           >
+            <div className="absolute inset-0 pointer-events-none [&>*]:pointer-events-auto h-full w-full">
 
             {/* ── Phase-specific booking UI ─────────────────────────────── */}
             {phase === 'discovery' && (
@@ -164,18 +185,32 @@ function App() {
             )}
 
             {/* ── Active journey bottom banner ──────────────────────────── */}
-            {phase === 'active' && activeDriver && (
-              <ActiveJourneyTracker
-                driver={activeDriver}
-                tier={tier}
-                onCancel={handleCancel}
-                currentCoord={vehicleCoords.current}
-                nextCoord={vehicleCoords.next}
-              />
-            )}
+            <AnimatePresence>
+              {phase === 'active' && activeDriver && (
+                <ActiveJourneyTracker
+                  key="active-journey"
+                  driver={activeDriver}
+                  tier={tier}
+                  onCancel={handleCancel}
+                  onDriverTap={handleToggleDriverInfo}
+                  currentCoord={vehicleCoords.current}
+                  nextCoord={vehicleCoords.next}
+                />
+              )}
+            </AnimatePresence>
 
-            {/* ── Fleet map / Admin portal ──────────────────────────────── */}
-            {(phase === 'fleet' || phase === 'admin') && (
+            {/* ── Driver info bottom sheet — toggled from active ride ───── */}
+            <AnimatePresence>
+              {phase === 'active' && showDriverInfo && activeDriver && (
+                <DriverInfoSheet
+                  driver={activeDriver}
+                  onClose={() => setShowDriverInfo(false)}
+                />
+              )}
+            </AnimatePresence>
+
+            {/* ── Fleet map ───────────────────────────────────────────────────── */}
+            {phase === 'fleet' && (
               <AdminPanel />
             )}
 
@@ -186,6 +221,7 @@ function App() {
               )}
             </AnimatePresence>
 
+            </div>
           </motion.div>
         )}
 

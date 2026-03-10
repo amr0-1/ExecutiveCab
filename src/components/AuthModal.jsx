@@ -1,14 +1,16 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { loginUser } from '../utils/devAuth';
 
 /* ─── Framer presets — heavy, physical, premium ────────────────────────────── */
 const SPRING_HEAVY = { type: 'spring', stiffness: 300, damping: 28 };
 
 const BACKDROP_VARIANTS = {
-  hidden:  { opacity: 0 },
-  visible: { opacity: 1, transition: { duration: 0.3 } },
-  exit:    { opacity: 0, transition: { duration: 0.25 } },
+  hidden:  { opacity: 0, pointerEvents: 'none' },
+  visible: { opacity: 1, pointerEvents: 'auto', transition: { duration: 0.3 } },
+  exit:    { opacity: 0, pointerEvents: 'none', transition: { duration: 0.25 } },
 };
 
 const MODAL_VARIANTS = {
@@ -115,6 +117,12 @@ export default function AuthModal({ onClose, onSuccess }) {
     // Simulate async auth — replace with real API call
     setTimeout(() => {
       setLoading(false);
+      // Persist user into localStorage for role-based routing
+      loginUser({
+        name: name || email.split('@')[0],
+        email,
+        role: 'user',
+      });
       onSuccess?.();
     }, 1200);
   }
@@ -128,9 +136,9 @@ export default function AuthModal({ onClose, onSuccess }) {
     setConfirm('');
   }
 
-  return (
+  return createPortal(
     <motion.div
-      className="fixed inset-0 z-200 flex items-center justify-center px-4"
+      className="fixed inset-0 z-[9999] flex items-center justify-center px-4"
       variants={BACKDROP_VARIANTS}
       initial="hidden"
       animate="visible"
@@ -140,9 +148,7 @@ export default function AuthModal({ onClose, onSuccess }) {
       <motion.div
         className="absolute inset-0 bg-black/70 backdrop-blur-sm"
         onClick={onClose}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
+        exit={{ opacity: 0, pointerEvents: 'none' }}
       />
 
       {/* ── Modal — Smoked Glass Panel ─────────────────────────────────────── */}
@@ -306,6 +312,7 @@ export default function AuthModal({ onClose, onSuccess }) {
           </div>
         </div>
       </motion.div>
-    </motion.div>
+    </motion.div>,
+    document.body
   );
 }

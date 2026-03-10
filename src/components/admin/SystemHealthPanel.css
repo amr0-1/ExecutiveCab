@@ -1,0 +1,293 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   SystemHealthPanel.css — High-density "Smoked Glass" side panel
+   Matte Platinum (#E5E4E2) glow for healthy metrics, muted charcoal inactive
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Panel shell ────────────────────────────────────────────────────────── */
+.shp {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 16px 14px 18px;
+  background: rgba(8, 8, 8, 0.82);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid rgba(200, 191, 176, 0.12);
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.60),
+    0 8px 40px rgba(0, 0, 0, 0.65);
+  width: 100%;
+  max-width: 340px;
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
+.shp__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(200, 191, 176, 0.08);
+}
+
+.shp__header-pip {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 10px rgba(74, 222, 128, 0.45);
+  animation: shp-pip-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes shp-pip-pulse {
+  0%, 100% { opacity: 1; box-shadow: 0 0 10px rgba(74, 222, 128, 0.45); }
+  50%      { opacity: 0.55; box-shadow: 0 0 4px rgba(74, 222, 128, 0.20); }
+}
+
+.shp__header-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(200, 191, 176, 0.60);
+}
+
+.shp__header-time {
+  margin-left: auto;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  color: rgba(200, 191, 176, 0.25);
+}
+
+/* ── Metric cards grid ──────────────────────────────────────────────────── */
+.shp__grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* ── Individual metric card ─────────────────────────────────────────────── */
+.shp-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  background: rgba(10, 10, 10, 0.70);
+  border: 1px solid rgba(200, 191, 176, 0.07);
+  border-radius: 4px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.3s ease;
+}
+
+.shp-card:hover {
+  border-color: rgba(200, 191, 176, 0.14);
+}
+
+/* Machined-metal texture overlay */
+.shp-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0px,
+    transparent 3px,
+    rgba(255, 255, 255, 0.008) 3px,
+    rgba(255, 255, 255, 0.008) 4px
+  );
+  pointer-events: none;
+}
+
+/* ── Status indicator (left edge accent) ────────────────────────────────── */
+.shp-card::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 1px;
+  background: rgba(60, 60, 60, 0.40);
+  transition: background 0.3s ease, box-shadow 0.3s ease;
+}
+
+/* Healthy: Matte Platinum glow */
+.shp-card--healthy::after {
+  background: #E5E4E2;
+  box-shadow: 0 0 10px rgba(229, 228, 226, 0.30);
+}
+
+/* Degraded: Amber warning */
+.shp-card--degraded::after {
+  background: rgba(255, 194, 100, 0.80);
+  box-shadow: 0 0 8px rgba(255, 194, 100, 0.25);
+}
+
+/* Inactive: Muted charcoal */
+.shp-card--inactive::after {
+  background: rgba(60, 60, 60, 0.40);
+  box-shadow: none;
+}
+
+/* ── Icon container ─────────────────────────────────────────────────────── */
+.shp-card__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+/* Healthy icon ring */
+.shp-card--healthy .shp-card__icon {
+  background: rgba(229, 228, 226, 0.06);
+  border: 1px solid rgba(229, 228, 226, 0.12);
+}
+
+.shp-card--healthy .shp-card__icon svg {
+  stroke: #E5E4E2;
+  opacity: 0.80;
+}
+
+/* Degraded icon ring */
+.shp-card--degraded .shp-card__icon {
+  background: rgba(255, 194, 100, 0.06);
+  border: 1px solid rgba(255, 194, 100, 0.12);
+}
+
+.shp-card--degraded .shp-card__icon svg {
+  stroke: rgba(255, 194, 100, 0.80);
+}
+
+/* Inactive icon ring */
+.shp-card--inactive .shp-card__icon {
+  background: rgba(40, 40, 40, 0.40);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.shp-card--inactive .shp-card__icon svg {
+  stroke: rgba(100, 100, 100, 0.50);
+}
+
+.shp-card__icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke-width: 1.6;
+}
+
+/* ── Text block ─────────────────────────────────────────────────────────── */
+.shp-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.shp-card__label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(200, 191, 176, 0.40);
+}
+
+/* Healthy value — Matte Platinum */
+.shp-card--healthy .shp-card__value {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #E5E4E2;
+  text-shadow: 0 0 16px rgba(229, 228, 226, 0.18);
+}
+
+/* Degraded value — Amber */
+.shp-card--degraded .shp-card__value {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: rgba(255, 194, 100, 0.92);
+  text-shadow: 0 0 12px rgba(255, 194, 100, 0.15);
+}
+
+/* Inactive value — Muted charcoal */
+.shp-card--inactive .shp-card__value {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: rgba(100, 100, 100, 0.55);
+}
+
+.shp-card__sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  color: rgba(200, 191, 176, 0.22);
+}
+
+/* ── Footer timestamp ───────────────────────────────────────────────────── */
+.shp__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(200, 191, 176, 0.06);
+}
+
+.shp__footer-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  font-weight: 400;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: rgba(200, 191, 176, 0.20);
+}
+
+.shp__footer-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  font-weight: 500;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+}
+
+.shp__footer-status--ok {
+  color: rgba(74, 222, 128, 0.65);
+}
+
+.shp__footer-status--degraded {
+  color: rgba(255, 194, 100, 0.65);
+}
+
+.shp__footer-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+
+.shp__footer-dot--ok {
+  background: rgba(74, 222, 128, 0.70);
+}
+
+.shp__footer-dot--degraded {
+  background: rgba(255, 194, 100, 0.70);
+}

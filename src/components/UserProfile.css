@@ -565,3 +565,215 @@
 .payment-add-btn:hover {
   color:                 rgba(200, 191, 176, 0.70);
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Edit Profile — Top-bar button & bottom-sheet overlay
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Edit button in top bar */
+.profile-topbar__edit {
+  width:                 34px;
+  height:                34px;
+  border-radius:         50%;
+  border:                1px solid rgba(200, 191, 176, 0.25);
+  background:            linear-gradient(135deg, rgba(200, 191, 176, 0.12) 0%, rgba(200, 191, 176, 0.04) 100%);
+  display:               flex;
+  align-items:           center;
+  justify-content:       center;
+  color:                 rgba(200, 191, 176, 0.80);
+  cursor:                pointer;
+  transition:            border-color 0.2s, background 0.2s, box-shadow 0.2s;
+  /* Engraved shadow */
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.40),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.profile-topbar__edit:hover {
+  border-color:          rgba(200, 191, 176, 0.50);
+  background:            linear-gradient(135deg, rgba(200, 191, 176, 0.18) 0%, rgba(200, 191, 176, 0.08) 100%);
+  box-shadow:
+    0 2px 8px rgba(200, 191, 176, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Full-screen overlay for edit sheet */
+.profile-edit-overlay {
+  position:              fixed;
+  inset:                 0;
+  z-index:               100;
+  display:               flex;
+  align-items:           flex-end;
+  justify-content:       center;
+  pointer-events:        auto;
+}
+
+.profile-edit-scrim {
+  position:              absolute;
+  inset:                 0;
+  background:            rgba(0, 0, 0, 0.55);
+}
+
+/* Bottom sheet */
+.profile-edit-sheet {
+  position:              relative;
+  z-index:               1;
+  width:                 100%;
+  max-width:             420px;
+  background:            rgba(10, 10, 10, 0.65);
+  backdrop-filter:       blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border:                1px solid rgba(255, 255, 255, 0.15);
+  border-bottom:         none;
+  border-radius:         20px 20px 0 0;
+  padding:               0 24px 40px;
+}
+
+.profile-edit-sheet__handle {
+  display:               flex;
+  justify-content:       center;
+  padding:               12px 0 8px;
+  cursor:                grab;
+}
+.profile-edit-sheet__handle-bar {
+  width:                 36px;
+  height:                4px;
+  border-radius:         999px;
+  background:            rgba(255, 255, 255, 0.18);
+}
+
+.profile-edit-sheet__header {
+  display:               flex;
+  align-items:           center;
+  justify-content:       space-between;
+  margin-bottom:         20px;
+}
+
+.profile-edit-sheet__title {
+  font-size:             14px;
+  font-weight:           700;
+  letter-spacing:        0.12em;
+  text-transform:        uppercase;
+  color:                 rgba(255, 255, 255, 0.90);
+  margin:                0;
+}
+
+.profile-edit-sheet__close {
+  width:                 28px;
+  height:                28px;
+  border-radius:         50%;
+  border:                1px solid rgba(255, 255, 255, 0.12);
+  background:            rgba(255, 255, 255, 0.04);
+  display:               flex;
+  align-items:           center;
+  justify-content:       center;
+  color:                 rgba(255, 255, 255, 0.50);
+  cursor:                pointer;
+  transition:            border-color 0.2s, color 0.2s;
+}
+.profile-edit-sheet__close:hover {
+  border-color:          rgba(255, 255, 255, 0.25);
+  color:                 rgba(255, 255, 255, 0.80);
+}
+
+/* Form */
+.profile-edit-sheet__form {
+  display:               flex;
+  flex-direction:        column;
+  gap:                   16px;
+}
+
+.profile-edit__field {
+  display:               flex;
+  flex-direction:        column;
+  gap:                   6px;
+}
+
+.profile-edit__label {
+  font-size:             10px;
+  font-weight:           600;
+  letter-spacing:        0.20em;
+  text-transform:        uppercase;
+  color:                 rgba(255, 255, 255, 0.30);
+}
+
+.profile-edit__input-wrap {
+  position:              relative;
+}
+
+.profile-edit__input-icon {
+  position:              absolute;
+  left:                  14px;
+  top:                   50%;
+  transform:             translateY(-50%);
+  color:                 rgba(200, 191, 176, 0.40);
+  pointer-events:        none;
+}
+
+.profile-edit__input {
+  width:                 100%;
+  background:            #000;
+  border:                1px solid rgba(255, 255, 255, 0.15);
+  border-radius:         10px;
+  padding:               12px 14px;
+  color:                 rgba(255, 255, 255, 0.90);
+  font-size:             13px;
+  font-weight:           400;
+  letter-spacing:        0.02em;
+  outline:               none;
+  transition:            border-color 0.2s, box-shadow 0.2s;
+  box-sizing:            border-box;
+}
+.profile-edit__input--has-icon {
+  padding-left:          40px;
+}
+.profile-edit__input:focus {
+  border-color:          rgba(200, 191, 176, 0.50);
+  box-shadow:            0 0 0 3px rgba(200, 191, 176, 0.08);
+}
+.profile-edit__input::placeholder {
+  color:                 rgba(255, 255, 255, 0.25);
+}
+
+/* Save button — metallic champagne gradient with engraved shadows */
+.profile-edit__save-btn {
+  display:               flex;
+  align-items:           center;
+  justify-content:       center;
+  gap:                   8px;
+  width:                 100%;
+  margin-top:            8px;
+  padding:               14px 24px;
+  border-radius:         999px;
+  border:                1px solid rgba(200, 191, 176, 0.30);
+  background:
+    linear-gradient(
+      135deg,
+      rgba(200, 191, 176, 0.15) 0%,
+      rgba(200, 191, 176, 0.06) 50%,
+      rgba(200, 191, 176, 0.12) 100%
+    );
+  color:                 rgba(200, 191, 176, 0.85);
+  font-size:             11px;
+  font-weight:           700;
+  letter-spacing:        0.14em;
+  text-transform:        uppercase;
+  cursor:                pointer;
+  transition:            border-color 0.25s, background 0.25s, box-shadow 0.25s;
+  /* Engraved shadow */
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.profile-edit__save-btn:hover {
+  border-color:          rgba(200, 191, 176, 0.55);
+  background:
+    linear-gradient(
+      135deg,
+      rgba(200, 191, 176, 0.22) 0%,
+      rgba(200, 191, 176, 0.10) 50%,
+      rgba(200, 191, 176, 0.18) 100%
+    );
+  box-shadow:
+    0 4px 16px rgba(200, 191, 176, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}

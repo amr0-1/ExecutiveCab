@@ -81,10 +81,20 @@ function StatusHeadline({ journeyPhase, etaMinutes }) {
   );
 }
 
-// ─── Driver identity strip ────────────────────────────────────────────────────
-function DriverIdentity({ driver }) {
+// ─── Driver identity strip (clickable — opens DriverInfoSheet) ────────────────
+function DriverIdentity({ driver, onTap }) {
   return (
-    <div className="ajt-driver">
+    <motion.div
+      className="ajt-driver"
+      onClick={onTap}
+      role="button"
+      tabIndex={0}
+      aria-label={`View driver info for ${driver.name} ${driver.surname}`}
+      style={{ cursor: 'pointer' }}
+      whileHover={{ backgroundColor: 'rgba(255,255,255,0.04)' }}
+      whileTap={{ scale: 0.98 }}
+      transition={{ duration: 0.15 }}
+    >
       <div className="ajt-driver__avatar" aria-hidden="true">
         {driver.avatarInitials}
         <span className="ajt-driver__online-dot" aria-hidden="true" />
@@ -98,7 +108,7 @@ function DriverIdentity({ driver }) {
         <span className="ajt-driver__rating-star" aria-hidden="true">★</span>
         <span className="ajt-driver__rating-value">{driver.rating.toFixed(2)}</span>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -122,7 +132,7 @@ function useCountdown(initialMinutes) {
 //   tier          { label, basePrice }
 //   onCancel      () => void
 //   onShareETA    () => void  (optional)
-export default function ActiveJourneyTracker({ driver, tier, onCancel, onShareETA, currentCoord, nextCoord }) {
+export default function ActiveJourneyTracker({ driver, tier, onCancel, onDriverTap, onShareETA, currentCoord, nextCoord }) {
   // journeyPhase simulates: first the driver approaches, then you're onboard
   const [journeyPhase, setJourneyPhase] = useState('arriving');
   // collapsed = true → panel slides to a 60px peek strip so the map is visible
@@ -216,7 +226,7 @@ export default function ActiveJourneyTracker({ driver, tier, onCancel, onShareET
       </div>
 
       {/* ── Driver identity ─────────────────────────────────────────────── */}
-      <DriverIdentity driver={driver} />
+      <DriverIdentity driver={driver} onTap={onDriverTap} />
 
       <div className="ajt__divider" aria-hidden="true" />
 
