@@ -1,6 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   AdminPortal.css — Phase 1 Admin Dashboard shell
+   AdminPortal.css — Command Center Edition
    Vantablack · Smoked Glass sidebar · Machined metal typography
+   Sector-grouped tab bar · Contextual sidebar · Admin footer
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ─── Root shell ─────────────────────────────────────────────────────────── */
@@ -12,7 +13,7 @@
   background:        #000000;
   font-family:       'JetBrains Mono', 'Courier New', monospace;
   color-scheme:      dark;
-  pointer-events:    auto;   /* re-enable: parent app-ui wrapper is pointer-events:none */
+  pointer-events:    auto;
   position:          relative;
   z-index:           10;
 }
@@ -24,31 +25,63 @@
   height:              100vh;
   display:             flex;
   flex-direction:      column;
-  background:          rgba(10, 10, 10, 0.65);
-  backdrop-filter:     blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+  background:          rgba(0, 0, 0, 0.65);
+  backdrop-filter:     blur(16px) saturate(1.3);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
   border-right:        1px solid rgba(255, 255, 255, 0.15);
   z-index:             10;
   overflow:            hidden;
-  /* Subtle inner shadow to separate from map */
   box-shadow:          4px 0 32px rgba(0, 0, 0, 0.60);
 }
 
-/* ─── Sidebar header — brand mark ──────────────────────────────────────── */
+/* ─── Sidebar header — COMMAND CENTER branding ─────────────────────────── */
 .admin-sidebar__header {
   padding:       28px 24px 0;
   flex-shrink:   0;
   display:       flex;
   flex-direction: column;
-  gap:           3px;
+  gap:           6px;
 }
 
 .admin-sidebar__wordmark {
-  font-family:     system-ui, 'Helvetica Neue', Arial, sans-serif;
-  font-size:       11px;
-  font-weight:     700;
-  letter-spacing:  0.26em;
-  color:           rgba(255, 255, 255, 0.92);
+  font-family:     'Inter', system-ui, 'Helvetica Neue', Arial, sans-serif;
+  font-size:       13px;
+  font-weight:     800;
+  letter-spacing:  0.22em;
+  color:           rgba(255, 255, 255, 0.94);
+  text-transform:  uppercase;
+}
+
+/* Status row — pulsing dot + "SYSTEM ONLINE" */
+.admin-sidebar__status-row {
+  display:       flex;
+  align-items:   center;
+  gap:           8px;
+  margin-top:    2px;
+}
+
+.admin-sidebar__status-dot {
+  width:           7px;
+  height:          7px;
+  border-radius:   50%;
+  background:      #F7E7CE;
+  box-shadow:      0 0 6px rgba(247, 231, 206, 0.60),
+                   0 0 14px rgba(247, 231, 206, 0.25);
+  animation:       statusPulse 2.4s ease-in-out infinite;
+  flex-shrink:     0;
+}
+
+@keyframes statusPulse {
+  0%, 100% { opacity: 1;   box-shadow: 0 0 6px rgba(247, 231, 206, 0.60), 0 0 14px rgba(247, 231, 206, 0.25); }
+  50%      { opacity: 0.5; box-shadow: 0 0 3px rgba(247, 231, 206, 0.30), 0 0  8px rgba(247, 231, 206, 0.12); }
+}
+
+.admin-sidebar__status-text {
+  font-family:     'JetBrains Mono', monospace;
+  font-size:       7.5px;
+  font-weight:     500;
+  letter-spacing:  0.20em;
+  color:           rgba(247, 231, 206, 0.55);
   text-transform:  uppercase;
 }
 
@@ -63,12 +96,12 @@
 
 .admin-sidebar__rule {
   display:    block;
-  margin-top: 18px;
+  margin-top: 14px;
   height:     1px;
   background: linear-gradient(
     90deg,
-    rgba(200, 191, 176, 0.28) 0%,
-    rgba(200, 191, 176, 0.06) 70%,
+    rgba(247, 231, 206, 0.32) 0%,
+    rgba(200, 191, 176, 0.08) 70%,
     transparent 100%
   );
 }
@@ -111,21 +144,122 @@
   line-height:     1;
 }
 
-/* Accent — surge multiplier gets a warm amber tint when > 1.0 */
 .admin-kpi-item__value--surge {
   color: rgba(255, 194, 100, 0.92);
 }
 
-/* ─── Map area ──────────────────────────────────────────────────────────── */
-.admin-map-area {
-  flex:       1;
-  height:     calc(100vh - 42px); /* subtract tab bar */
-  position:   relative;
-  overflow:   hidden;
-  background: #000;
+/* ─── Contextual sidebar panel ──────────────────────────────────────────── */
+.admin-sidebar__panel {
+  flex:           1;
+  min-height:     0;
+  overflow-y:     auto;
+  overflow-x:     hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(200, 191, 176, 0.10) transparent;
 }
 
-/* ─── Main content wrapper (holds tab bar + views) ──────────────────────── */
+.admin-sidebar__panel::-webkit-scrollbar       { width: 3px; }
+.admin-sidebar__panel::-webkit-scrollbar-track { background: transparent; }
+.admin-sidebar__panel::-webkit-scrollbar-thumb { background: rgba(200, 191, 176, 0.10); border-radius: 2px; }
+
+/* Info panel — shown when non-roster tabs are active */
+.admin-sidebar__info-panel {
+  display:        flex;
+  align-items:    center;
+  justify-content: center;
+}
+
+.admin-sidebar__info-content {
+  display:        flex;
+  flex-direction: column;
+  align-items:    center;
+  gap:            12px;
+  opacity:        0.45;
+  padding:        40px 24px;
+  text-align:     center;
+}
+
+.admin-sidebar__info-icon {
+  color:   rgba(247, 231, 206, 0.70);
+}
+
+.admin-sidebar__info-label {
+  font-family:     'Inter', system-ui, sans-serif;
+  font-size:       10px;
+  font-weight:     700;
+  letter-spacing:  0.18em;
+  color:           rgba(255, 255, 255, 0.80);
+  text-transform:  uppercase;
+}
+
+.admin-sidebar__info-desc {
+  font-family:     'JetBrains Mono', monospace;
+  font-size:       8px;
+  letter-spacing:  0.12em;
+  color:           rgba(200, 191, 176, 0.50);
+  text-transform:  uppercase;
+}
+
+/* ─── Admin profile footer ──────────────────────────────────────────────── */
+.admin-sidebar__footer {
+  flex-shrink:     0;
+  display:         flex;
+  align-items:     center;
+  justify-content: space-between;
+  padding:         16px 20px;
+  border-top:      1px solid rgba(255, 255, 255, 0.08);
+  background:      rgba(0, 0, 0, 0.40);
+}
+
+.admin-sidebar__footer-info {
+  display:        flex;
+  flex-direction: column;
+  gap:            3px;
+  min-width:      0;
+}
+
+.admin-sidebar__admin-name {
+  font-family:     'Inter', system-ui, sans-serif;
+  font-size:       12px;
+  font-weight:     700;
+  letter-spacing:  0.06em;
+  color:           rgba(255, 255, 255, 0.88);
+  text-transform:  uppercase;
+  white-space:     nowrap;
+  overflow:        hidden;
+  text-overflow:   ellipsis;
+}
+
+.admin-sidebar__admin-role {
+  font-family:     'JetBrains Mono', monospace;
+  font-size:       8.5px;
+  font-weight:     600;
+  letter-spacing:  0.14em;
+  color:           rgba(247, 231, 206, 0.65);
+  text-transform:  uppercase;
+}
+
+.admin-sidebar__logout-btn {
+  display:       flex;
+  align-items:   center;
+  justify-content: center;
+  width:          34px;
+  height:         34px;
+  border-radius:  6px;
+  border:         1px solid rgba(255, 255, 255, 0.08);
+  color:          rgba(229, 228, 226, 0.50);
+  background:     rgba(255, 255, 255, 0.03);
+  cursor:         pointer;
+  transition:     color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.admin-sidebar__logout-btn:hover {
+  color:          rgba(255, 120, 100, 0.85);
+  border-color:   rgba(255, 120, 100, 0.25);
+  background:     rgba(255, 120, 100, 0.06);
+}
+
+/* ─── Main content wrapper ──────────────────────────────────────────────── */
 .admin-main {
   flex:           1;
   display:        flex;
@@ -135,48 +269,87 @@
   position:       relative;
 }
 
-/* ─── Tab bar ────────────────────────────────────────────────────────────── */
+/* ─── Sector Tab Bar ────────────────────────────────────────────────────── */
 .admin-tab-bar {
   display:       flex;
+  align-items:   stretch;
   flex-shrink:   0;
-  height:        42px;
-  background:    rgba(6, 6, 6, 0.92);
+  height:        52px;
+  background:    rgba(6, 6, 6, 0.94);
   border-bottom: 1px solid rgba(200, 191, 176, 0.10);
   z-index:       20;
-  /* Machined steel top rail */
   box-shadow:    0 1px 0 rgba(255, 255, 255, 0.04), 0 2px 12px rgba(0, 0, 0, 0.55);
+  overflow-x:    auto;
+  overflow-y:    hidden;
+  scrollbar-width: none;           /* Firefox */
 }
 
+.admin-tab-bar::-webkit-scrollbar {
+  display: none;                   /* Chrome/Edge/Safari */
+}
+
+/* ── Sector group ────────────────────────────────────────────────────────── */
+.admin-tab-sector {
+  display:       flex;
+  align-items:   stretch;
+  border-right:  1px solid rgba(255, 255, 255, 0.06);
+  position:      relative;
+}
+
+.admin-tab-sector:last-child {
+  border-right: none;
+}
+
+.admin-tab-sector__label {
+  display:         flex;
+  align-items:     center;
+  padding:         0 10px 0 14px;
+  font-family:     'JetBrains Mono', monospace;
+  font-size:       6.5px;
+  font-weight:     600;
+  letter-spacing:  0.22em;
+  text-transform:  uppercase;
+  color:           rgba(255, 255, 255, 0.22);
+  white-space:     nowrap;
+  /* vertical text separator */
+  border-right:    1px solid rgba(255, 255, 255, 0.04);
+  writing-mode:    horizontal-tb;
+  user-select:     none;
+}
+
+.admin-tab-sector__tabs {
+  display: flex;
+  align-items: stretch;
+}
+
+/* ── Individual tab button ───────────────────────────────────────────────── */
 .admin-tab {
   display:         flex;
   align-items:     center;
-  gap:             7px;
-  padding:         0 20px;
+  gap:             6px;
+  padding:         0 14px;
   height:          100%;
+  white-space:     nowrap;
 
   font-family:     'JetBrains Mono', monospace;
-  font-size:       8px;
+  font-size:       7.5px;
   font-weight:     700;
-  letter-spacing:  0.18em;
+  letter-spacing:  0.14em;
   text-transform:  uppercase;
-  color:           rgba(200, 191, 176, 0.32);
+  color:           rgba(229, 228, 226, 0.38);
 
   background:      transparent;
   border:          none;
-  border-right:    1px solid rgba(255, 255, 255, 0.04);
+  border-right:    1px solid rgba(255, 255, 255, 0.03);
   cursor:          pointer;
   position:        relative;
   transition:      color 0.14s ease, background 0.14s ease;
   outline:         none;
 }
 
-.admin-tab:first-child {
-  border-left: 1px solid rgba(255, 255, 255, 0.04);
-}
-
 .admin-tab:hover {
-  color:       rgba(200, 191, 176, 0.62);
-  background:  rgba(200, 191, 176, 0.04);
+  color:       rgba(229, 228, 226, 0.68);
+  background:  rgba(255, 255, 255, 0.04);
 }
 
 .admin-tab:focus-visible {
@@ -184,10 +357,10 @@
   outline-offset: -2px;
 }
 
-/* Active bottom rail */
+/* Active state */
 .admin-tab--active {
-  color:       rgba(200, 191, 176, 0.90);
-  background:  rgba(200, 191, 176, 0.05);
+  color:       rgba(247, 231, 206, 0.95);
+  background:  rgba(247, 231, 206, 0.04);
 }
 
 .admin-tab--active::after {
@@ -200,24 +373,53 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(200, 191, 176, 0.55) 20%,
-    rgba(248, 240, 224, 0.82) 50%,
-    rgba(200, 191, 176, 0.55) 80%,
+    rgba(247, 231, 206, 0.50) 15%,
+    rgba(247, 231, 206, 0.90) 50%,
+    rgba(247, 231, 206, 0.50) 85%,
     transparent 100%
   );
 }
 
-.admin-tab__icon {
-  font-size:   11px;
-  line-height: 1;
-  opacity:     0.70;
+/* Lucide icon inside tab */
+.admin-tab__icon-svg {
+  opacity:     0.60;
+  flex-shrink: 0;
+}
+
+.admin-tab--active .admin-tab__icon-svg {
+  opacity: 0.90;
+  color:   #F7E7CE;
 }
 
 .admin-tab__label {
   white-space: nowrap;
 }
 
-/* ─── Dashboard view (Revenue / Surge panels) ─────────────────────────── */
+/* ── Verification Queue badge ──────────────────────────────────────────── */
+.admin-tab__badge {
+  font-family:     'JetBrains Mono', monospace;
+  font-size:       8px;
+  font-weight:     700;
+  letter-spacing:  0.08em;
+  color:           rgba(247, 231, 206, 0.90);
+  background:      rgba(247, 231, 206, 0.10);
+  border:          1px solid rgba(247, 231, 206, 0.18);
+  border-radius:   3px;
+  padding:         2px 5px;
+  margin-left:     4px;
+  line-height:     1;
+}
+
+/* ─── Map area ──────────────────────────────────────────────────────────── */
+.admin-map-area {
+  flex:       1;
+  height:     calc(100vh - 52px);  /* subtract tab bar */
+  position:   relative;
+  overflow:   hidden;
+  background: #000;
+}
+
+/* ─── Dashboard view (scrollable content panels) ───────────────────────── */
 .admin-dashboard-view {
   flex:           1;
   overflow-y:     auto;

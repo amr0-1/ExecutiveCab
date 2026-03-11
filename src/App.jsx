@@ -1,5 +1,4 @@
 import { useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import './App.css';
 import Home                  from './components/Home';
@@ -11,10 +10,10 @@ import MatchingOverlay       from './components/MatchingOverlay';
 import ActiveJourneyTracker  from './components/ActiveJourneyTracker';
 import DriverInfoSheet       from './components/DriverInfoSheet';
 import GlobalNavigationBar   from './components/GlobalNavigationBar';
-import AdminPanel            from './components/admin/AdminPortal';
 import UserProfile           from './components/UserProfile';
+import DriverOnboarding      from './components/driver/auth/DriverOnboarding';
 
-const DEV_SHOW =false; // ← set true to preview AdminPanel
+const DEV_SHOW = false;
 
 // ─── Application-level state machine ─────────────────────────────────────────
 //
@@ -28,6 +27,7 @@ const DEV_SHOW =false; // ← set true to preview AdminPanel
 // All backend values are mocked in local state.
 // ─────────────────────────────────────────────────────────────────────────────
 
+
 function mockEstimate(pickup, dropoff) {
   const seed = ((pickup.length * 7) + (dropoff.length * 13)) % 10;
   return {
@@ -37,8 +37,6 @@ function mockEstimate(pickup, dropoff) {
 }
 
 function App() {
-
-  const navigate = useNavigate();
 
   // Phase drives both UI layer visibility and ExecutiveMap rendering mode
   const [phase,        setPhase]        = useState('home');
@@ -86,23 +84,26 @@ function App() {
     setShowDriverInfo(prev => !prev);
   }, []);
 
-  // ── GlobalNavigationBar link handler ─────────────────────────────────────
-  const handleNavigate = useCallback((targetPhase) => {
-    // 'admin' phase now lives on its own route
-    if (targetPhase === 'admin') {
-      navigate('/admin');
-      return;
+  // ── Driver onboarding state ───────────────────────────────────────────────
+  const [showDriverOnboarding, setShowDriverOnboarding] = useState(false);
+
+  // Called after AuthModal succeeds — if role is 'driver', show onboarding
+  const handleAuthSuccess = useCallback((role) => {
+    if (role === 'driver') {
+      setShowDriverOnboarding(true);
     }
-    // Reset booking state when leaving ride flow
+  }, []);
+
+  // ── GlobalNavigationBar link handler ─────────────────────────────────────────
+  const handleNavigate = useCallback((targetPhase) => {
     setShowDriverInfo(false);
     setTier(null);
     setActiveDriver(null);
     setPhase(targetPhase);
-  }, [navigate]);
+  }, []);
 
-  // 🔒 DEV-ONLY EARLY RETURN (does not touch production logic)
   if (DEV_SHOW) {
-    return <AdminPanel />;
+    return null;
   }
 
   return (
@@ -138,7 +139,7 @@ function App() {
             exit={{ opacity: 0, pointerEvents: 'none', transition: { duration: 0.8, ease: 'easeInOut' } }}
             style={{ position: 'absolute', inset: 0, zIndex: 100 }}
           >
-            <Home onEnter={handleHomeEnter} />
+            <Home onEnter={handleHomeEnter} onAuthSuccess={handleAuthSuccess} />
           </motion.div>
 
         ) : (
@@ -209,22 +210,28 @@ function App() {
               )}
             </AnimatePresence>
 
-            {/* ── Fleet map ───────────────────────────────────────────────────── */}
-            {phase === 'fleet' && (
-              <AdminPanel />
-            )}
-
-            {/* ── User profile overlay ──────────────────────────────────── */}
+            {/* ── User profile overlay ────────────────────────────────────────── */}
             <AnimatePresence>
               {phase === 'profile' && (
                 <UserProfile onClose={() => handleNavigate('discovery')} />
               )}
             </AnimatePresence>
 
+            
+
             </div>
           </motion.div>
         )}
 
+      </AnimatePresence>
+
+      {/* ── Driver onboarding overlay (after auth for driver role) ─────── */}
+      <AnimatePresence>
+        {showDriverOnboarding && (
+          <DriverOnboarding
+            onComplete={() => setShowDriverOnboarding(false)}
+          />
+        )}
       </AnimatePresence>
 
     </div>

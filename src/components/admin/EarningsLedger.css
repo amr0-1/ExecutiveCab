@@ -1,0 +1,625 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   EarningsLedger.css — Financial dashboard with slot-machine rolling digits
+   Smoked Glass metric cards · Metallic segmented controls · Vantablack
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Container ─────────────────────────────────────────────────────────── */
+.eld {
+  display:        flex;
+  flex-direction: column;
+  width:          100%;
+  height:         100%;
+  background:     #000000;
+  overflow:       hidden;
+  position:       relative;
+}
+
+/* ─── Header strip ──────────────────────────────────────────────────────── */
+.eld__header {
+  display:         flex;
+  align-items:     center;
+  justify-content: space-between;
+  padding:         22px 28px 14px;
+  flex-shrink:     0;
+}
+
+.eld__header-left {
+  display:        flex;
+  flex-direction: column;
+  gap:            3px;
+}
+
+.eld__eyebrow {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      7.5px;
+  font-weight:    500;
+  letter-spacing: 0.20em;
+  color:          rgba(200, 191, 176, 0.38);
+  text-transform: uppercase;
+}
+
+.eld__title {
+  font-family:     system-ui, 'Helvetica Neue', Arial, sans-serif;
+  font-size:       13px;
+  font-weight:     700;
+  letter-spacing:  0.22em;
+  color:           rgba(255, 255, 255, 0.88);
+  text-transform:  uppercase;
+  margin:          0;
+}
+
+.eld__period-badge {
+  font-family:     'JetBrains Mono', monospace;
+  font-size:       8px;
+  font-weight:     600;
+  letter-spacing:  0.10em;
+  color:           rgba(74, 222, 128, 0.72);
+  text-transform:  uppercase;
+  padding:         3px 9px;
+  border:          1px solid rgba(74, 222, 128, 0.18);
+  border-radius:   3px;
+  flex-shrink:     0;
+}
+
+/* ─── Metallic segmented control ────────────────────────────────────────── */
+.eld__seg-wrap {
+  padding:     0 28px 18px;
+  flex-shrink: 0;
+}
+
+.eld__seg {
+  display:       inline-flex;
+  align-items:   center;
+  border-radius: 5px;
+  overflow:      hidden;
+  position:      relative;
+
+  /* Metallic machined bezel */
+  background: linear-gradient(
+    180deg,
+    rgba(28, 28, 28, 0.95) 0%,
+    rgba(14, 14, 14, 0.98) 100%
+  );
+  border: 1px solid rgba(200, 191, 176, 0.12);
+  box-shadow:
+    inset 0  1px 0 rgba(255, 255, 255, 0.05),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
+    0 2px 8px rgba(0, 0, 0, 0.40);
+}
+
+.eld__seg-btn {
+  position:       relative;
+  padding:        9px 22px;
+  border:         none;
+  background:     transparent;
+  cursor:         pointer;
+  outline:        none;
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      8px;
+  font-weight:    600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color:          rgba(200, 191, 176, 0.40);
+  transition:     color 0.18s ease;
+  z-index:        1;
+}
+
+.eld__seg-btn:hover {
+  color: rgba(200, 191, 176, 0.65);
+}
+
+.eld__seg-btn:focus-visible {
+  outline:        2px solid rgba(200, 191, 176, 0.40);
+  outline-offset: -2px;
+}
+
+.eld__seg-btn--active {
+  color: rgba(255, 255, 255, 0.92);
+}
+
+/* Sliding metallic indicator behind active button */
+.eld__seg-indicator {
+  position:      absolute;
+  top:           2px;
+  bottom:        2px;
+  border-radius: 3px;
+  z-index:       0;
+
+  background: linear-gradient(
+    180deg,
+    rgba(48, 48, 48, 0.90) 0%,
+    rgba(32, 32, 32, 0.95) 100%
+  );
+  border: 1px solid rgba(200, 191, 176, 0.14);
+  box-shadow:
+    inset 0  1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.25),
+    0 1px 4px rgba(0, 0, 0, 0.30);
+}
+
+/* Dividers between buttons */
+.eld__seg-divider {
+  width:       1px;
+  height:      16px;
+  background:  rgba(200, 191, 176, 0.08);
+  flex-shrink: 0;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SMOKED GLASS METRIC CARDS — Top 3 KPI row
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.eld__cards {
+  display:     flex;
+  gap:         1px;
+  padding:     0 28px 20px;
+  flex-shrink: 0;
+}
+
+.eld__card {
+  flex:           1;
+  padding:        20px 22px 18px;
+  position:       relative;
+  overflow:       hidden;
+  display:        flex;
+  flex-direction: column;
+  gap:            10px;
+  border-radius:  4px;
+
+  /* Smoked Glass */
+  background:     rgba(10, 10, 10, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border:         1px solid rgba(200, 191, 176, 0.08);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.80),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 6px 30px rgba(0, 0, 0, 0.50);
+}
+
+/* Accent top-edge for the primary card */
+.eld__card--earnings::before {
+  content:    '';
+  position:   absolute;
+  top:        0;
+  left:       0;
+  right:      0;
+  height:     1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(200, 191, 176, 0.28) 20%,
+    rgba(248, 240, 224, 0.35) 50%,
+    rgba(200, 191, 176, 0.28) 80%,
+    transparent 100%
+  );
+}
+
+.eld__card--earnings {
+  background: radial-gradient(
+    ellipse at 18% 55%,
+    rgba(200, 191, 176, 0.05) 0%,
+    transparent 65%
+  ), rgba(10, 10, 10, 0.88);
+}
+
+.eld__card--commission::before {
+  content:    '';
+  position:   absolute;
+  top:        0;
+  left:       0;
+  right:      0;
+  height:     1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 194, 100, 0.20) 30%,
+    rgba(255, 194, 100, 0.25) 50%,
+    rgba(255, 194, 100, 0.20) 70%,
+    transparent 100%
+  );
+}
+
+.eld__card--commission {
+  background: radial-gradient(
+    ellipse at 15% 50%,
+    rgba(255, 194, 100, 0.04) 0%,
+    transparent 60%
+  ), rgba(10, 10, 10, 0.88);
+}
+
+.eld__card--payout::before {
+  content:    '';
+  position:   absolute;
+  top:        0;
+  left:       0;
+  right:      0;
+  height:     1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(74, 222, 128, 0.22) 30%,
+    rgba(74, 222, 128, 0.30) 50%,
+    rgba(74, 222, 128, 0.22) 70%,
+    transparent 100%
+  );
+}
+
+.eld__card--payout {
+  background: radial-gradient(
+    ellipse at 85% 50%,
+    rgba(74, 222, 128, 0.04) 0%,
+    transparent 60%
+  ), rgba(10, 10, 10, 0.88);
+}
+
+/* Card header */
+.eld__card-header {
+  display:         flex;
+  align-items:     center;
+  justify-content: space-between;
+  gap:             8px;
+}
+
+.eld__card-label {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      7px;
+  font-weight:    700;
+  letter-spacing: 0.20em;
+  color:          rgba(200, 191, 176, 0.32);
+  text-transform: uppercase;
+}
+
+.eld__card-badge {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      6.5px;
+  font-weight:    700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  padding:        2px 6px;
+  border-radius:  2px;
+  line-height:    1.4;
+}
+
+.eld__card-badge--live {
+  color:      rgba(74, 222, 128, 0.72);
+  border:     1px solid rgba(74, 222, 128, 0.20);
+}
+
+.eld__card-badge--rate {
+  color:      rgba(255, 194, 100, 0.72);
+  border:     1px solid rgba(255, 194, 100, 0.18);
+}
+
+.eld__card-badge--payout {
+  color:      rgba(74, 222, 128, 0.72);
+  border:     1px solid rgba(74, 222, 128, 0.20);
+}
+
+/* Card body for value display */
+.eld__card-body {
+  display:     flex;
+  align-items: baseline;
+  gap:         6px;
+}
+
+/* ─── Static large amounts (Earnings, Commission) ───────────────────────── */
+.eld__amount {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      30px;
+  font-weight:    800;
+  letter-spacing: -0.03em;
+  line-height:    1;
+  font-variant-numeric: tabular-nums;
+  color:          rgba(255, 255, 255, 0.92);
+}
+
+.eld__amount--commission {
+  color: rgba(255, 194, 100, 0.88);
+  font-size: 26px;
+}
+
+.eld__amount-symbol {
+  font-size:   18px;
+  font-weight: 500;
+  color:       rgba(200, 191, 176, 0.50);
+  margin-right: 2px;
+}
+
+.eld__amount-unit {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      8px;
+  font-weight:    500;
+  letter-spacing: 0.10em;
+  color:          rgba(200, 191, 176, 0.30);
+  text-transform: uppercase;
+  align-self:     center;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SLOT MACHINE ROLLING DIGITS — Payout card
+   Adapted from RevenueMetrics.css slot system
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.eld__rolling-number {
+  display:     flex;
+  align-items: baseline;
+}
+
+.eld__rolling-prefix {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      18px;
+  font-weight:    500;
+  color:          rgba(74, 222, 128, 0.55);
+  align-self:     flex-end;
+  padding-bottom: 1px;
+  letter-spacing: 0;
+  margin-right:   2px;
+}
+
+/* Digit clip window */
+.eld__slot-digit {
+  position:     relative;
+  display:      inline-block;
+  overflow:     hidden;
+  line-height:  1;
+  font-family:  'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  color:        rgba(74, 222, 128, 0.92);
+  width:        0.65em;
+  height:       1.1em;
+  font-size:    32px;
+  font-weight:  800;
+  letter-spacing: -0.03em;
+}
+
+.eld__slot-digit--static {
+  overflow: visible;
+  width:    auto;
+}
+
+/* Faces */
+.eld__slot-face {
+  position:   absolute;
+  left:       0;
+  width:      100%;
+  text-align: center;
+  will-change: transform, opacity;
+}
+
+.eld__slot-face--in {
+  top:     0;
+  opacity: 1;
+}
+
+/* Entrance: drop from above with weighted overshoot */
+.eld__slot-face--in-active {
+  animation: eld-enter 0.38s cubic-bezier(0.16, 1.16, 0.40, 1) both;
+}
+
+/* Exit: rolls downward off-screen */
+.eld__slot-face--out {
+  animation: eld-exit 0.32s cubic-bezier(0.55, 0, 1, 0.45) both;
+}
+
+@keyframes eld-enter {
+  from { transform: translateY(-115%); opacity: 0;    }
+  75%  { transform: translateY(4%);    opacity: 1;    }
+  to   { transform: translateY(0);     opacity: 1;    }
+}
+
+@keyframes eld-exit {
+  from { transform: translateY(0);     opacity: 1;    }
+  to   { transform: translateY(115%);  opacity: 0;    }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   BREAKDOWN TABLE — Bottom half
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.eld__breakdown-header {
+  display:         flex;
+  align-items:     center;
+  justify-content: space-between;
+  padding:         0 28px 12px;
+  flex-shrink:     0;
+}
+
+.eld__breakdown-title {
+  font-family:     system-ui, 'Helvetica Neue', Arial, sans-serif;
+  font-size:       10px;
+  font-weight:     700;
+  letter-spacing:  0.18em;
+  color:           rgba(255, 255, 255, 0.68);
+  text-transform:  uppercase;
+  margin:          0;
+}
+
+.eld__breakdown-count {
+  font-family:     'JetBrains Mono', monospace;
+  font-size:       8px;
+  letter-spacing:  0.08em;
+  color:           rgba(200, 191, 176, 0.28);
+}
+
+/* Table container */
+.eld__table-wrap {
+  flex:            1;
+  overflow-y:      auto;
+  overflow-x:      auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(200, 191, 176, 0.14) transparent;
+}
+
+.eld__table-wrap::-webkit-scrollbar       { width: 4px; height: 4px; }
+.eld__table-wrap::-webkit-scrollbar-track { background: transparent; }
+.eld__table-wrap::-webkit-scrollbar-thumb { background: rgba(200, 191, 176, 0.14); border-radius: 2px; }
+.eld__table-wrap::-webkit-scrollbar-thumb:hover { background: rgba(200, 191, 176, 0.28); }
+
+.eld__table {
+  width:           100%;
+  border-collapse: collapse;
+  table-layout:    fixed;
+}
+
+/* Column widths */
+.eld__col-date      { width: 16%; }
+.eld__col-rides     { width: 12%; }
+.eld__col-gross     { width: 18%; }
+.eld__col-comm      { width: 18%; }
+.eld__col-net       { width: 18%; }
+.eld__col-perkm     { width: 18%; }
+
+/* Table header */
+.eld__thead {
+  position: sticky;
+  top:      0;
+  z-index:  5;
+}
+
+.eld__th {
+  padding:         8px 14px;
+  font-family:     'JetBrains Mono', monospace;
+  font-size:       7px;
+  font-weight:     700;
+  letter-spacing:  0.22em;
+  text-transform:  uppercase;
+  color:           rgba(200, 191, 176, 0.30);
+  text-align:      left;
+  background:      rgba(8, 8, 8, 0.98);
+  border-bottom:   1px solid rgba(200, 191, 176, 0.08);
+  white-space:     nowrap;
+  box-shadow:      inset 0 -1px 0 rgba(255, 255, 255, 0.02);
+}
+
+.eld__th--right {
+  text-align: right;
+}
+
+/* Rows */
+.eld__row {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+  transition:    background 0.10s ease;
+}
+
+.eld__row:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.eld__td {
+  padding:        9px 14px;
+  vertical-align: middle;
+}
+
+/* Cell typography */
+.eld__cell-date {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      9.5px;
+  font-weight:    500;
+  letter-spacing: 0.04em;
+  color:          rgba(200, 191, 176, 0.55);
+}
+
+.eld__cell-rides {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      10.5px;
+  font-weight:    600;
+  letter-spacing: 0.04em;
+  color:          rgba(200, 191, 176, 0.65);
+  text-align:     right;
+  display:        block;
+}
+
+.eld__cell-gross {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      10.5px;
+  font-weight:    600;
+  letter-spacing: 0.02em;
+  color:          rgba(200, 191, 176, 0.78);
+  text-align:     right;
+  display:        block;
+}
+
+.eld__cell-comm {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      10px;
+  font-weight:    500;
+  letter-spacing: 0.02em;
+  color:          rgba(255, 194, 100, 0.65);
+  text-align:     right;
+  display:        block;
+}
+
+.eld__cell-net {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      10.5px;
+  font-weight:    700;
+  letter-spacing: 0.02em;
+  color:          rgba(74, 222, 128, 0.82);
+  text-align:     right;
+  display:        block;
+}
+
+.eld__cell-perkm {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      9.5px;
+  font-weight:    400;
+  letter-spacing: 0.02em;
+  color:          rgba(200, 191, 176, 0.40);
+  text-align:     right;
+  display:        block;
+}
+
+.eld__cell-symbol {
+  font-size:    9px;
+  font-weight:  400;
+  color:        rgba(200, 191, 176, 0.35);
+  margin-right: 1px;
+}
+
+/* Empty state */
+.eld__empty {
+  text-align:     center;
+  padding:        50px 20px;
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      10px;
+  letter-spacing: 0.08em;
+  color:          rgba(200, 191, 176, 0.25);
+}
+
+/* ─── Footer totals ─────────────────────────────────────────────────────── */
+.eld__footer {
+  display:         flex;
+  align-items:     center;
+  justify-content: space-between;
+  padding:         10px 28px;
+  border-top:      1px solid rgba(200, 191, 176, 0.06);
+  flex-shrink:     0;
+  flex-wrap:       wrap;
+  gap:             8px;
+}
+
+.eld__footer-stat {
+  font-family:     'JetBrains Mono', monospace;
+  font-size:       8px;
+  font-weight:     500;
+  letter-spacing:  0.08em;
+  color:           rgba(200, 191, 176, 0.28);
+}
+
+.eld__footer-stat strong {
+  color:       rgba(200, 191, 176, 0.55);
+  font-weight: 600;
+}
+
+.eld__footer-net {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      8.5px;
+  font-weight:    600;
+  letter-spacing: 0.06em;
+  color:          rgba(74, 222, 128, 0.55);
+}
+
+.eld__footer-net-value {
+  color: rgba(74, 222, 128, 0.78);
+}

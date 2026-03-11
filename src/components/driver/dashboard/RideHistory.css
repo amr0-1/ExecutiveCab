@@ -1,0 +1,199 @@
+/* ── RideHistory — Wide data table layout ────────────── */
+
+.rh {
+  width: 100%;
+}
+
+.rh__heading {
+  font-family: 'Inter', 'Helvetica Neue', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+  margin: 0 0 18px 2px;
+}
+
+/* ── Data table ── */
+.rh__table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 6px;
+}
+
+.rh__table thead th {
+  font-family: 'JetBrains Mono', 'SF Mono', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(200, 191, 176, 0.45);
+  text-align: left;
+  padding: 8px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  white-space: nowrap;
+}
+
+.rh__table thead th:last-child {
+  text-align: right;
+}
+
+/* ── Table row (smoked glass) ── */
+.rh__row {
+  cursor: default;
+  transition: border-color 0.2s;
+}
+
+.rh__row td {
+  padding: 14px 14px;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.rh__row td:first-child {
+  border-left: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px 0 0 10px;
+}
+
+.rh__row td:last-child {
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 0 10px 10px 0;
+  text-align: right;
+}
+
+.rh__row:hover td {
+  border-color: rgba(200, 191, 176, 0.2);
+}
+
+/* ── Cell data ── */
+.rh__cell-id {
+  font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.5);
+  letter-spacing: 0.04em;
+}
+
+.rh__cell-date {
+  font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.4);
+  letter-spacing: 0.02em;
+}
+
+.rh__cell-route {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rh__cell-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.rh__cell-dot--pickup {
+  background: #c8bfb0;
+  box-shadow: 0 0 6px rgba(200, 191, 176, 0.4);
+}
+
+.rh__cell-dot--drop {
+  background: rgba(255, 255, 255, 0.4);
+}
+
+.rh__cell-location {
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.rh__cell-arrow {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.2);
+}
+
+.rh__cell-distance {
+  font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.5);
+  letter-spacing: 0.02em;
+}
+
+.rh__cell-fare {
+  font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  font-size: 14px;
+  font-weight: 700;
+  color: #e5e4e2;
+  letter-spacing: -0.01em;
+}
+
+/* Status badges – metallic */
+.rh-badge {
+  font-family: 'JetBrains Mono', 'SF Mono', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: 6px;
+  display: inline-block;
+}
+
+.rh-badge--completed {
+  background: linear-gradient(135deg, rgba(200, 191, 176, 0.15) 0%, rgba(200, 191, 176, 0.08) 100%);
+  color: #c8bfb0;
+  border: 1px solid rgba(200, 191, 176, 0.2);
+}
+
+.rh-badge--cancelled {
+  background: linear-gradient(135deg, rgba(180, 80, 80, 0.15) 0%, rgba(180, 80, 80, 0.08) 100%);
+  color: rgba(200, 130, 130, 0.9);
+  border: 1px solid rgba(180, 80, 80, 0.2);
+}
+
+.rh-badge--noshow {
+  background: linear-gradient(135deg, rgba(180, 160, 80, 0.15) 0%, rgba(180, 160, 80, 0.08) 100%);
+  color: rgba(200, 180, 120, 0.9);
+  border: 1px solid rgba(180, 160, 80, 0.2);
+}
+
+/* ── Responsive: stack on small screens ── */
+@media (max-width: 768px) {
+  .rh__table thead {
+    display: none;
+  }
+
+  .rh__table,
+  .rh__table tbody,
+  .rh__table tr,
+  .rh__table td {
+    display: block;
+  }
+
+  .rh__row {
+    margin-bottom: 10px;
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
+  .rh__row td {
+    border-radius: 0 !important;
+    padding: 8px 14px;
+    text-align: left !important;
+  }
+
+  .rh__row td:first-child {
+    padding-top: 14px;
+  }
+
+  .rh__row td:last-child {
+    padding-bottom: 14px;
+  }
+}

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion';
 import { Shield, Clock, Star, ChevronDown, Phone, Mail, MapPin, ArrowRight } from 'lucide-react';
 import AuthModal from './AuthModal';
+import Footer from './Footer';
 import './Home.css';
 
 /* ─── Framer Motion presets — heavy, physical, premium ─────────────────────── */
@@ -467,27 +468,11 @@ function ContactSection() {
   );
 }
 
-/* ─── Footer ───────────────────────────────────────────────────────────────── */
-function Footer() {
-  return (
-    <footer className="relative py-16 px-6 flex flex-col items-center border-t border-white/4">
-      <span className="font-sans text-lg font-bold tracking-[0.18em] uppercase text-white/10">
-        Executive Ride
-      </span>
-      <span className="font-mono text-[10px] font-medium tracking-[0.14em] uppercase text-white/8 mt-3">
-        v3.0 · ULTRA
-      </span>
-      <span className="font-sans text-[11px] font-light text-white/15 mt-4">
-        &copy; {new Date().getFullYear()} Executive Ride. All rights reserved.
-      </span>
-    </footer>
-  );
-}
 
 /* ═══════════════════════════════════════════════════════════════════════════════
    Home — Landing Page
    ═══════════════════════════════════════════════════════════════════════════ */
-export default function Home({ onEnter }) {
+export default function Home({ onEnter, onAuthSuccess }) {
   const [authOpen, setAuthOpen] = useState(false);
   const [visible, setVisible]   = useState(false);
 
@@ -504,33 +489,38 @@ export default function Home({ onEnter }) {
     setAuthOpen(false);
   }
 
-  function handleAuthSuccess() {
+  function handleAuthSuccess(role) {
     setAuthOpen(false);
-    // Trigger the app entrance after successful auth
+    onAuthSuccess?.(role);
     onEnter?.();
   }
 
   return (
     <div
-      id="landing-scroll"
-      className={`landing-root ${visible ? 'landing-root--visible' : ''}`}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 100,
-        background: '#000',
-        overflowY: 'auto',
-        overflowX: 'hidden',
-      }}
-    >
+  id="landing-scroll"
+  className={`landing-root ${visible ? 'landing-root--visible' : ''}`}
+  style={{
+    position: 'fixed',
+    inset: 0,
+    zIndex: 100,
+    background: '#000',
+    overflowY: 'auto',
+    overflowX: 'hidden',
+    display: 'flex',
+    flexDirection: 'column',
+  }}
+>
       <GrainOverlay />
       <LandingNav onAuthOpen={handleAuthOpen} />
 
-      <HeroSection onAuthOpen={handleAuthOpen} />
-      <AboutSection />
-      <ServicesSection />
-      <ContactSection />
-      <Footer />
+      <div style={{ flex: 1 }}>
+  <HeroSection onAuthOpen={handleAuthOpen} />
+  <AboutSection />
+  <ServicesSection />
+  <ContactSection />
+</div>
+
+<Footer onDriverSignup={() => onAuthSuccess?.('driver')} />
 
       {/* Auth Modal */}
       <AnimatePresence>

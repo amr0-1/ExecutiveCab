@@ -1,45 +1,25 @@
-import { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { getUser } from '../utils/devAuth';
 import './GlobalNavigationBar.css';
 
 // ─── Nav link definitions ─────────────────────────────────────────────────────
-// phase: the app phase this link navigates to (null = decorative / placeholder)
-// route: if set, navigates to a React Router route instead of changing phase
-const BASE_NAV_LINKS = [
+const NAV_LINKS = [
   { id: 'home',  label: 'Home',  phase: 'home'      },
   { id: 'ride',  label: 'Ride',  phase: 'discovery' },
-  { id: 'fleet', label: 'Fleet', phase: 'fleet'     },
 ];
-
-const ADMIN_LINK = { id: 'admin', label: 'Admin', route: '/admin' };
 
 // Map the current app phase to which nav link should be "active"
 function resolveActiveId(phase) {
   if (phase === 'home') return 'home';
   if (['discovery', 'estimation', 'matching', 'active', 'driverInfo'].includes(phase)) return 'ride';
-  if (phase === 'fleet') return 'fleet';
-  if (phase === 'admin') return 'admin';
   return 'ride';
 }
 
 // ─── Public component ─────────────────────────────────────────────────────────
-// Props:
-//   phase       {string}              Current app phase — drives active link
-//   onNavigate  {(phase) => void}     Called when a functional link is clicked
 export default function GlobalNavigationBar({ phase, onNavigate }) {
   const [hoveredId, setHoveredId] = useState(null);
-  const navigate = useNavigate();
 
-  // Show Admin link only when the logged-in user has admin role
-  const navLinks = useMemo(() => {
-    const user = getUser();
-    return user?.role === 'admin'
-      ? [...BASE_NAV_LINKS, ADMIN_LINK]
-      : BASE_NAV_LINKS;
-  }, []);
-
+  const navLinks = NAV_LINKS;
   const activeId = resolveActiveId(phase);
   // Underline follows the hovered link; falls back to the active link when idle
   const indicatorOwnerId = hoveredId ?? activeId;
@@ -80,11 +60,7 @@ export default function GlobalNavigationBar({ phase, onNavigate }) {
             onHoverEnd={() => setHoveredId(null)}
             onClick={(e) => {
               e.preventDefault();
-              if (link.route) {
-                navigate(link.route);
-              } else if (link.phase) {
-                onNavigate?.(link.phase);
-              }
+              if (link.phase) onNavigate?.(link.phase);
             }}
             aria-current={link.id === activeId ? 'page' : undefined}
           >

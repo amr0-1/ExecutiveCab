@@ -1,0 +1,348 @@
+/* ── DriverProfile ────────────────────────────────────── */
+
+.dp {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* ════════════════════════════════════════════════════════
+   Metallic ID Card (credit-card style)
+   ════════════════════════════════════════════════════════ */
+.dp-card {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.586 / 1;  /* standard card ratio */
+  border-radius: 16px;
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  cursor: default;
+
+  /* Platinum metal gradient */
+  background: linear-gradient(
+    145deg,
+    #2a2a2a 0%,
+    #1a1a1a 30%,
+    #252525 60%,
+    #1e1e1e 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Animated sheen sweep */
+.dp-card__sheen {
+  position: absolute;
+  top: 0;
+  left: -80%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(200, 191, 176, 0.04) 40%,
+    rgba(200, 191, 176, 0.1) 50%,
+    rgba(200, 191, 176, 0.04) 60%,
+    transparent 100%
+  );
+  animation: dp-sheen 7s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes dp-sheen {
+  0%, 100% { left: -80%; }
+  50% { left: 130%; }
+}
+
+/* EMV chip */
+.dp-card__chip {
+  width: 36px;
+  height: 26px;
+  border-radius: 5px;
+  background: linear-gradient(145deg, #c8bfb0 0%, #a89e91 50%, #8a8078 100%);
+  border: 1px solid rgba(0, 0, 0, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.dp-card__chip-lines {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  width: 18px;
+  height: 14px;
+}
+
+.dp-card__chip-lines span {
+  background: rgba(0, 0, 0, 0.15);
+  border-radius: 1px;
+}
+
+/* Badge ID */
+.dp-card__badge {
+  position: absolute;
+  top: 22px;
+  right: 24px;
+  font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: rgba(200, 191, 176, 0.5);
+}
+
+/* Name – serif premium treatment */
+.dp-card__name {
+  font-family: 'Playfair Display', 'Georgia', serif;
+  font-size: 22px;
+  font-weight: 600;
+  color: #e5e4e2;
+  margin: 0;
+  letter-spacing: 0.02em;
+}
+
+/* Stats row */
+.dp-card__stats {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.dp-card__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dp-card__stat-val {
+  font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: #c8bfb0;
+  letter-spacing: -0.01em;
+}
+
+.dp-card__stat-lbl {
+  font-family: 'JetBrains Mono', 'SF Mono', monospace;
+  font-size: 8px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.dp-card__stat-divider {
+  width: 1px;
+  height: 24px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* License strip */
+.dp-card__license {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dp-card__license-lbl {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.25);
+}
+
+.dp-card__license-val {
+  font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.55);
+  letter-spacing: 0.06em;
+}
+
+/* Brand watermark */
+.dp-card__brand {
+  position: absolute;
+  bottom: 18px;
+  right: 24px;
+  font-family: 'Inter', sans-serif;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(200, 191, 176, 0.2);
+}
+
+/* ════════════════════════════════════════════════════════
+   Tabs
+   ════════════════════════════════════════════════════════ */
+.dp-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.dp-tabs__btn {
+  position: relative;
+  flex: 1;
+  padding: 7px 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.35);
+  font-family: 'JetBrains Mono', 'SF Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  z-index: 1;
+  transition: color 0.2s;
+}
+
+.dp-tabs__btn--active {
+  color: #c8bfb0;
+}
+
+.dp-tabs__indicator {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  background: rgba(200, 191, 176, 0.08);
+  border: 1px solid rgba(200, 191, 176, 0.15);
+  z-index: -1;
+}
+
+/* ════════════════════════════════════════════════════════
+   Panel (smoked glass)
+   ════════════════════════════════════════════════════════ */
+.dp-panel {
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 18px 20px;
+}
+
+/* ── Detail rows (vehicle & account) ── */
+.dp-detail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dp-detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.dp-detail-row__label {
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.dp-detail-row__value {
+  font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.75);
+  letter-spacing: 0.02em;
+}
+
+/* ── Documents list ── */
+.dp-doc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dp-doc {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  transition: border-color 0.2s;
+}
+
+.dp-doc__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.dp-doc__name {
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.dp-doc__badge {
+  font-family: 'JetBrains Mono', 'SF Mono', monospace;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 5px;
+}
+
+.dp-doc--verified .dp-doc__badge {
+  background: linear-gradient(135deg, rgba(200, 191, 176, 0.15) 0%, rgba(200, 191, 176, 0.06) 100%);
+  color: #c8bfb0;
+  border: 1px solid rgba(200, 191, 176, 0.2);
+}
+
+.dp-doc--expiring .dp-doc__badge {
+  background: linear-gradient(135deg, rgba(200, 160, 60, 0.15) 0%, rgba(200, 160, 60, 0.06) 100%);
+  color: rgba(220, 190, 100, 0.9);
+  border: 1px solid rgba(200, 160, 60, 0.2);
+}
+
+.dp-doc--pending .dp-doc__badge {
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.dp-doc--rejected .dp-doc__badge {
+  background: linear-gradient(135deg, rgba(180, 80, 80, 0.15) 0%, rgba(180, 80, 80, 0.06) 100%);
+  color: rgba(200, 130, 130, 0.9);
+  border: 1px solid rgba(180, 80, 80, 0.2);
+}
+
+.dp-doc__expiry {
+  font-family: 'JetBrains Mono', 'SF Mono', monospace;
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.3);
+  margin-top: 6px;
+  display: block;
+}
+
+/* ── Logout button ── */
+.dp-logout-btn {
+  margin-top: 8px;
+  padding: 12px 0;
+  width: 100%;
+  border-radius: 10px;
+  background: rgba(180, 80, 80, 0.08);
+  border: 1px solid rgba(180, 80, 80, 0.2);
+  color: rgba(200, 130, 130, 0.8);
+  font-family: 'JetBrains Mono', 'SF Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}

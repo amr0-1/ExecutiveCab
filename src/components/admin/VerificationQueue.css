@@ -1,0 +1,465 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   VerificationQueue.css — Split-pane verification interface
+   Vantablack · Metallic document borders · Mechanical action bar
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Root split-pane shell ─────────────────────────────────────────────── */
+.vq {
+  display:    flex;
+  width:      100%;
+  height:     100%;
+  background: #000000;
+  overflow:   hidden;
+}
+
+/* ─── Left pane — pending applications list ─────────────────────────────── */
+.vq__left {
+  width:            340px;
+  flex-shrink:      0;
+  display:          flex;
+  flex-direction:   column;
+  background:       rgba(6, 6, 6, 0.96);
+  border-right:     1px solid rgba(200, 191, 176, 0.08);
+  box-shadow:       4px 0 24px rgba(0, 0, 0, 0.55);
+  overflow:         hidden;
+}
+
+/* Header */
+.vq__left-header {
+  padding:          22px 24px 14px;
+  flex-shrink:      0;
+  display:          flex;
+  justify-content:  space-between;
+  align-items:      baseline;
+  border-bottom:    1px solid rgba(200, 191, 176, 0.06);
+}
+
+.vq__left-title {
+  font-family:      'JetBrains Mono', monospace;
+  font-size:        9px;
+  font-weight:      700;
+  letter-spacing:   0.20em;
+  text-transform:   uppercase;
+  color:            rgba(200, 191, 176, 0.45);
+}
+
+.vq__left-count {
+  font-family:      'JetBrains Mono', monospace;
+  font-size:        8px;
+  letter-spacing:   0.10em;
+  color:            rgba(200, 191, 176, 0.28);
+  background:       rgba(200, 191, 176, 0.05);
+  border:           1px solid rgba(200, 191, 176, 0.08);
+  border-radius:    3px;
+  padding:          2px 8px;
+}
+
+/* Scrollable list */
+.vq__list {
+  list-style:       none;
+  margin:           0;
+  padding:          0 0 32px;
+  overflow-y:       auto;
+  flex:             1;
+  scrollbar-width:  thin;
+  scrollbar-color:  rgba(200, 191, 176, 0.14) transparent;
+}
+
+.vq__list::-webkit-scrollbar       { width: 3px; }
+.vq__list::-webkit-scrollbar-track { background: transparent; }
+.vq__list::-webkit-scrollbar-thumb { background: rgba(200, 191, 176, 0.14); border-radius: 2px; }
+
+/* Individual application item */
+.vq__item {
+  display:          flex;
+  align-items:      center;
+  gap:              14px;
+  padding:          14px 24px;
+  cursor:           pointer;
+  border-bottom:    1px solid rgba(255, 255, 255, 0.03);
+  border-left:      2px solid transparent;
+  transition:       background 0.12s ease, border-color 0.12s ease;
+  outline:          none;
+}
+
+.vq__item:hover {
+  background: rgba(200, 191, 176, 0.03);
+}
+
+.vq__item--selected {
+  background:       rgba(200, 191, 176, 0.05);
+  border-left:      2px solid rgba(200, 191, 176, 0.50);
+}
+
+.vq__item:focus-visible {
+  outline:          1px solid rgba(200, 191, 176, 0.35);
+  outline-offset:   -1px;
+}
+
+/* Avatar circle */
+.vq__item-avatar {
+  width:            42px;
+  height:           42px;
+  border-radius:    50%;
+  flex-shrink:      0;
+  background:       rgba(200, 191, 176, 0.05);
+  border:           1.5px solid rgba(200, 191, 176, 0.10);
+  display:          flex;
+  align-items:      center;
+  justify-content:  center;
+  font-family:      system-ui, 'Helvetica Neue', sans-serif;
+  font-size:        14px;
+  font-weight:      700;
+  color:            rgba(200, 191, 176, 0.40);
+}
+
+/* Info block */
+.vq__item-info {
+  display:          flex;
+  flex-direction:   column;
+  gap:              3px;
+  min-width:        0;
+  flex:             1;
+}
+
+.vq__item-name {
+  font-family:      'Cormorant Garamond', 'Georgia', serif;
+  font-size:        15px;
+  font-weight:      600;
+  line-height:      1.2;
+  color:            rgba(255, 255, 255, 0.88);
+  white-space:      nowrap;
+  overflow:         hidden;
+  text-overflow:    ellipsis;
+}
+
+.vq__item-meta {
+  font-family:      'JetBrains Mono', monospace;
+  font-size:        8px;
+  font-weight:      400;
+  letter-spacing:   0.06em;
+  color:            rgba(200, 191, 176, 0.32);
+}
+
+/* Pending badge */
+.vq__item-badge {
+  flex-shrink:      0;
+  font-family:      'JetBrains Mono', monospace;
+  font-size:        7px;
+  font-weight:      600;
+  letter-spacing:   0.14em;
+  text-transform:   uppercase;
+  padding:          3px 8px;
+  border-radius:    3px;
+  border:           1px solid rgba(255, 194, 100, 0.20);
+  background:       rgba(255, 194, 100, 0.06);
+  color:            rgba(255, 194, 100, 0.72);
+}
+
+/* ─── Right pane — document previewer ───────────────────────────────────── */
+.vq__right {
+  flex:             1;
+  display:          flex;
+  flex-direction:   column;
+  background:       #030303;
+  overflow:         hidden;
+  min-width:        0;
+}
+
+/* Preview header */
+.vq__preview-header {
+  padding:          20px 28px 14px;
+  flex-shrink:      0;
+  display:          flex;
+  justify-content:  space-between;
+  align-items:      center;
+  border-bottom:    1px solid rgba(200, 191, 176, 0.06);
+}
+
+.vq__preview-title {
+  font-family:      'Cormorant Garamond', 'Georgia', serif;
+  font-size:        20px;
+  font-weight:      600;
+  color:            rgba(255, 255, 255, 0.90);
+}
+
+.vq__preview-subtitle {
+  font-family:      'JetBrains Mono', monospace;
+  font-size:        8px;
+  letter-spacing:   0.10em;
+  color:            rgba(200, 191, 176, 0.30);
+}
+
+/* ─── Document grid ─────────────────────────────────────────────────────── */
+.vq__docs {
+  flex:             1;
+  display:          grid;
+  grid-template-columns: 1fr 1fr;
+  gap:              24px;
+  padding:          28px;
+  overflow-y:       auto;
+  scrollbar-width:  thin;
+  scrollbar-color:  rgba(200, 191, 176, 0.14) transparent;
+}
+
+.vq__docs::-webkit-scrollbar       { width: 3px; }
+.vq__docs::-webkit-scrollbar-track { background: transparent; }
+.vq__docs::-webkit-scrollbar-thumb { background: rgba(200, 191, 176, 0.14); border-radius: 2px; }
+
+/* Individual document card — metallic border */
+.vq__doc-card {
+  display:          flex;
+  flex-direction:   column;
+  border-radius:    6px;
+  overflow:         hidden;
+  border:           2px solid rgba(255, 255, 255, 0.15);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 8px 32px rgba(0, 0, 0, 0.50);
+  background:       rgba(10, 10, 10, 0.80);
+}
+
+/* Doc label strip */
+.vq__doc-label {
+  padding:          10px 16px;
+  font-family:      'JetBrains Mono', monospace;
+  font-size:        8px;
+  font-weight:      600;
+  letter-spacing:   0.18em;
+  text-transform:   uppercase;
+  color:            rgba(200, 191, 176, 0.45);
+  background:       rgba(200, 191, 176, 0.03);
+  border-bottom:    1px solid rgba(255, 255, 255, 0.06);
+  display:          flex;
+  align-items:      center;
+  gap:              8px;
+}
+
+.vq__doc-label-icon {
+  font-size:        12px;
+  opacity:          0.50;
+}
+
+/* Placeholder image area */
+.vq__doc-preview {
+  position:         relative;
+  width:            100%;
+  aspect-ratio:     16 / 10;
+  background:       linear-gradient(
+    135deg,
+    rgba(200, 191, 176, 0.04) 0%,
+    rgba(200, 191, 176, 0.01) 100%
+  );
+  display:          flex;
+  align-items:      center;
+  justify-content:  center;
+  overflow:         hidden;
+  cursor:           grab;
+}
+
+.vq__doc-preview:active {
+  cursor: grabbing;
+}
+
+/* Placeholder text when no real document */
+.vq__doc-placeholder {
+  display:          flex;
+  flex-direction:   column;
+  align-items:      center;
+  gap:              10px;
+  color:            rgba(200, 191, 176, 0.18);
+}
+
+.vq__doc-placeholder-icon {
+  font-size:        40px;
+  opacity:          0.40;
+}
+
+.vq__doc-placeholder-text {
+  font-family:      'JetBrains Mono', monospace;
+  font-size:        8px;
+  letter-spacing:   0.16em;
+  text-transform:   uppercase;
+}
+
+/* Document image (when loaded) */
+.vq__doc-image {
+  width:            100%;
+  height:           100%;
+  object-fit:       contain;
+  transition:       transform 0.2s ease;
+  user-select:      none;
+  -webkit-user-drag: none;
+}
+
+/* ─── Zoom / Pan controls ───────────────────────────────────────────────── */
+.vq__doc-controls {
+  display:          flex;
+  justify-content:  center;
+  gap:              4px;
+  padding:          8px 12px;
+  border-top:       1px solid rgba(255, 255, 255, 0.04);
+  background:       rgba(6, 6, 6, 0.90);
+}
+
+.vq__doc-ctrl-btn {
+  width:            28px;
+  height:           28px;
+  border-radius:    4px;
+  border:           1px solid rgba(200, 191, 176, 0.10);
+  background:       rgba(255, 255, 255, 0.02);
+  color:            rgba(200, 191, 176, 0.45);
+  font-family:      'JetBrains Mono', monospace;
+  font-size:        12px;
+  line-height:      1;
+  cursor:           pointer;
+  display:          flex;
+  align-items:      center;
+  justify-content:  center;
+  transition:       background 0.12s ease, color 0.12s ease;
+  outline:          none;
+}
+
+.vq__doc-ctrl-btn:hover {
+  background:       rgba(200, 191, 176, 0.06);
+  color:            rgba(255, 255, 255, 0.72);
+}
+
+.vq__doc-ctrl-btn:focus-visible {
+  outline:          2px solid rgba(200, 191, 176, 0.40);
+  outline-offset:   -2px;
+}
+
+.vq__zoom-label {
+  font-family:      'JetBrains Mono', monospace;
+  font-size:        8px;
+  letter-spacing:   0.08em;
+  color:            rgba(200, 191, 176, 0.30);
+  display:          flex;
+  align-items:      center;
+  padding:          0 6px;
+  min-width:        36px;
+  justify-content:  center;
+}
+
+/* ─── Mechanical Action Bar ─────────────────────────────────────────────── */
+.vq__action-bar {
+  flex-shrink:      0;
+  display:          flex;
+  gap:              12px;
+  padding:          20px 28px;
+  border-top:       1px solid rgba(200, 191, 176, 0.08);
+  background:       rgba(6, 6, 6, 0.96);
+  backdrop-filter:  blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+/* Base mechanical button */
+.vq__mech-btn {
+  flex:             1;
+  padding:          14px 16px;
+  border-radius:    5px;
+  border:           1.5px solid transparent;
+  background:       rgba(255, 255, 255, 0.02);
+  font-family:      'JetBrains Mono', monospace;
+  font-size:        9px;
+  font-weight:      700;
+  letter-spacing:   0.16em;
+  text-transform:   uppercase;
+  cursor:           pointer;
+  display:          flex;
+  align-items:      center;
+  justify-content:  center;
+  gap:              8px;
+  outline:          none;
+  position:         relative;
+  overflow:         hidden;
+  transition:       border-color 0.14s ease;
+  /* Machined depth: inner shadow + top highlight */
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.30),
+    0 2px 8px rgba(0, 0, 0, 0.40);
+}
+
+.vq__mech-btn:focus-visible {
+  outline:          2px solid rgba(200, 191, 176, 0.40);
+  outline-offset:   -2px;
+}
+
+/* Approve — Champagne text + subtle glow */
+.vq__mech-btn--approve {
+  color:            rgba(200, 191, 176, 0.88);
+  border-color:     rgba(200, 191, 176, 0.18);
+  text-shadow:      0 0 12px rgba(200, 191, 176, 0.25);
+}
+
+.vq__mech-btn--approve:hover {
+  border-color:     rgba(200, 191, 176, 0.35);
+  background:       rgba(200, 191, 176, 0.04);
+  text-shadow:      0 0 18px rgba(200, 191, 176, 0.40);
+}
+
+/* Reject — Muted Crimson text */
+.vq__mech-btn--reject {
+  color:            rgba(180, 60, 60, 0.82);
+  border-color:     rgba(180, 60, 60, 0.16);
+}
+
+.vq__mech-btn--reject:hover {
+  border-color:     rgba(180, 60, 60, 0.30);
+  background:       rgba(180, 60, 60, 0.04);
+}
+
+/* Request Re-upload — Matte Platinum text */
+.vq__mech-btn--reupload {
+  color:            rgba(190, 190, 200, 0.72);
+  border-color:     rgba(190, 190, 200, 0.12);
+}
+
+.vq__mech-btn--reupload:hover {
+  border-color:     rgba(190, 190, 200, 0.25);
+  background:       rgba(190, 190, 200, 0.03);
+}
+
+/* ─── Empty states ──────────────────────────────────────────────────────── */
+.vq__empty-right {
+  flex:             1;
+  display:          flex;
+  flex-direction:   column;
+  align-items:      center;
+  justify-content:  center;
+  gap:              14px;
+  color:            rgba(200, 191, 176, 0.16);
+}
+
+.vq__empty-icon {
+  font-size:        48px;
+  opacity:          0.30;
+}
+
+.vq__empty-text {
+  font-family:      'JetBrains Mono', monospace;
+  font-size:        9px;
+  letter-spacing:   0.12em;
+  text-align:       center;
+  max-width:        260px;
+  line-height:      1.7;
+}
+
+/* ─── Responsive ────────────────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .vq {
+    flex-direction: column;
+  }
+  .vq__left {
+    width:          100%;
+    max-height:     240px;
+    border-right:   none;
+    border-bottom:  1px solid rgba(200, 191, 176, 0.08);
+  }
+  .vq__docs {
+    grid-template-columns: 1fr;
+  }
+}

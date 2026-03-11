@@ -1,0 +1,209 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   ActiveNavigationUI  —  Top ETA strip + bottom passenger contact sheet
+   Prefix: .anu
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Top strip — floating panel (absolute inside map pane) ── */
+.anu-top {
+  position: absolute;
+  top: 24px;
+  right: 32px;
+  width: 400px;
+  z-index: 30;
+  background: rgba(10, 10, 10, 0.88);
+  backdrop-filter: blur(22px) saturate(1.15);
+  -webkit-backdrop-filter: blur(22px) saturate(1.15);
+  border: 1px solid rgba(200, 191, 176, 0.1);
+  border-radius: 16px;
+  padding: 16px 20px;
+}
+
+.anu-top::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.03;
+  background: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+
+.anu-top__row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.anu-top__turn-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(200, 191, 176, 0.1);
+  border: 1px solid rgba(200, 191, 176, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(200, 191, 176, 0.85);
+  flex-shrink: 0;
+}
+
+.anu-top__details {
+  flex: 1;
+  min-width: 0;
+}
+
+.anu-top__instruction {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  color: #e5e4e2;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.anu-top__meta {
+  display: flex;
+  gap: 12px;
+  margin-top: 3px;
+}
+
+.anu-top__eta,
+.anu-top__dist {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: rgba(200, 191, 176, 0.6);
+}
+
+.anu-top__eta-value,
+.anu-top__dist-value {
+  color: rgba(200, 191, 176, 0.9);
+}
+
+/* ── Bottom contact — floating panel (absolute inside map pane) ── */
+.anu-bottom {
+  position: absolute;
+  bottom: 24px;
+  right: 32px;
+  width: 400px;
+  z-index: 30;
+  background: rgba(14, 14, 14, 0.92);
+  backdrop-filter: blur(24px) saturate(1.2);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  border: 1px solid rgba(200, 191, 176, 0.1);
+  border-radius: 16px;
+  padding: 20px 24px;
+}
+
+.anu-bottom::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.035;
+  background: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+
+.anu-bottom__pax-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.anu-bottom__pax-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(200, 191, 176, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Playfair Display', serif;
+  font-size: 18px;
+  font-weight: 600;
+  color: rgba(200, 191, 176, 0.7);
+  border: 1px solid rgba(200, 191, 176, 0.1);
+  flex-shrink: 0;
+}
+
+.anu-bottom__pax-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.anu-bottom__pax-name {
+  font-family: 'Playfair Display', serif;
+  font-size: 17px;
+  font-weight: 600;
+  color: #e5e4e2;
+}
+
+.anu-bottom__pax-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(200, 191, 176, 0.4);
+  margin-top: 2px;
+}
+
+.anu-bottom__contact {
+  display: flex;
+  gap: 10px;
+}
+
+.anu-bottom__btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 13px 12px;
+  border: 1px solid rgba(200, 191, 176, 0.12);
+  border-radius: 12px;
+  background: rgba(200, 191, 176, 0.06);
+  color: rgba(200, 191, 176, 0.85);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.anu-bottom__btn:active {
+  background: rgba(200, 191, 176, 0.12);
+}
+
+/* ── Destination tag ── */
+.anu-bottom__dest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(200, 191, 176, 0.06);
+}
+
+.anu-bottom__dest-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 60, 40, 0.7);
+  flex-shrink: 0;
+}
+
+.anu-bottom__dest-text {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

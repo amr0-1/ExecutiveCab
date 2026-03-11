@@ -1,0 +1,294 @@
+/* ═══════════════════════════════════════════════════
+   QA Incident Board — Complaint Cards Grid
+   Prefix: .qib (QA Incident Board)
+   ═══════════════════════════════════════════════════ */
+
+.qib {
+  width: 100%;
+  padding: 28px 24px 32px;
+  background: rgba(5, 5, 5, 0.90);
+  backdrop-filter: blur(28px) saturate(160%);
+  border: 1px solid rgba(200, 191, 176, 0.09);
+  border-radius: 5px;
+  color: rgba(200, 191, 176, 0.65);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* ── Header ── */
+.qib__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 22px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(200, 191, 176, 0.09);
+}
+
+.qib__title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 22px;
+  font-weight: 600;
+  font-style: italic;
+  color: rgba(200, 191, 176, 0.88);
+  letter-spacing: 0.5px;
+  margin: 0;
+}
+
+.qib__count {
+  font-size: 11px;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: rgba(200, 191, 176, 0.45);
+}
+
+.qib__count strong {
+  color: #c45050;
+  font-weight: 700;
+}
+
+/* ── Filter Strip ── */
+.qib__filters {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.qib__filter-btn {
+  background: rgba(200, 191, 176, 0.06);
+  border: 1px solid rgba(200, 191, 176, 0.10);
+  border-radius: 3px;
+  color: rgba(200, 191, 176, 0.50);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  padding: 6px 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.qib__filter-btn:hover {
+  background: rgba(200, 191, 176, 0.10);
+  color: rgba(200, 191, 176, 0.70);
+}
+
+.qib__filter-btn--active {
+  background: rgba(139, 0, 0, 0.18);
+  border-color: rgba(139, 0, 0, 0.35);
+  color: #c45050;
+}
+
+/* ── Card Grid ── */
+.qib__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 16px;
+}
+
+/* ── Complaint Card ── */
+.qib__card {
+  background: rgba(30, 30, 30, 0.95);
+  border: 1px solid rgba(200, 191, 176, 0.08);
+  border-radius: 4px;
+  padding: 18px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.qib__card:hover {
+  border-color: rgba(200, 191, 176, 0.16);
+}
+
+/* High severity — dark crimson border */
+.qib__card--high {
+  border-color: rgba(139, 0, 0, 0.45);
+  box-shadow: inset 0 0 0 1px rgba(139, 0, 0, 0.10),
+              0 0 18px rgba(139, 0, 0, 0.06);
+}
+
+.qib__card--high:hover {
+  border-color: rgba(139, 0, 0, 0.60);
+  box-shadow: inset 0 0 0 1px rgba(139, 0, 0, 0.15),
+              0 0 24px rgba(139, 0, 0, 0.10);
+}
+
+/* ── Card: Top Row ── */
+.qib__card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.qib__trip-id {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: rgba(200, 191, 176, 0.75);
+}
+
+.qib__timestamp {
+  font-size: 10px;
+  color: rgba(200, 191, 176, 0.35);
+  letter-spacing: 0.6px;
+  white-space: nowrap;
+}
+
+/* ── Severity Badge ── */
+.qib__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 2px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+}
+
+.qib__badge--high {
+  background: rgba(139, 0, 0, 0.22);
+  color: #c45050;
+  border: 1px solid rgba(139, 0, 0, 0.30);
+}
+
+.qib__badge--medium {
+  background: rgba(180, 130, 40, 0.15);
+  color: #c4a24e;
+  border: 1px solid rgba(180, 130, 40, 0.25);
+}
+
+.qib__badge--low {
+  background: rgba(74, 222, 128, 0.10);
+  color: rgba(74, 222, 128, 0.70);
+  border: 1px solid rgba(74, 222, 128, 0.18);
+}
+
+.qib__badge-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: qib-dot-pulse 2s ease-in-out infinite;
+}
+
+@keyframes qib-dot-pulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+/* ── Card: Complaint Preview ── */
+.qib__complaint {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: rgba(200, 191, 176, 0.58);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ── Card: Meta Row ── */
+.qib__meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.qib__meta-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  color: rgba(200, 191, 176, 0.40);
+  letter-spacing: 0.4px;
+}
+
+.qib__meta-icon {
+  width: 12px;
+  height: 12px;
+  opacity: 0.50;
+}
+
+.qib__category-tag {
+  padding: 2px 8px;
+  border-radius: 2px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  background: rgba(200, 191, 176, 0.06);
+  border: 1px solid rgba(200, 191, 176, 0.08);
+  color: rgba(200, 191, 176, 0.50);
+}
+
+/* ── Investigate Button ── */
+.qib__investigate-btn {
+  align-self: flex-end;
+  margin-top: auto;
+  padding: 8px 20px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+  color: rgba(200, 191, 176, 0.55);
+  background: rgba(200, 191, 176, 0.04);
+  border: 1px solid rgba(200, 191, 176, 0.12);
+  border-radius: 3px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  /* Engraved shadow effect */
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45),
+              inset 0 -1px 0 rgba(200, 191, 176, 0.06),
+              0 1px 0 rgba(200, 191, 176, 0.03);
+  text-shadow: 0 -1px 1px rgba(0, 0, 0, 0.50);
+}
+
+.qib__investigate-btn:hover {
+  background: rgba(139, 0, 0, 0.14);
+  border-color: rgba(139, 0, 0, 0.30);
+  color: #c45050;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.55),
+              inset 0 -1px 0 rgba(139, 0, 0, 0.10),
+              0 1px 0 rgba(139, 0, 0, 0.05);
+  text-shadow: 0 -1px 1px rgba(0, 0, 0, 0.60);
+}
+
+.qib__investigate-btn:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.65),
+              inset 0 -1px 0 rgba(0, 0, 0, 0.20);
+}
+
+/* ── Empty State ── */
+.qib__empty {
+  text-align: center;
+  padding: 48px 20px;
+  color: rgba(200, 191, 176, 0.30);
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+.qib__empty-icon {
+  font-size: 28px;
+  margin-bottom: 12px;
+  opacity: 0.35;
+}
+
+/* ── Responsive ─── */
+@media (max-width: 768px) {
+  .qib__grid {
+    grid-template-columns: 1fr;
+  }
+  .qib {
+    padding: 18px 14px 22px;
+  }
+}

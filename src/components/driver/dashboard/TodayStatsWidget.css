@@ -1,0 +1,104 @@
+/* ── TodayStatsWidget ─────────────────────────────────── */
+
+.tsw {
+  width: 100%;
+}
+
+.tsw__heading {
+  font-family: 'Inter', 'Helvetica Neue', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+  margin: 0 0 14px 2px;
+}
+
+.tsw__grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+
+/* Individual stat card – smoked glass */
+.tsw-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 8px 14px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  cursor: default;
+}
+
+/* Subtle metallic sheen */
+.tsw-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -60%;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(200, 191, 176, 0.06) 45%,
+    rgba(200, 191, 176, 0.12) 50%,
+    rgba(200, 191, 176, 0.06) 55%,
+    transparent 100%
+  );
+  animation: tsw-sheen 6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes tsw-sheen {
+  0%, 100% { left: -60%; }
+  50% { left: 120%; }
+}
+
+.tsw-card__icon {
+  font-size: 16px;
+  color: #c8bfb0;
+  margin-bottom: 6px;
+  opacity: 0.7;
+}
+
+.tsw-card__value {
+  font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  font-size: 20px;
+  font-weight: 700;
+  color: #e5e4e2;
+  margin: 0;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.tsw-card__unit {
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(200, 191, 176, 0.7);
+  margin-left: 2px;
+}
+
+.tsw-card__label {
+  font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.35);
+  margin: 6px 0 0;
+}
+
+/* Responsive: 3-col on medium, 2-col on small screens */
+@media (max-width: 600px) {
+  .tsw__grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

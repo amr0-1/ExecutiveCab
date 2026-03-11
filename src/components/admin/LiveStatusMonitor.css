@@ -1,0 +1,207 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   LiveStatusMonitor.css — Side-panel widget: Last Active + Current Ride Status
+   Vantablack · Smoked Glass · JetBrains Mono timestamps
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Panel container ───────────────────────────────────────────────────── */
+.lsm {
+  display:        flex;
+  flex-direction: column;
+  width:          100%;
+  border-radius:  8px;
+  overflow:       hidden;
+
+  /* Smoked Glass panel on #0A0A0A */
+  background:     rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border:         1px solid rgba(200, 191, 176, 0.08);
+  box-shadow:
+    0 4px 24px rgba(0, 0, 0, 0.50),
+    inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+/* ─── Header ────────────────────────────────────────────────────────────── */
+.lsm__header {
+  padding:        16px 20px 12px;
+  border-bottom:  1px solid rgba(200, 191, 176, 0.06);
+}
+
+.lsm__eyebrow {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      7px;
+  font-weight:    500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color:          rgba(200, 191, 176, 0.32);
+  margin-bottom:  4px;
+}
+
+.lsm__title {
+  font-family:     system-ui, 'Helvetica Neue', Arial, sans-serif;
+  font-size:       12px;
+  font-weight:     700;
+  letter-spacing:  0.18em;
+  color:           rgba(255, 255, 255, 0.85);
+  text-transform:  uppercase;
+  margin:          0;
+}
+
+/* ─── Body ──────────────────────────────────────────────────────────────── */
+.lsm__body {
+  display:        flex;
+  flex-direction: column;
+  gap:            0;
+  padding:        0;
+}
+
+/* ─── Data row ──────────────────────────────────────────────────────────── */
+.lsm__row {
+  display:       flex;
+  align-items:   center;
+  justify-content: space-between;
+  padding:       14px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+  transition:    background 0.10s ease;
+}
+
+.lsm__row:last-child {
+  border-bottom: none;
+}
+
+.lsm__row:hover {
+  background: rgba(255, 255, 255, 0.015);
+}
+
+/* Row label */
+.lsm__label {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      8px;
+  font-weight:    600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color:          rgba(200, 191, 176, 0.38);
+}
+
+/* Row value (generic) */
+.lsm__value {
+  font-family:    system-ui, 'Helvetica Neue', Arial, sans-serif;
+  font-size:      12px;
+  font-weight:    500;
+  color:          rgba(255, 255, 255, 0.72);
+}
+
+/* Timestamp value — monospace */
+.lsm__timestamp {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      13px;
+  font-weight:    500;
+  letter-spacing: 0.08em;
+  color:          rgba(200, 191, 176, 0.82);
+}
+
+/* Timezone suffix */
+.lsm__tz {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      8px;
+  font-weight:    400;
+  letter-spacing: 0.10em;
+  color:          rgba(200, 191, 176, 0.30);
+  margin-left:    6px;
+}
+
+/* ─── Ride status section ───────────────────────────────────────────────── */
+.lsm__ride-status {
+  display:     flex;
+  align-items: center;
+  gap:         10px;
+}
+
+/* ─── Driver info within panel ──────────────────────────────────────────── */
+.lsm__driver-info {
+  display:        flex;
+  align-items:    center;
+  gap:            12px;
+  padding:        16px 20px;
+  border-bottom:  1px solid rgba(200, 191, 176, 0.06);
+}
+
+.lsm__driver-avatar {
+  width:           36px;
+  height:          36px;
+  border-radius:   50%;
+  background:      rgba(200, 191, 176, 0.08);
+  border:          1px solid rgba(200, 191, 176, 0.14);
+  display:         flex;
+  align-items:     center;
+  justify-content: center;
+  flex-shrink:     0;
+  font-family:     system-ui, sans-serif;
+  font-size:       12px;
+  font-weight:     600;
+  color:           rgba(200, 191, 176, 0.55);
+}
+
+.lsm__driver-meta {
+  display:        flex;
+  flex-direction: column;
+  gap:            2px;
+  min-width:      0;
+}
+
+.lsm__driver-name {
+  font-family:   system-ui, 'Helvetica Neue', Arial, sans-serif;
+  font-size:     13px;
+  font-weight:   600;
+  color:         rgba(255, 255, 255, 0.88);
+  white-space:   nowrap;
+  overflow:      hidden;
+  text-overflow: ellipsis;
+}
+
+.lsm__driver-id {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      8px;
+  font-weight:    400;
+  letter-spacing: 0.06em;
+  color:          rgba(200, 191, 176, 0.28);
+}
+
+/* ─── Pulsing live indicator ────────────────────────────────────────────── */
+.lsm__live-dot {
+  width:        6px;
+  height:       6px;
+  border-radius: 50%;
+  background:   rgba(200, 191, 176, 0.85);
+  box-shadow:   0 0 4px rgba(200, 191, 176, 0.45);
+  animation:    lsm-pulse 2.4s ease-in-out infinite;
+  flex-shrink:  0;
+}
+
+@keyframes lsm-pulse {
+  0%, 100% {
+    box-shadow: 0 0 4px rgba(200, 191, 176, 0.45);
+    opacity:    1;
+  }
+  50% {
+    box-shadow: 0 0 8px rgba(200, 191, 176, 0.65);
+    opacity:    0.7;
+  }
+}
+
+/* ─── Empty / no-selection state ────────────────────────────────────────── */
+.lsm__empty {
+  padding:        40px 20px;
+  text-align:     center;
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      9px;
+  letter-spacing: 0.08em;
+  color:          rgba(200, 191, 176, 0.22);
+}
+
+/* ─── Separator variant ─────────────────────────────────────────────────── */
+.lsm__separator {
+  height:      1px;
+  background:  rgba(200, 191, 176, 0.06);
+  margin:      0 20px;
+}

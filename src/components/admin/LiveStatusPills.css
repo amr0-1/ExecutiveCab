@@ -1,0 +1,115 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   LiveStatusPills.css — Reusable status badges with pulsing indicator dots
+   Statuses: active · offline · suspended
+   Vantablack · Machined Metal · Champagne accents
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Base pill ─────────────────────────────────────────────────────────── */
+.lsp {
+  display:        inline-flex;
+  align-items:    center;
+  gap:            7px;
+  padding:        4px 12px 4px 10px;
+  border-radius:  100px;
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      7.5px;
+  font-weight:    600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space:    nowrap;
+  user-select:    none;
+
+  /* Default machined surface */
+  background: linear-gradient(
+    180deg,
+    rgba(40, 40, 40, 0.80) 0%,
+    rgba(24, 24, 24, 0.90) 100%
+  );
+  box-shadow:
+    inset 0  1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.30),
+    0 1px 3px rgba(0, 0, 0, 0.30);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+/* ─── Indicator dot (base) ──────────────────────────────────────────────── */
+.lsp__dot {
+  width:          6px;
+  height:         6px;
+  border-radius:  50%;
+  flex-shrink:    0;
+  position:       relative;
+}
+
+/* ─── Active / Online ───────────────────────────────────────────────────── */
+.lsp--active {
+  color:        rgba(220, 215, 206, 0.92);   /* Matte Platinum text */
+  border-color: rgba(200, 191, 176, 0.16);
+  background: linear-gradient(
+    180deg,
+    rgba(200, 191, 176, 0.08) 0%,
+    rgba(200, 191, 176, 0.03) 100%
+  );
+}
+
+.lsp--active .lsp__dot {
+  background:   rgba(200, 191, 176, 0.92);   /* Champagne glow */
+  box-shadow:   0 0 4px rgba(200, 191, 176, 0.55),
+                0 0 10px rgba(200, 191, 176, 0.20);
+  animation:    lsp-pulse-champagne 2.4s ease-in-out infinite;
+}
+
+@keyframes lsp-pulse-champagne {
+  0%, 100% {
+    box-shadow: 0 0 4px rgba(200, 191, 176, 0.55),
+                0 0 10px rgba(200, 191, 176, 0.20);
+  }
+  50% {
+    box-shadow: 0 0 6px rgba(200, 191, 176, 0.80),
+                0 0 16px rgba(200, 191, 176, 0.35);
+  }
+}
+
+/* ─── Offline ───────────────────────────────────────────────────────────── */
+.lsp--offline {
+  color:        rgba(160, 160, 160, 0.50);   /* Grey text */
+  border-color: rgba(255, 255, 255, 0.04);
+  background: linear-gradient(
+    180deg,
+    rgba(30, 30, 30, 0.80) 0%,
+    rgba(18, 18, 18, 0.90) 100%
+  );
+}
+
+.lsp--offline .lsp__dot {
+  background:   rgba(80, 80, 80, 0.60);      /* Dimmed charcoal */
+  box-shadow:   none;
+}
+
+/* ─── Suspended ─────────────────────────────────────────────────────────── */
+.lsp--suspended {
+  color:        rgba(180, 120, 120, 0.72);   /* Red-tinted grey text */
+  border-color: rgba(139, 0, 0, 0.16);
+  background: linear-gradient(
+    180deg,
+    rgba(139, 0, 0, 0.06) 0%,
+    rgba(139, 0, 0, 0.02) 100%
+  );
+}
+
+.lsp--suspended .lsp__dot {
+  background:   rgba(139, 0, 0, 0.70);       /* Muted dark crimson #8B0000 */
+  box-shadow:   0 0 3px rgba(139, 0, 0, 0.30);
+}
+
+/* ─── Size variant: compact (for tight spaces) ─────────────────────────── */
+.lsp--compact {
+  padding:      3px 9px 3px 7px;
+  font-size:    7px;
+  gap:          5px;
+}
+
+.lsp--compact .lsp__dot {
+  width:  5px;
+  height: 5px;
+}

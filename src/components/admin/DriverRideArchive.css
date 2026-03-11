@@ -1,0 +1,504 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   DriverRideArchive.css — Dense single-driver ride history data table
+   Columns: Ride ID · Passenger · Distance · Fare · Date · Status
+   Metallic date-range picker · Smoked Glass · Vantablack · Champagne
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Container ─────────────────────────────────────────────────────────── */
+.dra {
+  display:        flex;
+  flex-direction: column;
+  width:          100%;
+  height:         100%;
+  background:     #000000;
+  overflow:       hidden;
+  position:       relative;
+}
+
+/* ─── Header strip ──────────────────────────────────────────────────────── */
+.dra__header {
+  display:         flex;
+  align-items:     center;
+  justify-content: space-between;
+  padding:         22px 28px 14px;
+  flex-shrink:     0;
+}
+
+.dra__header-left {
+  display:        flex;
+  flex-direction: column;
+  gap:            3px;
+}
+
+.dra__eyebrow {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      7.5px;
+  font-weight:    500;
+  letter-spacing: 0.20em;
+  color:          rgba(200, 191, 176, 0.38);
+  text-transform: uppercase;
+}
+
+.dra__title {
+  font-family:     system-ui, 'Helvetica Neue', Arial, sans-serif;
+  font-size:       13px;
+  font-weight:     700;
+  letter-spacing:  0.22em;
+  color:           rgba(255, 255, 255, 0.88);
+  text-transform:  uppercase;
+  margin:          0;
+}
+
+.dra__count {
+  font-family:     'JetBrains Mono', monospace;
+  font-size:       9px;
+  letter-spacing:  0.08em;
+  color:           rgba(200, 191, 176, 0.30);
+  padding:         3px 8px;
+  border:          1px solid rgba(200, 191, 176, 0.10);
+  border-radius:   3px;
+  flex-shrink:     0;
+}
+
+/* ─── Driver identity band ──────────────────────────────────────────────── */
+.dra__driver-band {
+  display:        flex;
+  align-items:    center;
+  gap:            14px;
+  padding:        0 28px 16px;
+  flex-shrink:    0;
+}
+
+.dra__driver-avatar {
+  width:           36px;
+  height:          36px;
+  border-radius:   50%;
+  background:      rgba(200, 191, 176, 0.08);
+  border:          1px solid rgba(200, 191, 176, 0.14);
+  display:         flex;
+  align-items:     center;
+  justify-content: center;
+  flex-shrink:     0;
+  font-family:     system-ui, sans-serif;
+  font-size:       12px;
+  font-weight:     700;
+  color:           rgba(200, 191, 176, 0.55);
+}
+
+.dra__driver-info {
+  display:        flex;
+  flex-direction: column;
+  gap:            2px;
+}
+
+.dra__driver-name {
+  font-family:   'Cormorant Garamond', Georgia, serif;
+  font-size:     15px;
+  font-weight:   600;
+  font-style:    italic;
+  color:         rgba(255, 255, 255, 0.88);
+  line-height:   1.2;
+}
+
+.dra__driver-id {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      8.5px;
+  font-weight:    400;
+  letter-spacing: 0.06em;
+  color:          rgba(200, 191, 176, 0.32);
+}
+
+/* ─── Toolbar: Date Range Picker ────────────────────────────────────────── */
+.dra__toolbar {
+  display:      flex;
+  align-items:  center;
+  gap:          12px;
+  padding:      0 28px 16px;
+  flex-shrink:  0;
+  flex-wrap:    wrap;
+}
+
+/* Metallic date input — physical, machined feel */
+.dra__date-group {
+  display:     flex;
+  align-items: center;
+  gap:         8px;
+}
+
+.dra__date-label {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      7px;
+  font-weight:    700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color:          rgba(200, 191, 176, 0.32);
+  flex-shrink:    0;
+}
+
+.dra__date-input {
+  padding:        8px 14px;
+  border:         1px solid rgba(200, 191, 176, 0.14);
+  border-radius:  4px;
+  outline:        none;
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      10px;
+  font-weight:    500;
+  letter-spacing: 0.04em;
+  color:          rgba(255, 255, 255, 0.82);
+
+  /* Metallic machined surface */
+  background: linear-gradient(
+    180deg,
+    rgba(32, 32, 32, 0.90) 0%,
+    rgba(18, 18, 18, 0.95) 100%
+  );
+  box-shadow:
+    inset 0  1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.30),
+    0 1px 3px rgba(0, 0, 0, 0.30);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.dra__date-input:focus {
+  border-color: rgba(200, 191, 176, 0.35);
+  box-shadow:
+    inset 0  1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.30),
+    0 0 0 1px rgba(200, 191, 176, 0.12),
+    0 0 16px rgba(200, 191, 176, 0.05);
+}
+
+/* Chrome date picker icon styling */
+.dra__date-input::-webkit-calendar-picker-indicator {
+  filter: invert(0.6) sepia(0.3) saturate(0.2) hue-rotate(15deg);
+  cursor: pointer;
+  opacity: 0.5;
+}
+
+.dra__date-input::-webkit-calendar-picker-indicator:hover {
+  opacity: 0.8;
+}
+
+.dra__date-separator {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      9px;
+  font-weight:    600;
+  color:          rgba(200, 191, 176, 0.20);
+  letter-spacing: 0.10em;
+}
+
+/* Search input */
+.dra__search-wrap {
+  flex:     1;
+  position: relative;
+  min-width: 160px;
+}
+
+.dra__search-icon {
+  position:       absolute;
+  left:           12px;
+  top:            50%;
+  transform:      translateY(-50%);
+  width:          12px;
+  height:         12px;
+  color:          rgba(200, 191, 176, 0.30);
+  pointer-events: none;
+}
+
+.dra__search {
+  width:          100%;
+  padding:        8px 12px 8px 34px;
+  border:         1px solid rgba(200, 191, 176, 0.10);
+  border-radius:  4px;
+  outline:        none;
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      9.5px;
+  font-weight:    400;
+  letter-spacing: 0.04em;
+  color:          rgba(255, 255, 255, 0.82);
+
+  /* Smoked Glass */
+  background:     rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.dra__search::placeholder {
+  color:       rgba(200, 191, 176, 0.22);
+  font-weight: 400;
+}
+
+.dra__search:focus {
+  border-color: rgba(200, 191, 176, 0.35);
+  box-shadow:
+    0 0 0 1px rgba(200, 191, 176, 0.12),
+    0 0 20px rgba(200, 191, 176, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+/* ─── Table container ───────────────────────────────────────────────────── */
+.dra__table-wrap {
+  flex:            1;
+  overflow-y:      auto;
+  overflow-x:      auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(200, 191, 176, 0.14) transparent;
+}
+
+.dra__table-wrap::-webkit-scrollbar       { width: 4px; height: 4px; }
+.dra__table-wrap::-webkit-scrollbar-track { background: transparent; }
+.dra__table-wrap::-webkit-scrollbar-thumb { background: rgba(200, 191, 176, 0.14); border-radius: 2px; }
+.dra__table-wrap::-webkit-scrollbar-thumb:hover { background: rgba(200, 191, 176, 0.28); }
+
+/* ─── Data table ────────────────────────────────────────────────────────── */
+.dra__table {
+  width:           100%;
+  border-collapse: collapse;
+  table-layout:    fixed;
+}
+
+/* Column widths */
+.dra__col-id        { width: 14%; }
+.dra__col-passenger { width: 22%; }
+.dra__col-distance  { width: 12%; }
+.dra__col-fare      { width: 14%; }
+.dra__col-date      { width: 18%; }
+.dra__col-status    { width: 20%; }
+
+/* ─── Table header ──────────────────────────────────────────────────────── */
+.dra__thead {
+  position: sticky;
+  top:      0;
+  z-index:  5;
+}
+
+.dra__th {
+  padding:         8px 14px;
+  font-family:     'JetBrains Mono', monospace;
+  font-size:       7px;
+  font-weight:     700;
+  letter-spacing:  0.22em;
+  text-transform:  uppercase;
+  color:           rgba(200, 191, 176, 0.30);
+  text-align:      left;
+  background:      rgba(8, 8, 8, 0.98);
+  border-bottom:   1px solid rgba(200, 191, 176, 0.08);
+  white-space:     nowrap;
+  box-shadow:      inset 0 -1px 0 rgba(255, 255, 255, 0.02);
+}
+
+.dra__th--distance,
+.dra__th--fare {
+  text-align: right;
+}
+
+.dra__th--status {
+  text-align: center;
+}
+
+/* ─── Table body rows ───────────────────────────────────────────────────── */
+.dra__row {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+  transition:    background 0.10s ease;
+}
+
+.dra__row:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.dra__td {
+  padding:        9px 14px;
+  vertical-align: middle;
+}
+
+/* ─── Ride ID cell ──────────────────────────────────────────────────────── */
+.dra__ride-id {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      10.5px;
+  font-weight:    600;
+  letter-spacing: 0.04em;
+  color:          rgba(200, 191, 176, 0.72);
+}
+
+.dra__ride-id-hash {
+  color:          rgba(200, 191, 176, 0.30);
+  font-weight:    400;
+}
+
+/* ─── Passenger name cell ───────────────────────────────────────────────── */
+.dra__passenger {
+  font-family:   'Cormorant Garamond', Georgia, serif;
+  font-size:     13px;
+  font-weight:   500;
+  font-style:    italic;
+  color:         rgba(255, 255, 255, 0.78);
+  line-height:   1.2;
+  white-space:   nowrap;
+  overflow:      hidden;
+  text-overflow: ellipsis;
+}
+
+/* ─── Distance cell (monospace, right-aligned) ──────────────────────────── */
+.dra__distance {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      10.5px;
+  font-weight:    500;
+  letter-spacing: 0.04em;
+  color:          rgba(200, 191, 176, 0.68);
+  text-align:     right;
+  display:        block;
+}
+
+.dra__distance-unit {
+  font-size:   8px;
+  color:       rgba(200, 191, 176, 0.35);
+  font-weight: 400;
+  margin-left: 2px;
+}
+
+/* ─── Fare cell (monospace, right-aligned, champagne) ───────────────────── */
+.dra__fare {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      11px;
+  font-weight:    600;
+  letter-spacing: 0.02em;
+  color:          rgba(200, 191, 176, 0.82);
+  text-align:     right;
+  display:        block;
+}
+
+.dra__fare-symbol {
+  font-size:   9px;
+  color:       rgba(200, 191, 176, 0.45);
+  font-weight: 400;
+  margin-right: 1px;
+}
+
+/* ─── Date cell (monospace) ─────────────────────────────────────────────── */
+.dra__date {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      9.5px;
+  font-weight:    400;
+  letter-spacing: 0.04em;
+  color:          rgba(200, 191, 176, 0.50);
+}
+
+.dra__time {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      8px;
+  font-weight:    400;
+  letter-spacing: 0.04em;
+  color:          rgba(200, 191, 176, 0.28);
+  margin-top:     1px;
+  display:        block;
+}
+
+/* ─── Status badges ─────────────────────────────────────────────────────── */
+.dra__status {
+  display:        inline-flex;
+  align-items:    center;
+  justify-content: center;
+  gap:            5px;
+  padding:        3px 10px;
+  border-radius:  3px;
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      7px;
+  font-weight:    700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  line-height:    1.4;
+}
+
+.dra__status--completed {
+  color:      rgba(74, 222, 128, 0.88);
+  background: rgba(74, 222, 128, 0.08);
+  border:     1px solid rgba(74, 222, 128, 0.15);
+}
+
+.dra__status--cancelled {
+  color:      rgba(255, 100, 100, 0.82);
+  background: rgba(255, 100, 100, 0.06);
+  border:     1px solid rgba(255, 100, 100, 0.14);
+}
+
+.dra__status--in-progress {
+  color:      rgba(245, 210, 100, 0.85);
+  background: rgba(245, 210, 100, 0.06);
+  border:     1px solid rgba(245, 210, 100, 0.14);
+}
+
+.dra__status-dot {
+  width:        5px;
+  height:       5px;
+  border-radius: 50%;
+  flex-shrink:  0;
+}
+
+.dra__status--completed .dra__status-dot {
+  background: rgba(74, 222, 128, 0.72);
+  box-shadow: 0 0 4px rgba(74, 222, 128, 0.30);
+}
+
+.dra__status--cancelled .dra__status-dot {
+  background: rgba(255, 100, 100, 0.65);
+  box-shadow: 0 0 4px rgba(255, 100, 100, 0.25);
+}
+
+.dra__status--in-progress .dra__status-dot {
+  background: rgba(245, 210, 100, 0.70);
+  box-shadow: 0 0 4px rgba(245, 210, 100, 0.25);
+  animation:  dra-dot-blink 1.8s ease-in-out infinite;
+}
+
+@keyframes dra-dot-blink {
+  0%, 100% { opacity: 1;   transform: scale(1);   }
+  50%      { opacity: 0.4; transform: scale(0.75); }
+}
+
+/* ─── Empty state ───────────────────────────────────────────────────────── */
+.dra__empty {
+  text-align:     center;
+  padding:        60px 20px;
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      10px;
+  letter-spacing: 0.08em;
+  color:          rgba(200, 191, 176, 0.25);
+}
+
+/* ─── Footer summary ────────────────────────────────────────────────────── */
+.dra__footer {
+  display:         flex;
+  align-items:     center;
+  justify-content: space-between;
+  padding:         10px 28px;
+  border-top:      1px solid rgba(200, 191, 176, 0.06);
+  flex-shrink:     0;
+  flex-wrap:       wrap;
+  gap:             8px;
+}
+
+.dra__footer-stat {
+  font-family:     'JetBrains Mono', monospace;
+  font-size:       8px;
+  font-weight:     500;
+  letter-spacing:  0.08em;
+  color:           rgba(200, 191, 176, 0.28);
+}
+
+.dra__footer-stat strong {
+  color:       rgba(200, 191, 176, 0.55);
+  font-weight: 600;
+}
+
+.dra__footer-earnings {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      8.5px;
+  font-weight:    600;
+  letter-spacing: 0.06em;
+  color:          rgba(200, 191, 176, 0.50);
+}
+
+.dra__footer-earnings-value {
+  color: rgba(200, 191, 176, 0.75);
+}

@@ -101,6 +101,40 @@ function AuthSubmitButton({ label, loading }) {
 /* ═══════════════════════════════════════════════════════════════════════════════
    AuthModal — Smoked-glass Login / Register overlay
    ═══════════════════════════════════════════════════════════════════════════ */
+/* ─── Role Selector (Register only) ────────────────────────────────────────── */
+function RoleSelector({ role, onChange }) {
+  const roles = [
+    { id: 'user',   label: 'Rider' },
+    { id: 'driver', label: 'Driver' },
+  ];
+  return (
+    <motion.div variants={FIELD_VARIANTS} className="flex flex-col gap-1.5">
+      <label className="font-sans text-[10px] font-semibold tracking-[0.2em] uppercase text-white/30">
+        I want to
+      </label>
+      <div className="flex gap-2">
+        {roles.map((r) => (
+          <button
+            key={r.id}
+            type="button"
+            onClick={() => onChange(r.id)}
+            className={`flex-1 py-2.5 rounded-md border text-xs font-semibold tracking-[0.12em] uppercase transition-all duration-200 cursor-pointer ${
+              role === r.id
+                ? 'border-[#dfd0b8]/50 bg-[#dfd0b8]/10 text-[#dfd0b8]'
+                : 'border-white/15 bg-black/40 text-white/35 hover:text-white/55'
+            }`}
+          >
+            {r.label}
+          </button>
+        ))}
+      </div>
+    </motion.div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   AuthModal — Smoked-glass Login / Register overlay
+   ═══════════════════════════════════════════════════════════════════════════ */
 export default function AuthModal({ onClose, onSuccess }) {
   const [mode, setMode] = useState('login'); // 'login' | 'register'
   const [loading, setLoading] = useState(false);
@@ -110,6 +144,7 @@ export default function AuthModal({ onClose, onSuccess }) {
   const [email, setEmail]     = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [role, setRole]       = useState('user'); // 'user' | 'driver'
 
   function handleSubmit(e) {
     e.preventDefault();
@@ -117,23 +152,23 @@ export default function AuthModal({ onClose, onSuccess }) {
     // Simulate async auth — replace with real API call
     setTimeout(() => {
       setLoading(false);
-      // Persist user into localStorage for role-based routing
+      const selectedRole = mode === 'register' ? role : 'user';
       loginUser({
         name: name || email.split('@')[0],
         email,
-        role: 'user',
+        role: selectedRole,
       });
-      onSuccess?.();
+      onSuccess?.(selectedRole);
     }, 1200);
   }
 
   function switchMode() {
     setMode(mode === 'login' ? 'register' : 'login');
-    // Reset fields on switch
     setName('');
     setEmail('');
     setPassword('');
     setConfirm('');
+    setRole('user');
   }
 
   return createPortal(
@@ -282,6 +317,8 @@ export default function AuthModal({ onClose, onSuccess }) {
                   value={confirm}
                   onChange={setConfirm}
                 />
+
+                <RoleSelector role={role} onChange={setRole} />
 
                 <AuthSubmitButton label="Create Account" loading={loading} />
               </motion.form>

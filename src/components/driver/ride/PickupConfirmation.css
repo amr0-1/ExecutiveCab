@@ -1,0 +1,197 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   PickupConfirmation  —  "Arrived" → "Start Trip" slider overlay
+   Prefix: .pkc
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.pkc {
+  position: absolute;
+  bottom: 32px;
+  right: 32px;
+  width: 400px;
+  z-index: 30;
+  background: linear-gradient(168deg, rgba(18, 18, 18, 0.97) 0%, rgba(8, 8, 8, 0.99) 100%);
+  backdrop-filter: blur(24px) saturate(1.2);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  border: 1px solid rgba(200, 191, 176, 0.12);
+  border-radius: 20px;
+  padding: 24px;
+  overflow: hidden;
+}
+
+.pkc::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.035;
+  background: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.pkc__drag-handle {
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(200, 191, 176, 0.22);
+  margin: 0 auto 16px;
+}
+
+/* ── Status badge ── */
+.pkc__status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.pkc__status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.5);
+}
+
+.pkc__status-text {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(200, 191, 176, 0.65);
+}
+
+/* ── Passenger info ── */
+.pkc__pax {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(200, 191, 176, 0.06);
+}
+
+.pkc__pax-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: rgba(200, 191, 176, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Playfair Display', serif;
+  font-size: 20px;
+  font-weight: 600;
+  color: rgba(200, 191, 176, 0.75);
+  border: 1px solid rgba(200, 191, 176, 0.1);
+}
+
+.pkc__pax-name {
+  font-family: 'Playfair Display', serif;
+  font-size: 18px;
+  font-weight: 600;
+  color: #e5e4e2;
+}
+
+.pkc__pax-note {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: rgba(200, 191, 176, 0.45);
+  letter-spacing: 0.06em;
+  margin-top: 3px;
+}
+
+/* ── Arrived button ── */
+.pkc__arrived-btn {
+  width: 100%;
+  border: none;
+  border-radius: 14px;
+  padding: 18px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  background: linear-gradient(135deg, rgba(200, 191, 176, 0.95), rgba(180, 170, 155, 0.9));
+  color: #0a0a0a;
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    0 2px 14px rgba(200, 191, 176, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.12);
+}
+
+.pkc__arrived-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.18) 50%, transparent 60%);
+  pointer-events: none;
+}
+
+.pkc__arrived-btn:active {
+  filter: brightness(0.9);
+}
+
+/* ── Slider track ── */
+.pkc__slider-track {
+  position: relative;
+  width: 100%;
+  height: 62px;
+  border-radius: 16px;
+  background: rgba(10, 10, 10, 0.85);
+  border: 1px solid rgba(200, 191, 176, 0.1);
+  overflow: hidden;
+}
+
+.pkc__slider-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(200, 191, 176, 0.3);
+  pointer-events: none;
+  user-select: none;
+}
+
+.pkc__slider-knob {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, rgba(200, 191, 176, 0.95), rgba(170, 160, 145, 0.9));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #0a0a0a;
+  cursor: grab;
+  touch-action: none;
+  box-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.pkc__slider-knob:active {
+  cursor: grabbing;
+}
+
+.pkc__slider-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, rgba(200, 191, 176, 0.06), rgba(200, 191, 176, 0.03));
+  border-radius: 16px;
+  pointer-events: none;
+}

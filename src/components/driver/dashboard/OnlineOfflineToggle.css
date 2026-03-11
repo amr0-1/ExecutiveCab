@@ -1,0 +1,113 @@
+/* ── OnlineOfflineToggle  ─────────────────────────────── */
+
+.oot-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Track */
+.oot-track {
+  position: relative;
+  width: 96px;
+  height: 44px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+  overflow: hidden;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.oot-track-glow {
+  position: absolute;
+  inset: -2px;
+  border-radius: 24px;
+  background: radial-gradient(circle at 80% 50%, rgba(200, 191, 176, 0.18) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+/* Labels */
+.oot-label {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.oot-label--off {
+  left: 10px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.oot-label--on {
+  right: 10px;
+  color: #c8bfb0;
+}
+
+/* Knob */
+.oot-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  z-index: 2;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.oot-knob::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.15) 0%,
+    transparent 50%,
+    rgba(0, 0, 0, 0.2) 100%
+  );
+  pointer-events: none;
+}
+
+/* Centre pip */
+.oot-knob-pip {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+/* Grip lines */
+.oot-knob-grip {
+  display: flex;
+  gap: 2.5px;
+  margin-top: 1px;
+}
+
+.oot-knob-grip span {
+  width: 1px;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 1px;
+}
+
+/* Status text */
+.oot-status {
+  font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  margin: 0;
+}

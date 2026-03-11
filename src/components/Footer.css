@@ -1,0 +1,121 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   Footer — Vantablack / Machined Metal bottom bar
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.site-footer {
+  position:              relative;
+  width:                 100%;
+  max-width:             420px;
+  margin:                0 auto;
+  padding:               32px 24px 28px;
+  text-align:            center;
+
+  /* Smoked-glass substrate */
+  background:            rgba(0, 0, 0, 0.65);
+  backdrop-filter:       blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top:            1px solid rgba(255, 255, 255, 0.10);
+}
+
+/* ── Brand ────────────────────────────────────────────────────────────────── */
+.site-footer__brand {
+  display:               flex;
+  align-items:           baseline;
+  justify-content:       center;
+  gap:                   6px;
+  margin-bottom:         20px;
+  user-select:           none;
+}
+
+.site-footer__wordmark {
+  font-size:             11px;
+  font-weight:           700;
+  letter-spacing:        0.18em;
+  text-transform:        uppercase;
+  color:                 rgba(255, 255, 255, 0.80);
+}
+
+.site-footer__wordmark-sub {
+  font-size:             9px;
+  font-weight:           500;
+  letter-spacing:        0.22em;
+  text-transform:        uppercase;
+  color:                 rgba(200, 191, 176, 0.45);
+}
+
+/* ── Link rows ────────────────────────────────────────────────────────────── */
+.site-footer__links {
+  display:               flex;
+  flex-wrap:             wrap;
+  justify-content:       center;
+  gap:                   20px;
+  margin-bottom:         24px;
+}
+
+.site-footer__link {
+  font-size:             10px;
+  font-weight:           500;
+  letter-spacing:        0.12em;
+  text-transform:        uppercase;
+  text-decoration:       none;
+  color:                 rgba(255, 255, 255, 0.30);
+  transition:            color 0.25s ease;
+  cursor:                pointer;
+  background:            none;
+  border:                none;
+  padding:               0;
+}
+
+.site-footer__link:hover {
+  color:                 rgba(229, 228, 226, 0.80);
+}
+
+/* ── CTA banner ───────────────────────────────────────────────────────────── */
+.site-footer__cta {
+  margin-bottom:         24px;
+  padding:               16px;
+  border-radius:         10px;
+  border:                1px solid rgba(247, 231, 206, 0.12);
+  background:            rgba(247, 231, 206, 0.04);
+}
+
+.site-footer__cta-label {
+  font-size:             9px;
+  font-weight:           600;
+  letter-spacing:        0.3em;
+  text-transform:        uppercase;
+  color:                 rgba(247, 231, 206, 0.40);
+  margin-bottom:         6px;
+}
+
+.site-footer__cta-heading {
+  font-size:             13px;
+  font-weight:           600;
+  letter-spacing:        0.06em;
+  color:                 rgba(247, 231, 206, 0.80);
+  margin:                0;
+}
+
+.site-footer__cta-sub {
+  font-size:             10px;
+  font-weight:           400;
+  color:                 rgba(255, 255, 255, 0.25);
+  margin-top:            6px;
+}
+
+/* ── Divider ──────────────────────────────────────────────────────────────── */
+.site-footer__divider {
+  width:                 48px;
+  height:                1px;
+  margin:                0 auto 16px;
+  background:            linear-gradient(90deg, transparent, rgba(229,228,226,0.18) 50%, transparent);
+}
+
+/* ── Copyright ────────────────────────────────────────────────────────────── */
+.site-footer__copy {
+  font-family:           'JetBrains Mono', monospace;
+  font-size:             9px;
+  font-weight:           400;
+  letter-spacing:        0.06em;
+  color:                 rgba(255, 255, 255, 0.14);
+}
