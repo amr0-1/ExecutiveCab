@@ -11,12 +11,14 @@ import Support from './pages/Support.jsx'
 import Privacy from './pages/Privacy.jsx'
 import Terms from './pages/Terms.jsx'
 import DriverHome from "./components/driver/dashboard/DriverDashboard.jsx";
+import AuthGate from './components/AuthGate.jsx';
 
 const rootEl = document.getElementById('root');
 createRoot(rootEl).render(
   <StrictMode>
     <BrowserRouter>
       <ToastProvider>
+        <AuthGate />
         <Routes>
           <Route path="/" element={<App />} />
           <Route path="/support" element={<Support />} />
@@ -30,7 +32,7 @@ createRoot(rootEl).render(
               </ProtectedRoute>
             }
           />
-          {/* <Route
+          <Route
             path="/admin"
             element={
               <ProtectedRoute role="admin">
@@ -45,9 +47,9 @@ createRoot(rootEl).render(
                 <DriverHome />
               </ProtectedRoute>
             }
-          /> */}
-          <Route path="/admin" element={<AdminDashboard />} />
-<Route path="/driver" element={<DriverHome />} />
+          />
+          {/* <Route path="/admin" element={<AdminDashboard />} />
+<Route path="/driver" element={<DriverHome />} /> */}
         </Routes>
       </ToastProvider>
     </BrowserRouter>

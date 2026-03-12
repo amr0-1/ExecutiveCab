@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import './App.css';
 import Home                  from './components/Home';
@@ -37,6 +38,7 @@ function mockEstimate(pickup, dropoff) {
 }
 
 function App() {
+  const navigate = useNavigate();
 
   // Phase drives both UI layer visibility and ExecutiveMap rendering mode
   const [phase,        setPhase]        = useState('home');
@@ -87,12 +89,17 @@ function App() {
   // ── Driver onboarding state ───────────────────────────────────────────────
   const [showDriverOnboarding, setShowDriverOnboarding] = useState(false);
 
-  // Called after AuthModal succeeds — if role is 'driver', show onboarding
+  // Called after AuthModal succeeds — navigate by role
   const handleAuthSuccess = useCallback((role) => {
-    if (role === 'driver') {
+    if (role === 'super_admin' || role === 'admin') {
+      navigate('/admin');
+    } else if (role === 'driver') {
       setShowDriverOnboarding(true);
+      navigate('/driver');
+    } else {
+      navigate('/dashboard');
     }
-  }, []);
+  }, [navigate]);
 
   // ── GlobalNavigationBar link handler ─────────────────────────────────────────
   const handleNavigate = useCallback((targetPhase) => {

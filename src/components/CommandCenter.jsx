@@ -1,6 +1,12 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { formatINR } from '../utils/currency';
+import { rideBookingSchema } from '../utils/validationSchemas';
+import { FieldError } from './FormComponents';
+import { getUser } from '../utils/devAuth';
 
 // ─── Design-system font stacks ───────────────────────────────────────────────
 const FONT_MONO = "'JetBrains Mono', 'SF Mono', 'Fira Code', monospace";
@@ -163,18 +169,34 @@ const SPRING_BTN   = { type: 'spring', stiffness: 420, damping: 26 };
 // Props:
 //   onRouteConfirmed  {(pickup: string, dropoff: string) => void}
 export default function CommandCenter({ onRouteConfirmed }) {
-  const [pickup,    setPickup]    = useState('');
-  const [dropoff,   setDropoff]   = useState('');
   const [collapsed, setCollapsed] = useState(false);
+  const [, setSearchParams] = useSearchParams();
 
-  function handleConfirm() {
-    if (!pickup.trim() || !dropoff.trim()) return;
-    onRouteConfirmed?.(pickup.trim(), dropoff.trim());
+  const {
+    register,
+    handleSubmit,
+    watch,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(rideBookingSchema),
+    defaultValues: { pickup: '', dropoff: '' },
+  });
+
+  const pickupValue      = watch('pickup');
+  const destinationValue = watch('dropoff');
+  const isAuthenticated  = !!getUser();
+
+  function onValid(data) {
+    if (!isAuthenticated) {
+      setSearchParams({ auth: 'true' });
+      return;
+    }
+    onRouteConfirmed?.(data.pickup, data.dropoff);
   }
 
   return (
     <div style={S.anchor}>
-      <motion.div
+      <motion.form
   style={S.sheet}
   initial={{ y: 80, opacity: 0 }}
   animate={{ y: 0, opacity: 1 }}
@@ -182,6 +204,8 @@ export default function CommandCenter({ onRouteConfirmed }) {
   layout
   role="region"
   aria-label="Ride booking panel"
+  onSubmit={handleSubmit(onValid)}
+  noValidate
 >
 
   {/* ── Drag handle ──────────────────────────────────────────────── */}
@@ -220,32 +244,38 @@ export default function CommandCenter({ onRouteConfirmed }) {
         <div style={S.inputRow}>
           <span style={S.inputDot('rgba(200, 191, 176, 0.9)')} aria-hidden="true" />
           <input
-            style={S.input}
+            style={{
+              ...S.input,
+              ...(errors.pickup ? { caretColor: '#8B0000' } : {}),
+            }}
             type="text"
             placeholder="Current location"
-            value={pickup}
-            onChange={(e) => setPickup(e.target.value)}
             aria-label="Pickup location"
             autoComplete="off"
             spellCheck={false}
+            {...register('pickup')}
           />
         </div>
+        <FieldError message={errors.pickup?.message} />
 
         {/* ── Destination ──────────────────────────────────────────────── */}
         <p style={S.sectionLabel}>Destination</p>
         <div style={S.inputRow}>
           <span style={S.inputDot('rgba(120, 120, 120, 0.65)')} aria-hidden="true" />
           <input
-            style={S.input}
+            style={{
+              ...S.input,
+              ...(errors.dropoff ? { caretColor: '#8B0000' } : {}),
+            }}
             type="text"
             placeholder="Where to?"
-            value={dropoff}
-            onChange={(e) => setDropoff(e.target.value)}
             aria-label="Drop-off destination"
             autoComplete="off"
             spellCheck={false}
+            {...register('dropoff')}
           />
         </div>
+        <FieldError message={errors.dropoff?.message} />
 
         <div style={S.divider} aria-hidden="true" />
 
@@ -274,6 +304,24 @@ export default function CommandCenter({ onRouteConfirmed }) {
 
         <div style={S.divider} aria-hidden="true" />
 
+        {/* ── Auth hint ───────────────────────────────────────────────── */}
+        {!isAuthenticated && pickupValue && destinationValue && (
+          <motion.p
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            style={{
+              fontFamily: "'Space Grotesk', sans-serif",
+              fontSize: 12,
+              color: '#C9A96E',
+              letterSpacing: '0.04em',
+              marginTop: 0,
+              textAlign: 'center',
+            }}
+          >
+            ◆ Sign in to confirm your ride
+          </motion.p>
+        )}
+
         {/* ── Confirm CTA ─────────────────────────────────────────────── */}
         <motion.button
           style={S.confirmBtn}
@@ -283,18 +331,24 @@ export default function CommandCenter({ onRouteConfirmed }) {
           }}
           whileTap={{ scale: 0.97 }}
           transition={SPRING_BTN}
-          onClick={handleConfirm}
           aria-label="Confirm ride booking"
-          type="button"
+          type="submit"
+          disabled={isSubmitting}
         >
-          Confirm Ride
+          {isSubmitting ? (
+            <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, letterSpacing: '0.2em', opacity: 0.6 }} className="animate-pulse">
+              [ BOOKING... ]
+            </span>
+          ) : (
+            'Confirm Ride'
+          )}
         </motion.button>
 
       </motion.div>
     )}
   </AnimatePresence>
 
-</motion.div>
+</motion.form>
     </div>
   );
 }

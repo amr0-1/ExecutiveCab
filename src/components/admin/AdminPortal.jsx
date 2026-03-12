@@ -26,6 +26,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Map, Radio, Users, ShieldCheck, Car, Zap,
@@ -48,6 +49,7 @@ import QA_IncidentBoard     from './QA_IncidentBoard';
 import AdminActivityLog     from './AdminActivityLog';
 import EarningsLedger       from './EarningsLedger';
 import { GLOBAL_METRICS }   from '../../utils/mockAdminData';
+import { logout }           from '../../utils/logout';
 
 // ─── KPI tile (keeps JSX compact) ─────────────────────────────────────────
 function KpiTile({ label, value, accent }) {
@@ -137,6 +139,7 @@ const viewTransition = { duration: 0.5, ease: [0.22, 1, 0.36, 1] };
 
 // ─── Main component ──────────────────────────────────────────────────────
 export default function AdminPortal() {
+  const navigate = useNavigate();
   const [selectedDriver,  setSelectedDriver]  = useState(null);
   const [selectedTripIds, setSelectedTripIds] = useState(new Set());
   const [activeTab,       setActiveTab]       = useState('map');
@@ -294,6 +297,7 @@ export default function AdminPortal() {
             className="admin-sidebar__logout-btn"
             type="button"
             aria-label="Log out"
+            onClick={() => logout(navigate)}
             whileHover={{ scale: 1.12 }}
             whileTap={{ scale: 0.92 }}
             transition={{ type: 'spring', stiffness: 400, damping: 20 }}

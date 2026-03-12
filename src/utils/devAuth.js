@@ -13,6 +13,11 @@
     window.dispatchEvent(new Event('executive_auth_change'));
     }
 
+    /** Set current user as super admin (dev helper). */
+    export function setSuperAdmin() {
+    persist({ name: 'Dev SuperAdmin', email: 'superadmin@executive.dev', role: 'super_admin' });
+    }
+
     /** Set current user as admin (dev helper). */
     export function setAdmin() {
     persist({ name: 'Dev Admin', email: 'admin@executive.dev', role: 'admin' });
@@ -41,5 +46,6 @@
     /** Clear the stored user (logout). */
     export function clearUser() {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem('executive_token');
     window.dispatchEvent(new Event('executive_auth_change'));
     }

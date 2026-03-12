@@ -10,8 +10,12 @@
 //  Aesthetic: Matte-Platinum machined metal · Dark back-drop · Rigid UI
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { useState, useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { broadcastSchema } from '../../utils/validationSchemas';
+import { FieldError } from '../FormComponents';
 import './BroadcastConsole.css';
 
 const TARGETS = [
@@ -35,15 +39,31 @@ const modalVariants = {
 
 // ═══════════════════════════════════════════════════════════════════════════
 export default function BroadcastConsole({ open, onClose, onSend }) {
-  const [target,  setTarget]  = useState('all-drivers');
-  const [message, setMessage] = useState('');
+  const {
+    register,
+    handleSubmit,
+    watch,
+    reset,
+    setValue,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(broadcastSchema),
+    defaultValues: { target: 'all-drivers', message: '' },
+  });
 
-  const handleSend = useCallback(() => {
-    if (!message.trim()) return;
-    onSend?.({ target, message: message.trim() });
-    setMessage('');
+  const target  = watch('target');
+  const message = watch('message');
+
+  // Reset form when modal reopens
+  useEffect(() => {
+    if (open) reset({ target: 'all-drivers', message: '' });
+  }, [open, reset]);
+
+  const onValid = useCallback((data) => {
+    onSend?.({ target: data.target, message: data.message });
+    reset();
     onClose?.();
-  }, [target, message, onSend, onClose]);
+  }, [onSend, onClose, reset]);
 
   const handleBackdropClick = useCallback((e) => {
     if (e.target === e.currentTarget) onClose?.();
@@ -70,6 +90,7 @@ export default function BroadcastConsole({ open, onClose, onSend }) {
             animate="visible"
             exit="exit"
           >
+            <form onSubmit={handleSubmit(onValid)} noValidate>
             {/* ── Header ──────────────────────────────────────────── */}
             <header className="bc-header">
               <div className="bc-header__left">
@@ -104,7 +125,7 @@ export default function BroadcastConsole({ open, onClose, onSend }) {
                         name="bc-target"
                         value={t.id}
                         checked={target === t.id}
-                        onChange={() => setTarget(t.id)}
+                        onChange={() => setValue('target', t.id, { shouldValidate: true })}
                         className="bc-pushbtn__input"
                       />
                       <span className="bc-pushbtn__face">
@@ -116,21 +137,26 @@ export default function BroadcastConsole({ open, onClose, onSend }) {
                     </label>
                   ))}
                 </div>
+                <FieldError message={errors.target?.message} />
               </div>
 
               {/* Message textarea */}
               <div className="bc-section">
                 <span className="bc-section__title">MESSAGE BODY</span>
                 <textarea
-                  className="bc-textarea"
+                  className={`bc-textarea ${
+                    errors.message
+                      ? 'border-[#8B0000]/50 shadow-[inset_0_0_6px_rgba(139,0,0,0.15)]'
+                      : ''
+                  }`}
                   placeholder="Enter broadcast message…"
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
                   rows={5}
                   maxLength={500}
                   aria-label="Broadcast message"
+                  {...register('message')}
                 />
                 <span className="bc-charcount">{message.length} / 500</span>
+                <FieldError message={errors.message?.message} />
               </div>
             </div>
 
@@ -144,14 +170,18 @@ export default function BroadcastConsole({ open, onClose, onSend }) {
                 CANCEL
               </button>
               <button
-                type="button"
+                type="submit"
                 className="bc-btn bc-btn--send"
-                disabled={!message.trim()}
-                onClick={handleSend}
+                disabled={isSubmitting}
               >
-                TRANSMIT
+                {isSubmitting ? (
+                  <span className="font-mono text-[10px] tracking-[0.2em] animate-pulse">[ TRANSMITTING... ]</span>
+                ) : (
+                  'TRANSMIT'
+                )}
               </button>
             </footer>
+            </form>
           </motion.div>
         </motion.div>
       )}

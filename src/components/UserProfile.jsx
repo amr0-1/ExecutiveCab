@@ -4,7 +4,11 @@ import {
   User, MapPin, Clock, CreditCard, ChevronRight, Shield,
   Plus, Star, X, Car, ArrowLeft, Pencil, Phone, Mail, Save,
 } from 'lucide-react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { formatINR } from '../utils/currency';
+import { editProfileSchema } from '../utils/validationSchemas';
+import { ValidatedInput, SubmitButton } from './FormComponents';
 import './UserProfile.css';
 
 /* ─── Framer Motion presets ────────────────────────────────────────────────── */
@@ -20,33 +24,21 @@ const FADE_UP = {
 
 const SPRING_HEAVY = { type: 'spring', damping: 25, stiffness: 120, mass: 1.2 };
 
-/* ─── Styled dark input for edit form ─────────────────────────────────────── */
-function ProfileInput({ label, type = 'text', value, onChange, icon: Icon }) {
-  return (
-    <div className="profile-edit__field">
-      <label className="profile-edit__label">{label}</label>
-      <div className="profile-edit__input-wrap">
-        {Icon && <Icon size={14} className="profile-edit__input-icon" />}
-        <input
-          type={type}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className={`profile-edit__input${Icon ? ' profile-edit__input--has-icon' : ''}`}
-        />
-      </div>
-    </div>
-  );
-}
+/* ─── Styled dark input — now uses ValidatedInput from FormComponents ──── */
 
 /* ─── Edit Profile Bottom Sheet ───────────────────────────────────────────── */
 function EditProfileSheet({ user, onClose, onSave }) {
-  const [name, setName]   = useState(user.name);
-  const [email, setEmail] = useState(user.email);
-  const [phone, setPhone] = useState(user.phone);
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(editProfileSchema),
+    defaultValues: { name: user.name, email: user.email, phone: user.phone },
+  });
 
-  function handleSave(e) {
-    e.preventDefault();
-    onSave({ name, email, phone });
+  function onValid(data) {
+    onSave(data);
   }
 
   return (
@@ -96,21 +88,34 @@ function EditProfileSheet({ user, onClose, onSave }) {
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSave} className="profile-edit-sheet__form">
-          <ProfileInput label="Full Name" value={name} onChange={setName} icon={User} />
-          <ProfileInput label="Email" type="email" value={email} onChange={setEmail} icon={Mail} />
-          <ProfileInput label="Phone" type="tel" value={phone} onChange={setPhone} icon={Phone} />
+        <form onSubmit={handleSubmit(onValid)} className="profile-edit-sheet__form" noValidate>
+          <ValidatedInput
+            label="Full Name"
+            error={errors.name?.message}
+            icon={User}
+            {...register('name')}
+          />
+          <ValidatedInput
+            label="Email"
+            type="email"
+            error={errors.email?.message}
+            icon={Mail}
+            {...register('email')}
+          />
+          <ValidatedInput
+            label="Phone"
+            type="tel"
+            error={errors.phone?.message}
+            icon={Phone}
+            {...register('phone')}
+          />
 
-          <motion.button
-            type="submit"
-            className="profile-edit__save-btn"
-            whileHover={{ y: -2 }}
-            whileTap={{ scale: 0.97 }}
-            transition={SPRING_HEAVY}
-          >
-            <Save size={14} />
-            <span>Save Changes</span>
-          </motion.button>
+          <SubmitButton
+            label="Save Changes"
+            loading={isSubmitting}
+            loadingText="[ SAVING... ]"
+            icon={<Save size={14} />}
+          />
         </form>
       </motion.div>
     </motion.div>

@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, ArrowLeft, Car, FileText, Upload, CheckCircle } from 'lucide-react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import VerificationPending from './VerificationPending';
+import { vehicleInfoSchema, documentUploadSchema } from '../../../utils/validationSchemas';
+import { ValidatedInput, FieldError } from '../../FormComponents';
 
 /* ─── Framer presets — heavy machined feel ──────────────────────────────────── */
 const SPRING = { type: 'spring', stiffness: 380, damping: 28 };
@@ -41,37 +45,28 @@ function StepIndicator({ current, total }) {
   );
 }
 
-/* ─── Input field (mirrors AuthModal styling) ──────────────────────────────── */
-function OnboardingInput({ label, placeholder, value, onChange, mono }) {
-  return (
-    <motion.div variants={FIELD_VARIANTS} className="flex flex-col gap-1.5">
-      <label className="font-sans text-[10px] font-semibold tracking-[0.2em] uppercase text-white/30">
-        {label}
-      </label>
-      <input
-        type="text"
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={`w-full bg-black border border-white/20 rounded-md px-4 py-3 text-white placeholder-white/40 focus:border-[#dfd0b8] focus:outline-none text-sm font-light tracking-wide ${
-          mono ? "font-['JetBrains_Mono',monospace] tracking-[0.14em]" : 'font-sans'
-        }`}
-      />
-    </motion.div>
-  );
-}
+/* ─── Input field — now uses ValidatedInput from FormComponents ────────────── */
 
 /* ─── Upload placeholder ───────────────────────────────────────────────────── */
-function DocUpload({ label, fileName, onSelect }) {
+function DocUpload({ label, fileName, onSelect, error }) {
+  const hasError = !!error;
+
   return (
-    <motion.div variants={FIELD_VARIANTS} className="flex flex-col gap-1.5">
+    <motion.div
+      className="flex flex-col gap-1.5"
+      animate={hasError ? { x: [-4, 4, -4, 4, 0], transition: { duration: 0.35, ease: 'easeInOut' } } : {}}
+    >
       <label className="font-sans text-[10px] font-semibold tracking-[0.2em] uppercase text-white/30">
         {label}
       </label>
       <motion.button
         type="button"
         onClick={() => onSelect(`${label.toLowerCase().replace(/\s/g, '_')}_mock.pdf`)}
-        className="w-full bg-black border border-dashed border-white/15 rounded-md px-4 py-4 flex items-center gap-3 cursor-pointer hover:border-[#dfd0b8]/30 transition-colors"
+        className={`w-full bg-black border border-dashed rounded-md px-4 py-4 flex items-center gap-3 cursor-pointer transition-colors ${
+          hasError
+            ? 'border-[#8B0000]/50 shadow-[inset_0_0_6px_rgba(139,0,0,0.15)]'
+            : 'border-white/15 hover:border-[#dfd0b8]/30'
+        }`}
         whileHover={{ scale: 1.01 }}
         whileTap={{ scale: 0.99 }}
         transition={SPRING}
@@ -82,6 +77,7 @@ function DocUpload({ label, fileName, onSelect }) {
         </span>
         {fileName && <CheckCircle className="w-3.5 h-3.5 text-[#dfd0b8]/60 ml-auto" />}
       </motion.button>
+      <FieldError message={error} />
     </motion.div>
   );
 }
@@ -96,19 +92,31 @@ export default function DriverOnboarding({ onComplete }) {
   const [step, setStep]         = useState(0);
   const [direction, setDirection] = useState(1);
 
-  // Step 0 — vehicle info
-  const [vehicleModel, setVehicleModel] = useState('');
-  const [vehicleType, setVehicleType]   = useState('');
-  const [plate, setPlate]               = useState('');
+  // Step 0 — vehicle info form
+  const vehicleForm = useForm({
+    resolver: zodResolver(vehicleInfoSchema),
+    defaultValues: { vehicleModel: '', vehicleType: '', plate: '' },
+    mode: 'onTouched',
+  });
 
-  // Step 1 — document uploads (mock file names)
-  const [license, setLicense]         = useState('');
-  const [registration, setRegistration] = useState('');
-  const [insurance, setInsurance]       = useState('');
+  // Step 1 — document uploads form
+  const docForm = useForm({
+    resolver: zodResolver(documentUploadSchema),
+    defaultValues: { license: '', registration: '', insurance: '' },
+    mode: 'onTouched',
+  });
 
   const TOTAL_STEPS = 3;
 
-  function goNext() {
+  async function goNext() {
+    if (step === 0) {
+      const valid = await vehicleForm.trigger();
+      if (!valid) return;
+    }
+    if (step === 1) {
+      const valid = await docForm.trigger();
+      if (!valid) return;
+    }
     setDirection(1);
     setStep((s) => Math.min(s + 1, TOTAL_STEPS - 1));
   }
@@ -169,24 +177,24 @@ export default function DriverOnboarding({ onComplete }) {
                   transition={SPRING}
                   className="flex flex-col gap-4"
                 >
-                  <OnboardingInput
+                  <ValidatedInput
                     label="Vehicle Model"
                     placeholder="e.g. Mercedes E-Class"
-                    value={vehicleModel}
-                    onChange={setVehicleModel}
+                    error={vehicleForm.formState.errors.vehicleModel?.message}
+                    {...vehicleForm.register('vehicleModel')}
                   />
-                  <OnboardingInput
+                  <ValidatedInput
                     label="Vehicle Type"
                     placeholder="Sedan / SUV / Luxury"
-                    value={vehicleType}
-                    onChange={setVehicleType}
+                    error={vehicleForm.formState.errors.vehicleType?.message}
+                    {...vehicleForm.register('vehicleType')}
                   />
-                  <OnboardingInput
+                  <ValidatedInput
                     label="License Plate"
                     placeholder="GJ 03 AB 1234"
-                    value={plate}
-                    onChange={setPlate}
                     mono
+                    error={vehicleForm.formState.errors.plate?.message}
+                    {...vehicleForm.register('plate')}
                   />
                 </motion.div>
               )}
@@ -204,18 +212,21 @@ export default function DriverOnboarding({ onComplete }) {
                 >
                   <DocUpload
                     label="Driving License"
-                    fileName={license}
-                    onSelect={setLicense}
+                    fileName={docForm.watch('license')}
+                    onSelect={(f) => docForm.setValue('license', f, { shouldValidate: true })}
+                    error={docForm.formState.errors.license?.message}
                   />
                   <DocUpload
                     label="Vehicle Registration"
-                    fileName={registration}
-                    onSelect={setRegistration}
+                    fileName={docForm.watch('registration')}
+                    onSelect={(f) => docForm.setValue('registration', f, { shouldValidate: true })}
+                    error={docForm.formState.errors.registration?.message}
                   />
                   <DocUpload
                     label="Insurance Certificate"
-                    fileName={insurance}
-                    onSelect={setInsurance}
+                    fileName={docForm.watch('insurance')}
+                    onSelect={(f) => docForm.setValue('insurance', f, { shouldValidate: true })}
+                    error={docForm.formState.errors.insurance?.message}
                   />
                 </motion.div>
               )}

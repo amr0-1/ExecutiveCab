@@ -1,8 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion';
 import { Shield, Clock, Star, ChevronDown, Phone, Mail, MapPin, ArrowRight } from 'lucide-react';
-import AuthModal from './AuthModal';
+import AuthModal from './auth/AuthModal';
 import Footer from './Footer';
+import { getUser } from '../utils/devAuth';
+import { logout } from '../utils/logout';
 import './Home.css';
 
 /* ─── Framer Motion presets — heavy, physical, premium ─────────────────────── */
@@ -48,6 +51,8 @@ function GrainOverlay() {
 
 /* ─── Navigation bar ───────────────────────────────────────────────────────── */
 function LandingNav({ onAuthOpen }) {
+  const navigate = useNavigate();
+  const user = getUser();
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -93,7 +98,18 @@ function LandingNav({ onAuthOpen }) {
       </div>
 
       {/* Auth CTA */}
-      <motion.button
+      {user ? (
+        <motion.button
+          onClick={() => logout(navigate)}
+          className="font-sans text-xs font-medium tracking-[0.14em] uppercase px-6 py-2.5 rounded-full border border-white/15 text-white/50 hover:text-white/80 hover:border-white/30 transition-all duration-300"
+          whileHover={{ scale: 1.03 }}
+          whileTap={{ scale: 0.97 }}
+          transition={SPRING_HEAVY}
+        >
+          Sign Out
+        </motion.button>
+      ) : (
+        <motion.button
   onClick={onAuthOpen}
   className="font-sans text-xs font-medium tracking-[0.14em] uppercase px-6 py-2.5 rounded-full border border-[#dfd0b8]/25 text-[#dfd0b8]/70 hover:text-[#dfd0b8] hover:border-[#dfd0b8]/50 hover:bg-[#dfd0b8]/5 transition-all duration-300"
   whileHover={{ scale: 1.03 }}
@@ -102,6 +118,7 @@ function LandingNav({ onAuthOpen }) {
 >
   Sign In
 </motion.button>
+      )}
     </motion.nav>
   );
 }
@@ -189,7 +206,7 @@ function HeroSection({ onAuthOpen }) {
         </motion.p>
 
         {/* CTA Buttons */}
-        <motion.div variants={FADE_ITEM} className="flex flex-row flex-wrap items-center justify-center gap-6 mt-8 w-full">
+        <motion.div id="ride-section" variants={FADE_ITEM} className="flex flex-row flex-wrap items-center justify-center gap-6 mt-8 w-full">
           <motion.a
             onClick={onAuthOpen}
             className="font-sans text-xs font-medium tracking-[0.14em] uppercase px-8 py-4 rounded-full border border-[#dfd0b8]/25 text-[#dfd0b8]/70 hover:text-[#dfd0b8] hover:border-[#dfd0b8]/50 transition-all duration-300 flex items-center justify-center gap-2"
@@ -475,11 +492,23 @@ function ContactSection() {
 export default function Home({ onEnter, onAuthSuccess }) {
   const [authOpen, setAuthOpen] = useState(false);
   const [visible, setVisible]   = useState(false);
+  const location = useLocation();
 
   useEffect(() => {
     const t = requestAnimationFrame(() => setVisible(true));
     return () => cancelAnimationFrame(t);
   }, []);
+
+  // Scroll to a section when navigated with state.scrollTo
+  useEffect(() => {
+    if (location.state?.scrollTo) {
+      setTimeout(() => {
+        document.getElementById(location.state.scrollTo)
+          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
+      window.history.replaceState({}, '');
+    }
+  }, [location.state]);
 
   function handleAuthOpen() {
     setAuthOpen(true);

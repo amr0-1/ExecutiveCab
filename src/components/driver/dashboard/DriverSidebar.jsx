@@ -1,5 +1,8 @@
+import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { LogOut } from 'lucide-react';
 import OnlineOfflineToggle from './OnlineOfflineToggle';
+import { logout } from '../../../utils/logout';
 import './DriverSidebar.css';
 
 const HEAVY_SPRING = { damping: 24, stiffness: 130, mass: 1.2 };
@@ -20,6 +23,7 @@ function getTimeGreeting() {
 }
 
 export default function DriverSidebar({ activeTab, onTabChange, isOnline, onToggle, driverName = 'Rajesh' }) {
+  const navigate = useNavigate();
   return (
     <motion.aside
       className="ds"
@@ -82,6 +86,19 @@ export default function DriverSidebar({ activeTab, onTabChange, isOnline, onTogg
           </span>
         </div>
       </div>
+
+      {/* Logout */}
+      <motion.button
+        className="ds__nav-btn"
+        style={{ marginTop: 'auto', opacity: 0.6 }}
+        onClick={() => logout(navigate)}
+        whileHover={{ x: 2, opacity: 1 }}
+        whileTap={{ scale: 0.97 }}
+        transition={{ type: 'spring', damping: 28, stiffness: 220 }}
+      >
+        <span className="ds__nav-icon"><LogOut size={14} /></span>
+        <span className="ds__nav-label">Sign Out</span>
+      </motion.button>
     </motion.aside>
   );
 }

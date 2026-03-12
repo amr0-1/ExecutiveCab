@@ -2,30 +2,45 @@
 //  ProtectedRoute.jsx — Role-based route guard
 //
 //  Reads user from localStorage via devAuth.
-//  Redirects to "/" if not logged in or role doesn't match.
+//  Redirects unauthenticated users to "/" and mismatched roles to their home.
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { getUser } from '../utils/devAuth';
 
-/**
- * @param {Object}  props
- * @param {string}  props.role     — Required role ('user' | 'admin').
- *                                    If 'admin', only admin users pass.
- *                                    If 'user', both 'user' and 'admin' pass.
- * @param {React.ReactNode} props.children
- */
+const ROLE_HIERARCHY = {
+  super_admin: ['super_admin'],
+  admin:       ['super_admin', 'admin'],
+  driver:      ['driver'],
+  user:        ['super_admin', 'admin', 'user'],
+};
+
+const ROLE_HOME = {
+  super_admin: '/admin',
+  admin:       '/admin',
+  driver:      '/driver',
+  user:        '/dashboard',
+};
+
 export default function ProtectedRoute({ role, children }) {
   const user = getUser();
+  const location = useLocation();
 
-  // Not logged in → redirect home
+  // Not logged in → redirect to landing with auth modal + returnTo
   if (!user) {
-    return <Navigate to="/" replace />;
+    return (
+      <Navigate
+        to="/?auth=true"
+        replace
+        state={{ returnTo: location.pathname }}
+      />
+    );
   }
 
-  // Role mismatch: admin route requires admin role specifically
-  if (role === 'admin' && user.role !== 'admin') {
-    return <Navigate to="/" replace />;
+  // Check if the user's role is allowed for this route
+  const allowed = ROLE_HIERARCHY[role] || [];
+  if (!allowed.includes(user.role)) {
+    return <Navigate to={ROLE_HOME[user.role] || '/'} replace />;
   }
 
   return children;

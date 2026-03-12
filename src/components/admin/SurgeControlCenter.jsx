@@ -15,6 +15,10 @@
 
 import { useState, useCallback } from 'react';
 import { motion } from 'framer-motion';
+import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { surgeControlSchema } from '../../utils/validationSchemas';
+import { FieldError, SubmitButton } from '../FormComponents';
 import './SurgeControlCenter.css';
 
 // ─── Platinum gradient track glow helper ─────────────────────────────────
@@ -147,26 +151,42 @@ function FarePreview({ baseFare, perKm, surge }) {
 
 // ─── Main component ───────────────────────────────────────────────────────
 export default function SurgeControlCenter() {
-  const [baseFare,        setBaseFare]        = useState(80);
-  const [perKm,           setPerKm]           = useState(18);
-  const [surgeMultiplier, setSurgeMultiplier] = useState(1.2);
-  const [peakHours,       setPeakHours]       = useState(true);
-  const [dynamicPricing,  setDynamicPricing]  = useState(false);
+  const DEFAULTS = {
+    baseFare: 80,
+    perKm: 18,
+    surgeMultiplier: 1.2,
+    peakHours: true,
+    dynamicPricing: false,
+  };
 
-  const handleApply = useCallback(() => {
+  const {
+    control,
+    handleSubmit,
+    reset,
+    watch,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(surgeControlSchema),
+    defaultValues: DEFAULTS,
+  });
+
+  const baseFare        = watch('baseFare');
+  const perKm           = watch('perKm');
+  const surgeMultiplier = watch('surgeMultiplier');
+  const peakHours       = watch('peakHours');
+  const dynamicPricing  = watch('dynamicPricing');
+
+  const onApply = useCallback((data) => {
     // In production: POST to pricing API
-    console.info('[SURGE-CTRL] Apply —', { baseFare, perKm, surgeMultiplier, peakHours, dynamicPricing });
-  }, [baseFare, perKm, surgeMultiplier, peakHours, dynamicPricing]);
-
-  const handleReset = useCallback(() => {
-    setBaseFare(80);
-    setPerKm(18);
-    setSurgeMultiplier(1.2);
-    setPeakHours(true);
-    setDynamicPricing(false);
+    console.info('[SURGE-CTRL] Apply —', data);
   }, []);
 
+  const handleReset = useCallback(() => {
+    reset(DEFAULTS);
+  }, [reset]);
+
   return (
+    <form onSubmit={handleSubmit(onApply)} noValidate>
     <section className="scc-panel" aria-label="Surge Control Center">
 
       {/* ── Panel header ─────────────────────────────────────────────── */}
@@ -191,38 +211,65 @@ export default function SurgeControlCenter() {
         <div className="scc-section">
           <span className="scc-section__title">FARE PARAMETERS</span>
 
-          <PlatinumSlider
-            id="scc-base-fare"
-            label="BASE FARE"
-            unit="₹"
-            value={baseFare}
-            min={50}
-            max={500}
-            step={10}
-            onChange={setBaseFare}
+          <Controller
+            name="baseFare"
+            control={control}
+            render={({ field }) => (
+              <>
+                <PlatinumSlider
+                  id="scc-base-fare"
+                  label="BASE FARE"
+                  unit="₹"
+                  value={field.value}
+                  min={50}
+                  max={500}
+                  step={10}
+                  onChange={(v) => field.onChange(v)}
+                />
+                <FieldError message={errors.baseFare?.message} />
+              </>
+            )}
           />
 
-          <PlatinumSlider
-            id="scc-per-km"
-            label="PER KM RATE"
-            unit="₹"
-            value={perKm}
-            min={8}
-            max={80}
-            step={1}
-            onChange={setPerKm}
+          <Controller
+            name="perKm"
+            control={control}
+            render={({ field }) => (
+              <>
+                <PlatinumSlider
+                  id="scc-per-km"
+                  label="PER KM RATE"
+                  unit="₹"
+                  value={field.value}
+                  min={8}
+                  max={80}
+                  step={1}
+                  onChange={(v) => field.onChange(v)}
+                />
+                <FieldError message={errors.perKm?.message} />
+              </>
+            )}
           />
 
-          <PlatinumSlider
-            id="scc-surge"
-            label="SURGE MULTIPLIER"
-            unit="×"
-            value={surgeMultiplier}
-            min={1.0}
-            max={5.0}
-            step={0.1}
-            onChange={setSurgeMultiplier}
-            isSurge
+          <Controller
+            name="surgeMultiplier"
+            control={control}
+            render={({ field }) => (
+              <>
+                <PlatinumSlider
+                  id="scc-surge"
+                  label="SURGE MULTIPLIER"
+                  unit="×"
+                  value={field.value}
+                  min={1.0}
+                  max={5.0}
+                  step={0.1}
+                  onChange={(v) => field.onChange(v)}
+                  isSurge
+                />
+                <FieldError message={errors.surgeMultiplier?.message} />
+              </>
+            )}
           />
         </div>
 
@@ -230,20 +277,32 @@ export default function SurgeControlCenter() {
         <div className="scc-section">
           <span className="scc-section__title">ALGORITHM FLAGS</span>
 
-          <SnapToggle
-            id="scc-peak-hours"
-            label="PEAK HOURS BOOST"
-            description="Auto-elevate multiplier 07:00–10:00 & 17:30–21:00"
-            checked={peakHours}
-            onChange={setPeakHours}
+          <Controller
+            name="peakHours"
+            control={control}
+            render={({ field }) => (
+              <SnapToggle
+                id="scc-peak-hours"
+                label="PEAK HOURS BOOST"
+                description="Auto-elevate multiplier 07:00–10:00 & 17:30–21:00"
+                checked={field.value}
+                onChange={field.onChange}
+              />
+            )}
           />
 
-          <SnapToggle
-            id="scc-dynamic"
-            label="DYNAMIC PRICING"
-            description="ML demand forecasting adjusts rates in real time"
-            checked={dynamicPricing}
-            onChange={setDynamicPricing}
+          <Controller
+            name="dynamicPricing"
+            control={control}
+            render={({ field }) => (
+              <SnapToggle
+                id="scc-dynamic"
+                label="DYNAMIC PRICING"
+                description="ML demand forecasting adjusts rates in real time"
+                checked={field.value}
+                onChange={field.onChange}
+              />
+            )}
           />
         </div>
 
@@ -264,19 +323,24 @@ export default function SurgeControlCenter() {
             RESET
           </motion.button>
           <motion.button
-            type="button"
+            type="submit"
             className="scc-btn scc-btn--primary"
-            onClick={handleApply}
+            disabled={isSubmitting}
             aria-label="Apply pricing changes"
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             transition={{ type: 'spring', stiffness: 420, damping: 26 }}
           >
-            APPLY CHANGES
+            {isSubmitting ? (
+              <span className="font-mono text-[10px] tracking-[0.2em] animate-pulse">[ APPLYING... ]</span>
+            ) : (
+              'APPLY CHANGES'
+            )}
           </motion.button>
         </div>
       </div>
 
     </section>
+    </form>
   );
 }

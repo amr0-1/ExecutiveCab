@@ -2,7 +2,11 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Eye, EyeOff, ArrowRight } from 'lucide-react';
-import { loginUser } from '../utils/devAuth';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { loginUser } from '../../utils/devAuth';
+import { loginSchema, registerSchema } from '../../utils/validationSchemas';
+import { ValidatedInput, SubmitButton, FieldError } from '../FormComponents';
 
 /* ─── Framer presets — heavy, physical, premium ────────────────────────────── */
 const SPRING_HEAVY = { type: 'spring', stiffness: 300, damping: 28 };
@@ -31,72 +35,9 @@ const FIELD_VARIANTS = {
 };
 
 /* ─── Styled input field ───────────────────────────────────────────────────── */
-/* ─── Styled input field ───────────────────────────────────────────────────── */
-function AuthInput({ label, type = 'text', placeholder, value, onChange, icon: Icon }) {
-  const [focused, setFocused] = useState(false);
-  const [showPw, setShowPw]   = useState(false);
+/* (retained for the RoleSelector; main inputs now use ValidatedInput) */
 
-  const isPassword = type === 'password';
-  const inputType  = isPassword && showPw ? 'text' : type;
-
-  return (
-    <motion.div variants={FIELD_VARIANTS} className="flex flex-col gap-1.5">
-      <label className="font-sans text-[10px] font-semibold tracking-[0.2em] uppercase text-white/30">
-        {label}
-      </label>
-      <div className="relative w-full">
-        {Icon && (
-          <div className="absolute left-4 top-1/2 -translate-y-1/2 text-white/20 flex items-center justify-center">
-            <Icon className="w-4 h-4" strokeWidth={1.5} />
-          </div>
-        )}
-        <input
-          type={inputType}
-          placeholder={placeholder}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          className={`w-full bg-black border border-white/20 rounded-md px-4 py-3 ${
-            isPassword ? 'pr-12' : ''
-          } text-white placeholder-white/40 focus:border-[#dfd0b8] focus:outline-none font-sans text-sm font-light tracking-wide ${
-            Icon ? 'pl-11' : ''
-          }`}
-          autoComplete={isPassword ? 'current-password' : type === 'email' ? 'email' : 'off'}
-        />
-        {isPassword && (
-          <button
-            type="button"
-            onClick={() => setShowPw(!showPw)}
-            className="absolute right-4 top-1/2 -translate-y-1/2 text-white/50 hover:text-[#dfd0b8] flex items-center justify-center transition-colors cursor-pointer"
-            aria-label={showPw ? 'Hide password' : 'Show password'}
-          >
-            {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-          </button>
-        )}
-      </div>
-    </motion.div>
-  );
-} 
-
-/* ─── Submit button ────────────────────────────────────────────────────────── */
-/* ─── Submit button ────────────────────────────────────────────────────────── */
-function AuthSubmitButton({ label, loading }) {
-  return (
-    <motion.button
-      variants={FIELD_VARIANTS}
-      type="submit"
-      disabled={loading}
-      className="font-sans text-xs font-medium tracking-[0.14em] uppercase px-8 py-4 w-full rounded-full border border-[#dfd0b8]/25 text-[#dfd0b8]/70 hover:text-[#dfd0b8] hover:border-[#dfd0b8]/50 transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-50"
-      whileHover={{ y: -2 }}
-      whileTap={{ scale: 0.97 }}
-      transition={SPRING_HEAVY}
-    >
-      {loading ? 'Processing…' : label}
-      {!loading && <ArrowRight className="w-4 h-4" />}
-    </motion.button>
-  );
-}
+/* ─── Submit button — now using SubmitButton from FormComponents ───────── */
 
 /* ═══════════════════════════════════════════════════════════════════════════════
    AuthModal — Smoked-glass Login / Register overlay
@@ -120,8 +61,8 @@ function RoleSelector({ role, onChange }) {
             onClick={() => onChange(r.id)}
             className={`flex-1 py-2.5 rounded-md border text-xs font-semibold tracking-[0.12em] uppercase transition-all duration-200 cursor-pointer ${
               role === r.id
-                ? 'border-[#dfd0b8]/50 bg-[#dfd0b8]/10 text-[#dfd0b8]'
-                : 'border-white/15 bg-black/40 text-white/35 hover:text-white/55'
+                ? 'border-[#C9A96E]/50 bg-[#C9A96E]/10 text-[#C9A96E]'
+                : 'border-white/10 bg-white/[0.03] text-white/30 hover:text-white/50'
             }`}
           >
             {r.label}
@@ -137,38 +78,74 @@ function RoleSelector({ role, onChange }) {
    ═══════════════════════════════════════════════════════════════════════════ */
 export default function AuthModal({ onClose, onSuccess }) {
   const [mode, setMode] = useState('login'); // 'login' | 'register'
-  const [loading, setLoading] = useState(false);
 
-  // Form state
-  const [name, setName]       = useState('');
-  const [email, setEmail]     = useState('');
-  const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
-  const [role, setRole]       = useState('user'); // 'user' | 'driver'
+  const schema = mode === 'login' ? loginSchema : registerSchema;
 
-  function handleSubmit(e) {
-    e.preventDefault();
-    setLoading(true);
-    // Simulate async auth — replace with real API call
-    setTimeout(() => {
-      setLoading(false);
-      const selectedRole = mode === 'register' ? role : 'user';
-      loginUser({
-        name: name || email.split('@')[0],
-        email,
-        role: selectedRole,
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+    reset,
+    setValue,
+    watch,
+  } = useForm({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      name: '',
+      email: '',
+      password: '',
+      confirm: '',
+      role: 'user',
+    },
+  });
+
+  const currentRole = watch('role');
+
+  const [serverError, setServerError] = useState('');
+
+  async function onValid(data) {
+    setServerError('');
+    const endpoint = mode === 'login' ? '/api/auth/login' : '/api/auth/register';
+
+    const body = mode === 'login'
+      ? { email: data.email, password: data.password }
+      : {
+          name: data.name,
+          email: data.email,
+          password: data.password,
+          role: data.role === 'user' ? 'passenger' : data.role,
+        };
+
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
       });
-      onSuccess?.(selectedRole);
-    }, 1200);
+      const json = await res.json();
+
+      if (!res.ok) {
+        setServerError(json.message || 'Authentication failed');
+        return;
+      }
+
+      localStorage.setItem('executive_token', json.token);
+
+      const frontendRole = json.user.role === 'passenger' ? 'user' : json.user.role;
+      loginUser({
+        name: json.user.name,
+        email: json.user.email,
+        role: frontendRole,
+      });
+      onSuccess?.(frontendRole);
+    } catch {
+      setServerError('Network error — could not reach server');
+    }
   }
 
   function switchMode() {
     setMode(mode === 'login' ? 'register' : 'login');
-    setName('');
-    setEmail('');
-    setPassword('');
-    setConfirm('');
-    setRole('user');
+    reset({ name: '', email: '', password: '', confirm: '', role: 'user' });
   }
 
   return createPortal(
@@ -188,8 +165,10 @@ export default function AuthModal({ onClose, onSuccess }) {
 
       {/* ── Modal — Smoked Glass Panel ─────────────────────────────────────── */}
       <motion.div
-        className="relative w-full max-w-105 rounded-2xl overflow-hidden"
+        className="relative w-full rounded-2xl overflow-hidden"
         style={{
+          maxWidth: '420px',
+          width: '100%',
           background: 'rgba(0, 0, 0, 0.65)',
           backdropFilter: 'blur(20px)',
           WebkitBackdropFilter: 'blur(20px)',
@@ -204,7 +183,7 @@ export default function AuthModal({ onClose, onSuccess }) {
         {/* Close button */}
         <motion.button
           onClick={onClose}
-          className="absolute top-4 right-4 p-2 text-white/50 hover:text-white z-50 cursor-pointer"
+          className="absolute top-4 right-4 p-2 text-white/30 hover:text-white/80 transition-colors z-50 cursor-pointer"
           whileHover={{ scale: 1.1 }}
           whileTap={{ scale: 0.9 }}
           transition={SPRING_HEAVY}
@@ -214,17 +193,17 @@ export default function AuthModal({ onClose, onSuccess }) {
         </motion.button>
 
         {/* Content */}
-        <div className="px-8 pt-10 pb-8">
+        <div className="px-6 pt-12 pb-8">
           {/* Header */}
           <div className="text-center mb-8">
             <motion.span
-              className="font-sans text-[10px] font-semibold tracking-[0.35em] uppercase text-champagne/40"
+              className="font-sans text-[10px] font-semibold tracking-[0.35em] uppercase text-[#C9A96E]/40"
               layout
             >
               {mode === 'login' ? 'Welcome Back' : 'Join Executive'}
             </motion.span>
             <motion.h2
-              className="font-sans text-2xl font-bold tracking-tight text-platinum mt-2"
+              className="font-['Cormorant_Garamond',serif] text-3xl font-semibold italic tracking-tight text-[#E8E8E8] mt-2"
               layout
             >
               {mode === 'login' ? 'Sign In' : 'Create Account'}
@@ -234,11 +213,22 @@ export default function AuthModal({ onClose, onSuccess }) {
             <motion.div
               className="mx-auto mt-4 h-px w-12"
               style={{
-                background: 'linear-gradient(90deg, transparent, rgba(229,228,226,0.3) 50%, transparent)',
+                background: 'linear-gradient(90deg, transparent, rgba(201,169,110,0.25) 50%, transparent)',
               }}
               layout
             />
           </div>
+
+          {/* Server error banner */}
+          {serverError && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs font-medium text-red-300"
+            >
+              {serverError}
+            </motion.div>
+          )}
 
           {/* ── Form with AnimatePresence for smooth Login ↔ Register ──── */}
           <AnimatePresence mode="wait">
@@ -249,35 +239,40 @@ export default function AuthModal({ onClose, onSuccess }) {
                 initial="hidden"
                 animate="visible"
                 exit="exit"
-                onSubmit={handleSubmit}
-                className="flex flex-col gap-4"
+                onSubmit={handleSubmit(onValid)}
+                className="flex flex-col gap-5"
+                noValidate
               >
-                <AuthInput
+                <ValidatedInput
                   label="Email"
                   type="email"
                   placeholder="you@example.com"
-                  value={email}
-                  onChange={setEmail}
+                  error={errors.email?.message}
+                  {...register('email')}
                 />
-                <AuthInput
+                <ValidatedInput
                   label="Password"
                   type="password"
                   placeholder="••••••••"
-                  value={password}
-                  onChange={setPassword}
+                  error={errors.password?.message}
+                  {...register('password')}
                 />
 
                 {/* Forgot password link */}
                 <motion.div variants={FIELD_VARIANTS} className="flex justify-end">
                   <button
                     type="button"
-                    className="text-[#dfd0b8]/70 hover:text-[#dfd0b8] transition-colors font-medium cursor-pointer font-sans text-[10px] tracking-widest uppercase"
+                    className="text-[#C9A96E]/50 hover:text-[#C9A96E]/80 transition-colors font-medium cursor-pointer font-sans text-[10px] tracking-widest uppercase"
                   >
                     Forgot Password?
                   </button>
                 </motion.div>
 
-                <AuthSubmitButton label="Sign In" loading={loading} />
+                <SubmitButton
+                  label="Sign In"
+                  loading={isSubmitting}
+                  loadingText="[ AUTHENTICATING... ]"
+                />
               </motion.form>
             ) : (
               <motion.form
@@ -286,52 +281,58 @@ export default function AuthModal({ onClose, onSuccess }) {
                 initial="hidden"
                 animate="visible"
                 exit="exit"
-                onSubmit={handleSubmit}
-                className="flex flex-col gap-4"
+                onSubmit={handleSubmit(onValid)}
+                className="flex flex-col gap-5"
+                noValidate
               >
-                <AuthInput
+                <ValidatedInput
                   label="Full Name"
                   type="text"
                   placeholder="John Doe"
-                  value={name}
-                  onChange={setName}
+                  error={errors.name?.message}
+                  {...register('name')}
                 />
-                <AuthInput
+                <ValidatedInput
                   label="Email"
                   type="email"
                   placeholder="you@example.com"
-                  value={email}
-                  onChange={setEmail}
+                  error={errors.email?.message}
+                  {...register('email')}
                 />
-                <AuthInput
+                <ValidatedInput
                   label="Password"
                   type="password"
                   placeholder="••••••••"
-                  value={password}
-                  onChange={setPassword}
+                  error={errors.password?.message}
+                  {...register('password')}
                 />
-                <AuthInput
+                <ValidatedInput
                   label="Confirm Password"
                   type="password"
                   placeholder="••••••••"
-                  value={confirm}
-                  onChange={setConfirm}
+                  error={errors.confirm?.message}
+                  {...register('confirm')}
                 />
 
-                <RoleSelector role={role} onChange={setRole} />
+                <RoleSelector role={currentRole} onChange={(r) => setValue('role', r)} />
+                <FieldError message={errors.role?.message} />
 
-                <AuthSubmitButton label="Create Account" loading={loading} />
+                <SubmitButton
+                  label="Create Account"
+                  loading={isSubmitting}
+                  loadingText="[ REGISTERING... ]"
+                />
               </motion.form>
             )}
           </AnimatePresence>
 
           {/* ── Divider ───────────────────────────────────────────────────── */}
-          <div className="flex items-center gap-4 my-6">
-            <div className="flex-1 h-px bg-white/6" />
-            <span className="font-sans text-[9px] font-medium tracking-[0.2em] uppercase text-white/15">
+          <div className="flex items-center gap-3 my-7">
+            <div className="flex-1 h-px bg-gradient-to-r from-transparent via-white/[0.08] to-transparent" />
+            <span className="font-sans text-[9px] font-medium tracking-[0.25em] uppercase text-white/20">
               or
             </span>
-            <div className="flex-1 h-px bg-white/6" />
+            <div className="flex-1 h-px bg-gradient-to-r from-transparent via-white/[0.08] to-transparent" />
           </div>
 
           {/* ── Toggle mode ───────────────────────────────────────────────── */}
@@ -342,7 +343,7 @@ export default function AuthModal({ onClose, onSuccess }) {
             <button
               type="button"
               onClick={switchMode}
-              className="text-[#c8bfb0] hover:text-[#e8e0d4] transition-colors font-medium cursor-pointer font-sans text-xs tracking-wide"
+              className="text-[#C9A96E]/70 hover:text-[#C9A96E] transition-colors font-medium cursor-pointer font-sans text-xs tracking-wide"
             >
               {mode === 'login' ? 'Register' : 'Sign In'}
             </button>
