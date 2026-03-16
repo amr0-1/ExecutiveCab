@@ -72,6 +72,8 @@ const userSchema = new mongoose.Schema(
       ref: 'Ride',
       default: null,
     },
+    resetPasswordToken: { type: String },
+    resetPasswordExpire: { type: Date },
   },
   { timestamps: true }
 );
@@ -85,6 +87,16 @@ userSchema.pre('save', async function () {
 // Compare candidate password with stored hash
 userSchema.methods.comparePassword = async function (candidatePassword) {
   return bcrypt.compare(candidatePassword, this.password);
+};
+
+userSchema.methods.getResetPasswordToken = function () {
+  const resetToken = require('crypto').randomBytes(20).toString('hex');
+  this.resetPasswordToken = require('crypto')
+    .createHash('sha256')
+    .update(resetToken)
+    .digest('hex');
+  this.resetPasswordExpire = Date.now() + 10 * 60 * 1000; // 10 minutes
+  return resetToken;
 };
 
 userSchema.index({ current_location: '2dsphere' });
