@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { loginUser } from '../../utils/devAuth';
 import { loginSchema, registerSchema } from '../../utils/validationSchemas';
 import { ValidatedInput, SubmitButton, FieldError } from '../FormComponents';
+import ForgotPassword from './ForgotPassword';
 
 /* ─── Framer presets — heavy, physical, premium ────────────────────────────── */
 const SPRING_HEAVY = { type: 'spring', stiffness: 300, damping: 28 };
@@ -77,7 +78,7 @@ function RoleSelector({ role, onChange }) {
    AuthModal — Smoked-glass Login / Register overlay
    ═══════════════════════════════════════════════════════════════════════════ */
 export default function AuthModal({ onClose, onSuccess }) {
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
+  const [mode, setMode] = useState('login'); // 'login' | 'register' | 'forgot'
 
   const schema = mode === 'login' ? loginSchema : registerSchema;
 
@@ -194,160 +195,176 @@ export default function AuthModal({ onClose, onSuccess }) {
 
         {/* Content */}
         <div className="px-6 pt-12 pb-8">
-          {/* Header */}
-          <div className="text-center mb-8">
-            <motion.span
-              className="font-sans text-[10px] font-semibold tracking-[0.35em] uppercase text-[#C9A96E]/40"
-              layout
-            >
-              {mode === 'login' ? 'Welcome Back' : 'Join Executive'}
-            </motion.span>
-            <motion.h2
-              className="font-['Cormorant_Garamond',serif] text-3xl font-semibold italic tracking-tight text-[#E8E8E8] mt-2"
-              layout
-            >
-              {mode === 'login' ? 'Sign In' : 'Create Account'}
-            </motion.h2>
-
-            {/* Animated underline */}
-            <motion.div
-              className="mx-auto mt-4 h-px w-12"
-              style={{
-                background: 'linear-gradient(90deg, transparent, rgba(201,169,110,0.25) 50%, transparent)',
-              }}
-              layout
-            />
-          </div>
-
-          {/* Server error banner */}
-          {serverError && (
-            <motion.div
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs font-medium text-red-300"
-            >
-              {serverError}
-            </motion.div>
-          )}
-
-          {/* ── Form with AnimatePresence for smooth Login ↔ Register ──── */}
           <AnimatePresence mode="wait">
-            {mode === 'login' ? (
-              <motion.form
-                key="login-form"
-                variants={FORM_VARIANTS}
-                initial="hidden"
-                animate="visible"
-                exit="exit"
-                onSubmit={handleSubmit(onValid)}
-                className="flex flex-col gap-5"
-                noValidate
+            {mode === 'forgot' ? (
+              /* ── Forgot Password panel (self-contained header + form + back) ── */
+              <ForgotPassword key="forgot-panel" onBack={() => setMode('login')} />
+            ) : (
+              <motion.div
+                key={mode}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.15 }}
               >
-                <ValidatedInput
-                  label="Email"
-                  type="email"
-                  placeholder="you@example.com"
-                  error={errors.email?.message}
-                  {...register('email')}
-                />
-                <ValidatedInput
-                  label="Password"
-                  type="password"
-                  placeholder="••••••••"
-                  error={errors.password?.message}
-                  {...register('password')}
-                />
+                {/* Header */}
+                <div className="text-center mb-8">
+                  <motion.span
+                    className="font-sans text-[10px] font-semibold tracking-[0.35em] uppercase text-[#C9A96E]/40"
+                    layout
+                  >
+                    {mode === 'login' ? 'Welcome Back' : 'Join Executive'}
+                  </motion.span>
+                  <motion.h2
+                    className="font-['Cormorant_Garamond',serif] text-3xl font-semibold italic tracking-tight text-[#E8E8E8] mt-2"
+                    layout
+                  >
+                    {mode === 'login' ? 'Sign In' : 'Create Account'}
+                  </motion.h2>
 
-                {/* Forgot password link */}
-                <motion.div variants={FIELD_VARIANTS} className="flex justify-end">
+                  {/* Animated underline */}
+                  <motion.div
+                    className="mx-auto mt-4 h-px w-12"
+                    style={{
+                      background: 'linear-gradient(90deg, transparent, rgba(201,169,110,0.25) 50%, transparent)',
+                    }}
+                    layout
+                  />
+                </div>
+
+                {/* Server error banner */}
+                {serverError && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs font-medium text-red-300"
+                  >
+                    {serverError}
+                  </motion.div>
+                )}
+
+                {/* ── Form with AnimatePresence for smooth Login ↔ Register ──── */}
+                <AnimatePresence mode="wait">
+                  {mode === 'login' ? (
+                    <motion.form
+                      key="login-form"
+                      variants={FORM_VARIANTS}
+                      initial="hidden"
+                      animate="visible"
+                      exit="exit"
+                      onSubmit={handleSubmit(onValid)}
+                      className="flex flex-col gap-5"
+                      noValidate
+                    >
+                      <ValidatedInput
+                        label="Email"
+                        type="email"
+                        placeholder="you@example.com"
+                        error={errors.email?.message}
+                        {...register('email')}
+                      />
+                      <ValidatedInput
+                        label="Password"
+                        type="password"
+                        placeholder="••••••••"
+                        error={errors.password?.message}
+                        {...register('password')}
+                      />
+
+                      {/* Forgot password link */}
+                      <motion.div variants={FIELD_VARIANTS} className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setMode('forgot')}
+                          className="text-[#C9A96E]/50 hover:text-[#C9A96E]/80 transition-colors font-medium cursor-pointer font-sans text-[10px] tracking-widest uppercase"
+                        >
+                          Forgot Password?
+                        </button>
+                      </motion.div>
+
+                      <SubmitButton
+                        label="Sign In"
+                        loading={isSubmitting}
+                        loadingText="[ AUTHENTICATING... ]"
+                      />
+                    </motion.form>
+                  ) : (
+                    <motion.form
+                      key="register-form"
+                      variants={FORM_VARIANTS}
+                      initial="hidden"
+                      animate="visible"
+                      exit="exit"
+                      onSubmit={handleSubmit(onValid)}
+                      className="flex flex-col gap-5"
+                      noValidate
+                    >
+                      <ValidatedInput
+                        label="Full Name"
+                        type="text"
+                        placeholder="John Doe"
+                        error={errors.name?.message}
+                        {...register('name')}
+                      />
+                      <ValidatedInput
+                        label="Email"
+                        type="email"
+                        placeholder="you@example.com"
+                        error={errors.email?.message}
+                        {...register('email')}
+                      />
+                      <ValidatedInput
+                        label="Password"
+                        type="password"
+                        placeholder="••••••••"
+                        error={errors.password?.message}
+                        {...register('password')}
+                      />
+                      <ValidatedInput
+                        label="Confirm Password"
+                        type="password"
+                        placeholder="••••••••"
+                        error={errors.confirm?.message}
+                        {...register('confirm')}
+                      />
+
+                      <RoleSelector role={currentRole} onChange={(r) => setValue('role', r)} />
+                      <FieldError message={errors.role?.message} />
+
+                      <SubmitButton
+                        label="Create Account"
+                        loading={isSubmitting}
+                        loadingText="[ REGISTERING... ]"
+                      />
+                    </motion.form>
+                  )}
+                </AnimatePresence>
+
+                {/* ── Divider ───────────────────────────────────────────────────── */}
+                <div className="flex items-center gap-3 my-7">
+                  <div className="flex-1 h-px bg-gradient-to-r from-transparent via-white/[0.08] to-transparent" />
+                  <span className="font-sans text-[9px] font-medium tracking-[0.25em] uppercase text-white/20">
+                    or
+                  </span>
+                  <div className="flex-1 h-px bg-gradient-to-r from-transparent via-white/[0.08] to-transparent" />
+                </div>
+
+                {/* ── Toggle mode ───────────────────────────────────────────────── */}
+                <div className="text-center">
+                  <span className="font-sans text-xs font-light text-white/25">
+                    {mode === 'login' ? "Don't have an account?" : 'Already have an account?'}
+                  </span>{' '}
                   <button
                     type="button"
-                    className="text-[#C9A96E]/50 hover:text-[#C9A96E]/80 transition-colors font-medium cursor-pointer font-sans text-[10px] tracking-widest uppercase"
+                    onClick={switchMode}
+                    className="text-[#C9A96E]/70 hover:text-[#C9A96E] transition-colors font-medium cursor-pointer font-sans text-xs tracking-wide"
                   >
-                    Forgot Password?
+                    {mode === 'login' ? 'Register' : 'Sign In'}
                   </button>
-                </motion.div>
-
-                <SubmitButton
-                  label="Sign In"
-                  loading={isSubmitting}
-                  loadingText="[ AUTHENTICATING... ]"
-                />
-              </motion.form>
-            ) : (
-              <motion.form
-                key="register-form"
-                variants={FORM_VARIANTS}
-                initial="hidden"
-                animate="visible"
-                exit="exit"
-                onSubmit={handleSubmit(onValid)}
-                className="flex flex-col gap-5"
-                noValidate
-              >
-                <ValidatedInput
-                  label="Full Name"
-                  type="text"
-                  placeholder="John Doe"
-                  error={errors.name?.message}
-                  {...register('name')}
-                />
-                <ValidatedInput
-                  label="Email"
-                  type="email"
-                  placeholder="you@example.com"
-                  error={errors.email?.message}
-                  {...register('email')}
-                />
-                <ValidatedInput
-                  label="Password"
-                  type="password"
-                  placeholder="••••••••"
-                  error={errors.password?.message}
-                  {...register('password')}
-                />
-                <ValidatedInput
-                  label="Confirm Password"
-                  type="password"
-                  placeholder="••••••••"
-                  error={errors.confirm?.message}
-                  {...register('confirm')}
-                />
-
-                <RoleSelector role={currentRole} onChange={(r) => setValue('role', r)} />
-                <FieldError message={errors.role?.message} />
-
-                <SubmitButton
-                  label="Create Account"
-                  loading={isSubmitting}
-                  loadingText="[ REGISTERING... ]"
-                />
-              </motion.form>
+                </div>
+              </motion.div>
             )}
           </AnimatePresence>
-
-          {/* ── Divider ───────────────────────────────────────────────────── */}
-          <div className="flex items-center gap-3 my-7">
-            <div className="flex-1 h-px bg-gradient-to-r from-transparent via-white/[0.08] to-transparent" />
-            <span className="font-sans text-[9px] font-medium tracking-[0.25em] uppercase text-white/20">
-              or
-            </span>
-            <div className="flex-1 h-px bg-gradient-to-r from-transparent via-white/[0.08] to-transparent" />
-          </div>
-
-          {/* ── Toggle mode ───────────────────────────────────────────────── */}
-          <div className="text-center">
-            <span className="font-sans text-xs font-light text-white/25">
-              {mode === 'login' ? "Don't have an account?" : 'Already have an account?'}
-            </span>{' '}
-            <button
-              type="button"
-              onClick={switchMode}
-              className="text-[#C9A96E]/70 hover:text-[#C9A96E] transition-colors font-medium cursor-pointer font-sans text-xs tracking-wide"
-            >
-              {mode === 'login' ? 'Register' : 'Sign In'}
-            </button>
-          </div>
         </div>
       </motion.div>
     </motion.div>,
