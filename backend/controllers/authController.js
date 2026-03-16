@@ -1,5 +1,7 @@
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const User = require('../models/User');
+const sendEmail = require('../utils/sendEmail');
 
 // Generate JWT
 const signToken = (id) => {
@@ -131,5 +133,73 @@ exports.createAdmin = async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// ─── PUBLIC: Forgot Password ───────────────────────────────────────────────────
+exports.forgotPassword = async (req, res) => {
+  try {
+    const user = await User.findOne({ email: req.body.email });
+
+    // Always return 200 to prevent email enumeration attacks
+    if (!user) {
+      return res.status(200).json({
+        success: true,
+        message: 'If that email is registered, a reset link has been dispatched.',
+      });
+    }
+
+    const resetToken = user.getResetPasswordToken();
+    await user.save({ validateBeforeSave: false });
+
+    const resetUrl = `${process.env.FRONTEND_URL}/reset-password/${resetToken}`;
+    const message = `A password reset was requested for your ExecutiveCab account.\n\nReset your password here:\n\n${resetUrl}\n\nThis link expires in 10 minutes. If you did not request this, ignore this email.`;
+
+    try {
+      await sendEmail({
+        email: user.email,
+        subject: 'ExecutiveCab — Password Reset',
+        message,
+      });
+      return res.status(200).json({
+        success: true,
+        message: 'If that email is registered, a reset link has been dispatched.',
+      });
+    } catch (emailErr) {
+      user.resetPasswordToken = undefined;
+      user.resetPasswordExpire = undefined;
+      await user.save({ validateBeforeSave: false });
+      return res.status(500).json({ success: false, message: 'Email could not be sent. Try again later.' });
+    }
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+// ─── PUBLIC: Reset Password ────────────────────────────────────────────────────
+exports.resetPassword = async (req, res) => {
+  try {
+    const resetPasswordToken = crypto
+      .createHash('sha256')
+      .update(req.params.resettoken)
+      .digest('hex');
+
+    const user = await User.findOne({
+      resetPasswordToken,
+      resetPasswordExpire: { $gt: Date.now() },
+    });
+
+    if (!user) {
+      return res.status(400).json({ success: false, message: 'Invalid or expired reset token.' });
+    }
+
+    user.password = req.body.password; // pre-save hook will hash this
+    user.resetPasswordToken = undefined;
+    user.resetPasswordExpire = undefined;
+    await user.save();
+
+    res.status(200).json({ success: true, message: 'Password updated successfully.' });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
   }
 };
