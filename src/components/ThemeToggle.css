@@ -1,0 +1,53 @@
+/* ── ExecutiveCab Theme Toggle ─────────────────────────── */
+
+.theme-toggle {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 999;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+
+  background: var(--ec-bg-glass);
+  backdrop-filter: var(--ec-blur);
+  -webkit-backdrop-filter: var(--ec-blur);
+
+  border: 1px solid var(--ec-border);
+
+  transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+
+  cursor: pointer;
+}
+
+.theme-toggle:hover {
+  background: var(--ec-bg-glass-hover);
+  border-color: var(--ec-border-accent);
+  transform: scale(1.05);
+  box-shadow: var(--ec-shadow-sm);
+}
+
+.theme-toggle:active {
+  transform: scale(0.95);
+}
+
+.theme-toggle-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ec-accent-gold);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.theme-toggle:hover .theme-toggle-icon {
+  transform: rotate(20deg);
+}
+
+.theme-toggle .icon {
+  display: block;
+}

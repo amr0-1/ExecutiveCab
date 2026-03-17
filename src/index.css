@@ -1,5 +1,73 @@
 @import "tailwindcss";
 
+/* ── ExecutiveCab Theme Tokens ─────────────────────────── */
+:root,
+[data-theme="dark"] {
+  /* Backgrounds */
+  --ec-bg-base:        #000000;          /* Vantablack */
+  --ec-bg-surface:     #0A0A0A;          /* Charcoal */
+  --ec-bg-glass:       rgba(10, 10, 10, 0.65);
+  --ec-bg-glass-hover: rgba(18, 18, 18, 0.75);
+
+  /* Borders */
+  --ec-border:         rgba(255, 255, 255, 0.08);
+  --ec-border-accent:  rgba(255, 255, 255, 0.15);
+
+  /* Text */
+  --ec-text-primary:   #F5F0E8;          /* Warm off-white */
+  --ec-text-secondary: rgba(245, 240, 232, 0.55);
+  --ec-text-muted:     rgba(245, 240, 232, 0.30);
+
+  /* Accents (unchanged across both themes) */
+  --ec-accent-gold:    #C9A96E;          /* Champagne */
+  --ec-accent-plat:    #B8B8C8;          /* Platinum */
+  --ec-accent-glow:    rgba(201, 169, 110, 0.18);
+
+  /* Blur */
+  --ec-blur:           blur(24px);
+
+  /* Scrollbar */
+  --ec-scrollbar-thumb: rgba(255,255,255,0.12);
+  --ec-scrollbar-track: transparent;
+
+  /* Shadow */
+  --ec-shadow:         0 8px 32px rgba(0, 0, 0, 0.6);
+  --ec-shadow-sm:      0 2px 12px rgba(0, 0, 0, 0.4);
+}
+
+[data-theme="light"] {
+  /* Backgrounds */
+  --ec-bg-base:        #F7F4F0;          /* Warm Ivory */
+  --ec-bg-surface:     #EEEAE4;          /* Warm Linen */
+  --ec-bg-glass:       rgba(242, 238, 232, 0.72);
+  --ec-bg-glass-hover: rgba(234, 230, 222, 0.85);
+
+  /* Borders */
+  --ec-border:         rgba(0, 0, 0, 0.07);
+  --ec-border-accent:  rgba(0, 0, 0, 0.14);
+
+  /* Text */
+  --ec-text-primary:   #0A0A0A;          /* Charcoal (same as dark bg) */
+  --ec-text-secondary: rgba(10, 10, 10, 0.55);
+  --ec-text-muted:     rgba(10, 10, 10, 0.35);
+
+  /* Accents stay identical — brand consistency */
+  --ec-accent-gold:    #C9A96E;
+  --ec-accent-plat:    #8A8A9A;          /* Slightly darker platinum for contrast */
+  --ec-accent-glow:    rgba(201, 169, 110, 0.12);
+
+  /* Blur (same) */
+  --ec-blur:           blur(24px);
+
+  /* Scrollbar */
+  --ec-scrollbar-thumb: rgba(0,0,0,0.14);
+  --ec-scrollbar-track: transparent;
+
+  /* Shadow (warm, not black) */
+  --ec-shadow:         0 8px 32px rgba(60, 45, 20, 0.14);
+  --ec-shadow-sm:      0 2px 12px rgba(60, 45, 20, 0.09);
+}
+
 /* ─── Tailwind custom theme ───────────────────────────────────────────────── */
 @theme {
   --color-vanta: #000000;
@@ -24,10 +92,10 @@
   line-height:    1.5;
   font-weight:    400;
 
-  /* Force dark color scheme — never allow a light OS override to bleed in */
-  color-scheme:   dark;
-  color:          rgba(255, 255, 255, 0.87);
-  background-color: #000000;
+  /* Dynamic color scheme based on theme */
+  color-scheme:   light dark;
+  color:          var(--ec-text-primary);
+  background-color: var(--ec-bg-base);
 
   font-synthesis:               none;
   text-rendering:               optimizeLegibility;
@@ -42,7 +110,7 @@ body {
   width:      100vw;
   height:     100vh;
   overflow:   hidden;
-  background: #000000;
+  background: var(--ec-bg-base);
 }
 
 /* Wipe the Vite default button styles so CommandCenter / Home CTA look correct */
