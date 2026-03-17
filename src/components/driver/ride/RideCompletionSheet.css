@@ -7,7 +7,7 @@
   position: absolute;
   inset: 0;
   z-index: 32;
-  background: rgba(0, 0, 0, 0.6);
+  background: var(--ec-bg-glass);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -18,8 +18,8 @@
   width: 400px;
   z-index: 33;
   background: linear-gradient(168deg, rgba(18, 18, 18, 0.97) 0%, rgba(6, 6, 6, 0.99) 100%);
-  backdrop-filter: blur(28px) saturate(1.2);
-  -webkit-backdrop-filter: blur(28px) saturate(1.2);
+  backdrop-filter: var(--ec-blur);
+  -webkit-backdrop-filter: var(--ec-blur);
   border: 1px solid rgba(200, 191, 176, 0.12);
   border-radius: 20px;
   padding: 24px;
@@ -70,7 +70,7 @@
 
 /* ── Fare breakdown ── */
 .rcs__fare-block {
-  background: rgba(10, 10, 10, 0.6);
+  background: var(--ec-bg-glass);
   border: 1px solid rgba(200, 191, 176, 0.08);
   border-radius: 14px;
   padding: 16px;
@@ -180,7 +180,7 @@
   text-transform: uppercase;
   cursor: pointer;
   background: linear-gradient(135deg, rgba(200, 191, 176, 0.95), rgba(180, 170, 155, 0.9));
-  color: #0a0a0a;
+  color: var(--ec-bg-surface);
   position: relative;
   overflow: hidden;
   box-shadow:
@@ -215,7 +215,7 @@
   flex: 1;
   text-align: center;
   padding: 10px 6px;
-  background: rgba(10, 10, 10, 0.6);
+  background: var(--ec-bg-glass);
 }
 
 .rcs__trip-stat:first-child { border-radius: 10px 0 0 10px; }

@@ -9,13 +9,13 @@
   flex-direction:         column;
   width:                  100%;
   max-height:             520px;
-  background:             rgba(5, 5, 5, 0.88);
-  backdrop-filter:        blur(28px) saturate(160%);
-  -webkit-backdrop-filter: blur(28px) saturate(160%);
-  border:                 1px solid rgba(200, 191, 176, 0.10);
+  background:             var(--ec-bg-glass);
+  backdrop-filter: var(--ec-blur);
+  -webkit-backdrop-filter: var(--ec-blur);
+  border:                 1px solid var(--ec-border-accent);
   border-radius:          6px;
   overflow:               hidden;
-  box-shadow:             0 8px 48px rgba(0, 0, 0, 0.45),
+  box-shadow:             0 8px 48px var(--ec-bg-glass),
                           inset 0 1px 0 rgba(255, 255, 255, 0.03);
   font-family:            'JetBrains Mono', 'Courier New', monospace;
 }
@@ -59,7 +59,7 @@
   font-weight:    600;
   color:          rgba(200, 191, 176, 0.50);
   background:     rgba(200, 191, 176, 0.06);
-  border:         1px solid rgba(200, 191, 176, 0.14);
+  border:         1px solid var(--ec-border-accent);
   border-radius:  3px;
   padding:        2px 7px;
   line-height:    1.4;
@@ -89,12 +89,12 @@
   overflow-y:        auto;
   overflow-x:        hidden;
   scrollbar-width:   thin;
-  scrollbar-color:   rgba(200, 191, 176, 0.14) transparent;
+  scrollbar-color:   var(--ec-border-accent) transparent;
 }
 
 .aal__body::-webkit-scrollbar       { width: 4px; }
 .aal__body::-webkit-scrollbar-track { background: transparent; }
-.aal__body::-webkit-scrollbar-thumb { background: rgba(200, 191, 176, 0.14); border-radius: 2px; }
+.aal__body::-webkit-scrollbar-thumb { background: var(--ec-border-accent); border-radius: 2px; }
 
 /* ─── Row ────────────────────────────────────────────────────────────────── */
 .aal__row {
@@ -102,7 +102,7 @@
   grid-template-columns: 140px 90px 1fr 1fr;
   gap:              0;
   padding:          8px 16px 8px 20px;
-  border-bottom:    1px solid rgba(255, 255, 255, 0.05);
+  border-bottom:    1px solid var(--ec-border);
   align-items:      center;
   transition:       background 0.14s ease;
 }
@@ -175,7 +175,7 @@
 .aal__action--export {
   color:      rgba(200, 191, 176, 0.65);
   background: rgba(200, 191, 176, 0.06);
-  border:     1px solid rgba(200, 191, 176, 0.12);
+  border:     1px solid var(--ec-border-accent);
 }
 
 .aal__action--cancel {
@@ -224,7 +224,7 @@
   text-transform: uppercase;
   padding:        3px 8px;
   border-radius:  3px;
-  border:         1px solid rgba(200, 191, 176, 0.12);
+  border:         1px solid var(--ec-border-accent);
   background:     rgba(200, 191, 176, 0.03);
   color:          rgba(200, 191, 176, 0.40);
   cursor:         pointer;
@@ -239,7 +239,7 @@
 }
 
 .aal__filter-btn--active {
-  background:   rgba(200, 191, 176, 0.10);
+  background:   var(--ec-border-accent);
   border-color: rgba(200, 191, 176, 0.30);
   color:        #c8bfb0;
 }

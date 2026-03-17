@@ -30,10 +30,10 @@ const S = {
   // Smoked-glass card
   sheet: {
     pointerEvents:   'auto',
-    backgroundColor: 'rgba(10, 10, 10, 0.65)',
-    backdropFilter:  'blur(24px)',
-    WebkitBackdropFilter: 'blur(24px)',
-    border:          '1px solid rgba(255, 255, 255, 0.15)',
+    backgroundColor: 'var(--ec-bg-glass)',
+    backdropFilter:  'var(--ec-blur)',
+    WebkitBackdropFilter: 'var(--ec-blur)',
+    border:          '1px solid var(--ec-border-accent)',
     borderRadius:    24,
     padding:         '20px 20px 24px',
     display:         'flex',
@@ -74,10 +74,10 @@ const S = {
     display:         'flex',
     alignItems:      'center',
     gap:             10,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    backgroundColor: 'var(--ec-bg-glass)',
     borderRadius:    999,
     padding:         '13px 18px',
-    border:          '1px solid rgba(255, 255, 255, 0.07)',
+    border:          '1px solid var(--ec-border)',
   },
 
   inputDot: (color) => ({
@@ -101,7 +101,7 @@ const S = {
 
   divider: {
     height:          1,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: 'var(--ec-border)',
     margin:          '2px 0',
   },
 
@@ -140,7 +140,7 @@ const S = {
   metaDivider: {
     width:           1,
     alignSelf:       'stretch',
-    backgroundColor: 'rgba(255,255,255,0.10)',
+    backgroundColor: 'var(--ec-border)',
     margin:          '4px 0',
   },
 
@@ -149,7 +149,7 @@ const S = {
     padding:         '15px 24px',
     borderRadius:    999,
     background:      'linear-gradient(135deg, #c0b7a9 0%, #a8a091 40%, #b8b0a4 70%, #ccc3b5 100%)',
-    color:           '#0a0a0a',
+    color:           'var(--ec-bg-surface)',
     fontFamily:      FONT_SANS,
     fontSize:        14,
     fontWeight:      700,
@@ -312,7 +312,7 @@ export default function CommandCenter({ onRouteConfirmed }) {
             style={{
               fontFamily: "'Space Grotesk', sans-serif",
               fontSize: 12,
-              color: '#C9A96E',
+              color: 'var(--ec-accent-gold)',
               letterSpacing: '0.04em',
               marginTop: 0,
               textAlign: 'center',

@@ -8,7 +8,7 @@
   display:    flex;
   width:      100%;
   height:     100%;
-  background: #000000;
+  background: var(--ec-bg-base);
   overflow:   hidden;
 }
 
@@ -20,7 +20,7 @@
   flex-direction:   column;
   background:       rgba(6, 6, 6, 0.96);
   border-right:     1px solid rgba(200, 191, 176, 0.08);
-  box-shadow:       4px 0 24px rgba(0, 0, 0, 0.55);
+  box-shadow:       4px 0 24px var(--ec-bg-glass);
   overflow:         hidden;
 }
 
@@ -62,12 +62,12 @@
   overflow-y:       auto;
   flex:             1;
   scrollbar-width:  thin;
-  scrollbar-color:  rgba(200, 191, 176, 0.14) transparent;
+  scrollbar-color:  var(--ec-border-accent) transparent;
 }
 
 .vq__list::-webkit-scrollbar       { width: 3px; }
 .vq__list::-webkit-scrollbar-track { background: transparent; }
-.vq__list::-webkit-scrollbar-thumb { background: rgba(200, 191, 176, 0.14); border-radius: 2px; }
+.vq__list::-webkit-scrollbar-thumb { background: var(--ec-border-accent); border-radius: 2px; }
 
 /* Individual application item */
 .vq__item {
@@ -103,7 +103,7 @@
   border-radius:    50%;
   flex-shrink:      0;
   background:       rgba(200, 191, 176, 0.05);
-  border:           1.5px solid rgba(200, 191, 176, 0.10);
+  border:           1.5px solid var(--ec-border-accent);
   display:          flex;
   align-items:      center;
   justify-content:  center;
@@ -199,12 +199,12 @@
   padding:          28px;
   overflow-y:       auto;
   scrollbar-width:  thin;
-  scrollbar-color:  rgba(200, 191, 176, 0.14) transparent;
+  scrollbar-color:  var(--ec-border-accent) transparent;
 }
 
 .vq__docs::-webkit-scrollbar       { width: 3px; }
 .vq__docs::-webkit-scrollbar-track { background: transparent; }
-.vq__docs::-webkit-scrollbar-thumb { background: rgba(200, 191, 176, 0.14); border-radius: 2px; }
+.vq__docs::-webkit-scrollbar-thumb { background: var(--ec-border-accent); border-radius: 2px; }
 
 /* Individual document card — metallic border */
 .vq__doc-card {
@@ -214,10 +214,10 @@
   overflow:         hidden;
   border:           2px solid rgba(255, 255, 255, 0.15);
   box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 8px 32px rgba(0, 0, 0, 0.50);
-  background:       rgba(10, 10, 10, 0.80);
+    0 0 0 1px var(--ec-border),
+    inset 0 1px 0 var(--ec-border),
+    0 8px 32px var(--ec-bg-glass);
+  background:       var(--ec-bg-glass);
 }
 
 /* Doc label strip */
@@ -230,7 +230,7 @@
   text-transform:   uppercase;
   color:            rgba(200, 191, 176, 0.45);
   background:       rgba(200, 191, 176, 0.03);
-  border-bottom:    1px solid rgba(255, 255, 255, 0.06);
+  border-bottom:    1px solid var(--ec-border);
   display:          flex;
   align-items:      center;
   gap:              8px;
@@ -307,7 +307,7 @@
   width:            28px;
   height:           28px;
   border-radius:    4px;
-  border:           1px solid rgba(200, 191, 176, 0.10);
+  border:           1px solid var(--ec-border-accent);
   background:       rgba(255, 255, 255, 0.02);
   color:            rgba(200, 191, 176, 0.45);
   font-family:      'JetBrains Mono', monospace;
@@ -351,8 +351,8 @@
   padding:          20px 28px;
   border-top:       1px solid rgba(200, 191, 176, 0.08);
   background:       rgba(6, 6, 6, 0.96);
-  backdrop-filter:  blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: var(--ec-blur);
+  -webkit-backdrop-filter: var(--ec-blur);
 }
 
 /* Base mechanical button */
@@ -379,8 +379,8 @@
   /* Machined depth: inner shadow + top highlight */
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.04),
-    inset 0 -2px 4px rgba(0, 0, 0, 0.30),
-    0 2px 8px rgba(0, 0, 0, 0.40);
+    inset 0 -2px 4px var(--ec-bg-glass),
+    0 2px 8px var(--ec-bg-glass);
 }
 
 .vq__mech-btn:focus-visible {

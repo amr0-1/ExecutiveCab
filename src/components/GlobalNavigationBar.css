@@ -20,12 +20,12 @@
   padding:               0 24px;
 
   /* Smoked-glass substrate — matches CommandCenter */
-  background:            rgba(10, 10, 10, 0.65);
-  backdrop-filter:       blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+  background:            var(--ec-bg-glass);
+  backdrop-filter:       var(--ec-blur);
+  -webkit-backdrop-filter: var(--ec-blur);
 
   /* Chamfered bottom edge — catches ambient light */
-  border-bottom:         1px solid rgba(255, 255, 255, 0.15);
+  border-bottom:         1px solid var(--ec-border-accent);
   pointer-events:        auto;   /* ensure nav buttons are always clickable */
 }
 

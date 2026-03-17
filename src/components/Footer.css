@@ -11,10 +11,10 @@
   text-align:            center;
 
   /* Smoked-glass substrate */
-  background:            rgba(0, 0, 0, 0.65);
-  backdrop-filter:       blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-top:            1px solid rgba(255, 255, 255, 0.10);
+  background:            var(--ec-bg-glass);
+  backdrop-filter:       var(--ec-blur);
+  -webkit-backdrop-filter: var(--ec-blur);
+  border-top:            1px solid var(--ec-border);
 }
 
 /* ── Brand ────────────────────────────────────────────────────────────────── */

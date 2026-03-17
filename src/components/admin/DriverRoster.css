@@ -45,7 +45,7 @@
   flex:          1;
   /* Thin, subtle scrollbar */
   scrollbar-width: thin;
-  scrollbar-color: rgba(200, 191, 176, 0.14) transparent;
+  scrollbar-color: var(--ec-border-accent) transparent;
 }
 
 .roster__list::-webkit-scrollbar {
@@ -55,7 +55,7 @@
   background: transparent;
 }
 .roster__list::-webkit-scrollbar-thumb {
-  background:    rgba(200, 191, 176, 0.14);
+  background:    var(--ec-border-accent);
   border-radius: 2px;
 }
 .roster__list::-webkit-scrollbar-thumb:hover {
@@ -183,7 +183,7 @@
 }
 
 .roster-dot--idle .roster-dot__pulse {
-  background: rgba(200, 191, 176, 0.12);
+  background: var(--ec-border-accent);
   border:     1px solid rgba(200, 191, 176, 0.26);
   animation:  rosterPulseChampagne 3.0s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
 }

@@ -7,7 +7,7 @@
   width: 100%;
   height: 100vh;
   height: 100dvh;
-  background: #000;
+  background: var(--ec-bg-base);
   overflow: hidden;
 }
 
@@ -19,8 +19,8 @@
   overflow-y: auto;
   padding: 24px;
   z-index: 10;
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(0, 0, 0, 0.4);
+  border-right: 1px solid var(--ec-border);
+  background: var(--ec-bg-glass);
 }
 
 /* Custom scrollbar for content pane */
@@ -85,7 +85,7 @@
     height: auto;
     max-height: 50vh;
     border-right: none;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    border-bottom: 1px solid var(--ec-border);
   }
 
   .dd__map-pane {

@@ -10,7 +10,7 @@
   flex-direction: column;
   width:          100%;
   height:         100%;
-  background:     #000000;
+  background:     var(--ec-bg-base);
   overflow:       hidden;
   position:       relative;
 }
@@ -55,7 +55,7 @@
   letter-spacing:  0.08em;
   color:           rgba(200, 191, 176, 0.30);
   padding:         3px 8px;
-  border:          1px solid rgba(200, 191, 176, 0.10);
+  border:          1px solid var(--ec-border-accent);
   border-radius:   3px;
   flex-shrink:     0;
 }
@@ -74,7 +74,7 @@
   height:          36px;
   border-radius:   50%;
   background:      rgba(200, 191, 176, 0.08);
-  border:          1px solid rgba(200, 191, 176, 0.14);
+  border:          1px solid var(--ec-border-accent);
   display:         flex;
   align-items:     center;
   justify-content: center;
@@ -137,7 +137,7 @@
 
 .dra__date-input {
   padding:        8px 14px;
-  border:         1px solid rgba(200, 191, 176, 0.14);
+  border:         1px solid var(--ec-border-accent);
   border-radius:  4px;
   outline:        none;
   font-family:    'JetBrains Mono', monospace;
@@ -153,18 +153,18 @@
     rgba(18, 18, 18, 0.95) 100%
   );
   box-shadow:
-    inset 0  1px 0 rgba(255, 255, 255, 0.06),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.30),
-    0 1px 3px rgba(0, 0, 0, 0.30);
+    inset 0  1px 0 var(--ec-border),
+    inset 0 -1px 0 var(--ec-bg-glass),
+    0 1px 3px var(--ec-bg-glass);
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .dra__date-input:focus {
   border-color: rgba(200, 191, 176, 0.35);
   box-shadow:
-    inset 0  1px 0 rgba(255, 255, 255, 0.06),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.30),
-    0 0 0 1px rgba(200, 191, 176, 0.12),
+    inset 0  1px 0 var(--ec-border),
+    inset 0 -1px 0 var(--ec-bg-glass),
+    0 0 0 1px var(--ec-border-accent),
     0 0 16px rgba(200, 191, 176, 0.05);
 }
 
@@ -208,7 +208,7 @@
 .dra__search {
   width:          100%;
   padding:        8px 12px 8px 34px;
-  border:         1px solid rgba(200, 191, 176, 0.10);
+  border:         1px solid var(--ec-border-accent);
   border-radius:  4px;
   outline:        none;
   font-family:    'JetBrains Mono', monospace;
@@ -218,9 +218,9 @@
   color:          rgba(255, 255, 255, 0.82);
 
   /* Smoked Glass */
-  background:     rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background:     var(--ec-bg-glass);
+  backdrop-filter: var(--ec-blur);
+  -webkit-backdrop-filter: var(--ec-blur);
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
@@ -232,7 +232,7 @@
 .dra__search:focus {
   border-color: rgba(200, 191, 176, 0.35);
   box-shadow:
-    0 0 0 1px rgba(200, 191, 176, 0.12),
+    0 0 0 1px var(--ec-border-accent),
     0 0 20px rgba(200, 191, 176, 0.06),
     inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
@@ -243,12 +243,12 @@
   overflow-y:      auto;
   overflow-x:      auto;
   scrollbar-width: thin;
-  scrollbar-color: rgba(200, 191, 176, 0.14) transparent;
+  scrollbar-color: var(--ec-border-accent) transparent;
 }
 
 .dra__table-wrap::-webkit-scrollbar       { width: 4px; height: 4px; }
 .dra__table-wrap::-webkit-scrollbar-track { background: transparent; }
-.dra__table-wrap::-webkit-scrollbar-thumb { background: rgba(200, 191, 176, 0.14); border-radius: 2px; }
+.dra__table-wrap::-webkit-scrollbar-thumb { background: var(--ec-border-accent); border-radius: 2px; }
 .dra__table-wrap::-webkit-scrollbar-thumb:hover { background: rgba(200, 191, 176, 0.28); }
 
 /* ─── Data table ────────────────────────────────────────────────────────── */
@@ -282,7 +282,7 @@
   text-transform:  uppercase;
   color:           rgba(200, 191, 176, 0.30);
   text-align:      left;
-  background:      rgba(8, 8, 8, 0.98);
+  background:      var(--ec-bg-glass);
   border-bottom:   1px solid rgba(200, 191, 176, 0.08);
   white-space:     nowrap;
   box-shadow:      inset 0 -1px 0 rgba(255, 255, 255, 0.02);

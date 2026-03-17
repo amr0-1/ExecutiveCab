@@ -5,7 +5,7 @@
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  background-color: #000;
+  background-color: var(--ec-bg-base);
 }
 
 /* ── Screen-reader only utility ─────────────────────────────────────────────── */
@@ -39,7 +39,7 @@
   width:            8px;
   height:           8px;
   border-radius:    50%;
-  background:       #c8bfb0;   /* Champagne platinum */
+  background:       var(--ec-accent-gold);   /* Champagne platinum */
   box-shadow:       0 0 6px rgba(200, 191, 176, 0.70);
 }
 

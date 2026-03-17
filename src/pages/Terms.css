@@ -4,7 +4,7 @@
 
 .terms-page {
   min-height:        100vh;
-  background:        #000;
+  background:        var(--ec-bg-base);
   overflow-y:        auto;
   overflow-x:        hidden;
   scroll-behavior:   smooth;

@@ -6,8 +6,8 @@
 .pmp {
   width: 100%;
   padding: 28px 24px 32px;
-  background: rgba(5, 5, 5, 0.90);
-  backdrop-filter: blur(28px) saturate(160%);
+  background: var(--ec-bg-glass);
+  backdrop-filter: var(--ec-blur);
   border: 1px solid rgba(200, 191, 176, 0.09);
   border-radius: 5px;
   color: rgba(200, 191, 176, 0.65);
@@ -36,7 +36,7 @@
 
 .pmp__driver-select {
   background: rgba(200, 191, 176, 0.06);
-  border: 1px solid rgba(200, 191, 176, 0.12);
+  border: 1px solid var(--ec-border-accent);
   border-radius: 3px;
   color: rgba(200, 191, 176, 0.70);
   font-family: 'JetBrains Mono', monospace;
@@ -227,13 +227,13 @@
 
 .pmp__sparkline-dot {
   fill: rgba(200, 191, 176, 0.80);
-  stroke: rgba(5, 5, 5, 0.90);
+  stroke: var(--ec-bg-glass);
   stroke-width: 2;
 }
 
 .pmp__sparkline-dot--below {
   fill: #c45050;
-  stroke: rgba(5, 5, 5, 0.90);
+  stroke: var(--ec-bg-glass);
   stroke-width: 2;
 }
 
