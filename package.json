@@ -6,8 +6,8 @@
   "scripts": {
     "frontend": "vite",
     "backend": "cd backend && npx nodemon server.js",
-    "dev": "concurrently \"npm run backend\" \"npm run frontend\"",
-    "build": "vite build",
+    "dev": "node init && concurrently \"npm run backend\" \"npm run frontend\"",
+    "build": "node init && vite build",
     "lint": "eslint .",
     "preview": "vite preview"
   },

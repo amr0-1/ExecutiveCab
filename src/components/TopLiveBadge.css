@@ -18,10 +18,10 @@
   padding:         10px 22px;
 
   /* Smoked-glass substrate — matches CommandCenter */
-  background:      rgba(10, 10, 10, 0.65);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border:          1px solid rgba(255, 255, 255, 0.10);
+  background:      var(--ec-bg-glass);
+  backdrop-filter: var(--ec-blur);
+  -webkit-backdrop-filter: var(--ec-blur);
+  border:          1px solid var(--ec-border);
   border-radius:   999px;
 
   /* Subtle lift shadow */
@@ -75,7 +75,7 @@
 .top-live-badge__divider {
   width:           1px;
   height:          28px;
-  background:      rgba(255, 255, 255, 0.08);
+  background:      var(--ec-border);
   flex-shrink:     0;
 }
 

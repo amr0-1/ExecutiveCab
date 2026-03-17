@@ -9,7 +9,7 @@
   flex-direction: column;
   width:          100%;
   height:         100%;
-  background:     #000000;
+  background:     var(--ec-bg-base);
   overflow:       hidden;
   position:       relative;
 }
@@ -80,11 +80,11 @@
     rgba(28, 28, 28, 0.95) 0%,
     rgba(14, 14, 14, 0.98) 100%
   );
-  border: 1px solid rgba(200, 191, 176, 0.12);
+  border: 1px solid var(--ec-border-accent);
   box-shadow:
-    inset 0  1px 0 rgba(255, 255, 255, 0.05),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
-    0 2px 8px rgba(0, 0, 0, 0.40);
+    inset 0  1px 0 var(--ec-border),
+    inset 0 -1px 0 var(--ec-bg-glass),
+    0 2px 8px var(--ec-bg-glass);
 }
 
 .eld__seg-btn {
@@ -130,11 +130,11 @@
     rgba(48, 48, 48, 0.90) 0%,
     rgba(32, 32, 32, 0.95) 100%
   );
-  border: 1px solid rgba(200, 191, 176, 0.14);
+  border: 1px solid var(--ec-border-accent);
   box-shadow:
-    inset 0  1px 0 rgba(255, 255, 255, 0.06),
+    inset 0  1px 0 var(--ec-border),
     inset 0 -1px 0 rgba(0, 0, 0, 0.25),
-    0 1px 4px rgba(0, 0, 0, 0.30);
+    0 1px 4px var(--ec-bg-glass);
 }
 
 /* Dividers between buttons */
@@ -167,14 +167,14 @@
   border-radius:  4px;
 
   /* Smoked Glass */
-  background:     rgba(10, 10, 10, 0.88);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background:     var(--ec-bg-glass);
+  backdrop-filter: var(--ec-blur);
+  -webkit-backdrop-filter: var(--ec-blur);
   border:         1px solid rgba(200, 191, 176, 0.08);
   box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.80),
+    0 0 0 1px var(--ec-bg-glass),
     inset 0 1px 0 rgba(255, 255, 255, 0.04),
-    0 6px 30px rgba(0, 0, 0, 0.50);
+    0 6px 30px var(--ec-bg-glass);
 }
 
 /* Accent top-edge for the primary card */
@@ -200,7 +200,7 @@
     ellipse at 18% 55%,
     rgba(200, 191, 176, 0.05) 0%,
     transparent 65%
-  ), rgba(10, 10, 10, 0.88);
+  ), var(--ec-bg-glass);
 }
 
 .eld__card--commission::before {
@@ -225,7 +225,7 @@
     ellipse at 15% 50%,
     rgba(255, 194, 100, 0.04) 0%,
     transparent 60%
-  ), rgba(10, 10, 10, 0.88);
+  ), var(--ec-bg-glass);
 }
 
 .eld__card--payout::before {
@@ -250,7 +250,7 @@
     ellipse at 85% 50%,
     rgba(74, 222, 128, 0.04) 0%,
     transparent 60%
-  ), rgba(10, 10, 10, 0.88);
+  ), var(--ec-bg-glass);
 }
 
 /* Card header */
@@ -448,12 +448,12 @@
   overflow-y:      auto;
   overflow-x:      auto;
   scrollbar-width: thin;
-  scrollbar-color: rgba(200, 191, 176, 0.14) transparent;
+  scrollbar-color: var(--ec-border-accent) transparent;
 }
 
 .eld__table-wrap::-webkit-scrollbar       { width: 4px; height: 4px; }
 .eld__table-wrap::-webkit-scrollbar-track { background: transparent; }
-.eld__table-wrap::-webkit-scrollbar-thumb { background: rgba(200, 191, 176, 0.14); border-radius: 2px; }
+.eld__table-wrap::-webkit-scrollbar-thumb { background: var(--ec-border-accent); border-radius: 2px; }
 .eld__table-wrap::-webkit-scrollbar-thumb:hover { background: rgba(200, 191, 176, 0.28); }
 
 .eld__table {
@@ -486,7 +486,7 @@
   text-transform:  uppercase;
   color:           rgba(200, 191, 176, 0.30);
   text-align:      left;
-  background:      rgba(8, 8, 8, 0.98);
+  background:      var(--ec-bg-glass);
   border-bottom:   1px solid rgba(200, 191, 176, 0.08);
   white-space:     nowrap;
   box-shadow:      inset 0 -1px 0 rgba(255, 255, 255, 0.02);

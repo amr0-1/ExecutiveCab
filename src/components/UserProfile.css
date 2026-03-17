@@ -9,7 +9,7 @@
   position:              fixed;
   inset:                 0;
   z-index:               90;
-  background:            #000000;
+  background:            var(--ec-bg-base);
   pointer-events:        auto;
 }
 
@@ -53,7 +53,7 @@
   width:                 34px;
   height:                34px;
   border-radius:         50%;
-  border:                1px solid rgba(255, 255, 255, 0.12);
+  border:                1px solid var(--ec-border);
   background:            rgba(255, 255, 255, 0.04);
   display:               flex;
   align-items:           center;
@@ -85,10 +85,10 @@
   gap:                   16px;
 
   /* Smoked glass card */
-  background:            rgba(0, 0, 0, 0.65);
-  backdrop-filter:       blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border:                1px solid rgba(255, 255, 255, 0.15);
+  background:            var(--ec-bg-glass);
+  backdrop-filter:       var(--ec-blur);
+  -webkit-backdrop-filter: var(--ec-blur);
+  border:                1px solid var(--ec-border-accent);
   border-radius:         16px;
   padding:               28px 20px 24px;
 }
@@ -124,8 +124,8 @@
   display:               flex;
   align-items:           center;
   justify-content:       center;
-  color:                 #000;
-  border:                2px solid #000;
+  color:                 var(--ec-bg-base);
+  border:                2px solid var(--ec-bg-base);
 }
 
 .profile-header__info {
@@ -162,7 +162,7 @@
   width:                 100%;
   justify-content:       center;
   padding-top:           16px;
-  border-top:            1px solid rgba(255, 255, 255, 0.06);
+  border-top:            1px solid var(--ec-border);
 }
 
 .profile-stat {
@@ -189,7 +189,7 @@
 .profile-stat__divider {
   width:                 1px;
   height:                28px;
-  background:            rgba(255, 255, 255, 0.08);
+  background:            var(--ec-border);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -209,7 +209,7 @@
   color:                 rgba(255, 255, 255, 0.45);
   padding:               10px 14px;
   background:            rgba(255, 255, 255, 0.03);
-  border:                1px solid rgba(255, 255, 255, 0.06);
+  border:                1px solid var(--ec-border);
   border-radius:         10px;
 }
 
@@ -226,7 +226,7 @@
   gap:                   4px;
   padding:               4px;
   background:            rgba(255, 255, 255, 0.03);
-  border:                1px solid rgba(255, 255, 255, 0.06);
+  border:                1px solid var(--ec-border);
   border-radius:         12px;
 }
 
@@ -257,7 +257,7 @@
   inset:                 0;
   border-radius:         9px;
   background:            rgba(255, 255, 255, 0.06);
-  border:                1px solid rgba(255, 255, 255, 0.10);
+  border:                1px solid var(--ec-border);
   z-index:               -1;
 }
 
@@ -276,10 +276,10 @@
   align-items:           flex-start;
   gap:                   12px;
   padding:               14px;
-  background:            rgba(0, 0, 0, 0.65);
-  backdrop-filter:       blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border:                1px solid rgba(255, 255, 255, 0.08);
+  background:            var(--ec-bg-glass);
+  backdrop-filter:       var(--ec-blur);
+  -webkit-backdrop-filter: var(--ec-blur);
+  border:                1px solid var(--ec-border);
   border-radius:         12px;
   transition:            border-color 0.25s;
 }
@@ -296,7 +296,7 @@
   justify-content:       center;
   border-radius:         8px;
   background:            rgba(255, 255, 255, 0.04);
-  border:                1px solid rgba(255, 255, 255, 0.06);
+  border:                1px solid var(--ec-border);
   color:                 rgba(200, 191, 176, 0.60);
 }
 
@@ -381,7 +381,7 @@
   overflow:              hidden;
   padding:               22px 20px 18px;
   border-radius:         14px;
-  border:                1px solid rgba(255, 255, 255, 0.12);
+  border:                1px solid var(--ec-border);
   display:               flex;
   flex-direction:        column;
   gap:                   18px;
@@ -419,7 +419,7 @@
       #161616 80%,
       #0e0e0e 100%
     );
-  border-color:          rgba(255, 255, 255, 0.10);
+  border-color:          var(--ec-border);
 }
 
 /* ── Metallic sheen overlay — simulates brushed-metal reflection ─────────── */
@@ -552,7 +552,7 @@
   gap:                   8px;
   padding:               16px;
   border-radius:         12px;
-  border:                1px dashed rgba(255, 255, 255, 0.10);
+  border:                1px dashed var(--ec-border);
   background:            transparent;
   color:                 rgba(255, 255, 255, 0.30);
   font-size:             11px;
@@ -610,7 +610,7 @@
 .profile-edit-scrim {
   position:              absolute;
   inset:                 0;
-  background:            rgba(0, 0, 0, 0.55);
+  background:            var(--ec-bg-glass);
 }
 
 /* Bottom sheet */
@@ -619,10 +619,10 @@
   z-index:               1;
   width:                 100%;
   max-width:             420px;
-  background:            rgba(10, 10, 10, 0.65);
-  backdrop-filter:       blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border:                1px solid rgba(255, 255, 255, 0.15);
+  background:            var(--ec-bg-glass);
+  backdrop-filter:       var(--ec-blur);
+  -webkit-backdrop-filter: var(--ec-blur);
+  border:                1px solid var(--ec-border-accent);
   border-bottom:         none;
   border-radius:         20px 20px 0 0;
   padding:               0 24px 40px;
@@ -638,7 +638,7 @@
   width:                 36px;
   height:                4px;
   border-radius:         999px;
-  background:            rgba(255, 255, 255, 0.18);
+  background:            var(--ec-border-accent);
 }
 
 .profile-edit-sheet__header {
@@ -661,7 +661,7 @@
   width:                 28px;
   height:                28px;
   border-radius:         50%;
-  border:                1px solid rgba(255, 255, 255, 0.12);
+  border:                1px solid var(--ec-border);
   background:            rgba(255, 255, 255, 0.04);
   display:               flex;
   align-items:           center;
@@ -711,8 +711,8 @@
 
 .profile-edit__input {
   width:                 100%;
-  background:            #000;
-  border:                1px solid rgba(255, 255, 255, 0.15);
+  background:            var(--ec-bg-base);
+  border:                1px solid var(--ec-border-accent);
   border-radius:         10px;
   padding:               12px 14px;
   color:                 rgba(255, 255, 255, 0.90);

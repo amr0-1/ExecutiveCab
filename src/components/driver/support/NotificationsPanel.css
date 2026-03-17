@@ -6,7 +6,7 @@
 .np__overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--ec-bg-glass);
   z-index: 80;
 }
 
@@ -21,9 +21,9 @@
   display: flex;
   flex-direction: column;
   z-index: 81;
-  background: rgba(10, 10, 10, 0.92);
-  backdrop-filter: blur(24px) saturate(1.2);
-  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  background: var(--ec-bg-glass);
+  backdrop-filter: var(--ec-blur);
+  -webkit-backdrop-filter: var(--ec-blur);
   border-radius: 20px;
   border: 1px solid rgba(200, 191, 176, 0.1);
   border-top: none;
@@ -51,7 +51,7 @@
   font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
   font-size: 10px;
   font-weight: 700;
-  color: #0a0a0a;
+  color: var(--ec-bg-surface);
   background: linear-gradient(145deg, #c8bfb0, #a89e91);
   padding: 2px 8px;
   border-radius: 10px;
@@ -137,8 +137,8 @@
   gap: 14px;
   padding: 14px 12px;
   border-radius: 14px;
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: var(--ec-bg-glass);
+  border: 1px solid var(--ec-border);
   margin-bottom: 8px;
   cursor: pointer;
   transition: background 0.2s;

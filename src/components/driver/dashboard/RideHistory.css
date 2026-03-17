@@ -30,7 +30,7 @@
   color: rgba(200, 191, 176, 0.45);
   text-align: left;
   padding: 8px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--ec-border);
   white-space: nowrap;
 }
 
@@ -46,20 +46,20 @@
 
 .rh__row td {
   padding: 14px 14px;
-  background: rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--ec-bg-glass);
+  backdrop-filter: var(--ec-blur);
+  -webkit-backdrop-filter: var(--ec-blur);
+  border-top: 1px solid var(--ec-border);
+  border-bottom: 1px solid var(--ec-border);
 }
 
 .rh__row td:first-child {
-  border-left: 1px solid rgba(255, 255, 255, 0.06);
+  border-left: 1px solid var(--ec-border);
   border-radius: 10px 0 0 10px;
 }
 
 .rh__row td:last-child {
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  border-right: 1px solid var(--ec-border);
   border-radius: 0 10px 10px 0;
   text-align: right;
 }
@@ -99,7 +99,7 @@
 }
 
 .rh__cell-dot--pickup {
-  background: #c8bfb0;
+  background: var(--ec-accent-gold);
   box-shadow: 0 0 6px rgba(200, 191, 176, 0.4);
 }
 

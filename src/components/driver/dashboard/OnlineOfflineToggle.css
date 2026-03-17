@@ -13,7 +13,7 @@
   width: 96px;
   height: 44px;
   border-radius: 22px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--ec-border-accent);
   cursor: pointer;
   overflow: hidden;
   user-select: none;
@@ -65,7 +65,7 @@
   justify-content: center;
   gap: 2px;
   z-index: 2;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--ec-border-accent);
 }
 
 .oot-knob::before {

@@ -11,9 +11,9 @@
   width: calc(100% - 32px);
   max-width: 388px;
   z-index: 30;
-  background: linear-gradient(168deg, rgba(18, 18, 18, 0.95) 0%, rgba(10, 10, 10, 0.97) 100%);
-  backdrop-filter: blur(22px) saturate(1.15);
-  -webkit-backdrop-filter: blur(22px) saturate(1.15);
+  background: linear-gradient(168deg, rgba(18, 18, 18, 0.95) 0%, var(--ec-bg-surface) 100%);
+  backdrop-filter: var(--ec-blur);
+  -webkit-backdrop-filter: var(--ec-blur);
   border: 1px solid rgba(200, 191, 176, 0.1);
   border-radius: 18px;
   padding: 16px 18px;
