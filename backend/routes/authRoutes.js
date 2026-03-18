@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { register, login, createAdmin } = require('../controllers/authController');
+const { register, login, createAdmin, forgotPassword, resetPassword } = require('../controllers/authController');
 const { protect, restrictTo } = require('../middleware/authMiddleware');
 const { addToBlacklist } = require('../middleware/tokenBlacklist');
 
@@ -17,5 +17,9 @@ router.post('/logout', (req, res) => {
 
 // Protected: only super_admin can create admin accounts
 router.post('/create-admin', protect, restrictTo('super_admin'), createAdmin);
+
+// Public: password reset
+router.post('/forgotpassword', forgotPassword);
+router.put('/resetpassword/:resettoken', resetPassword);
 
 module.exports = router;

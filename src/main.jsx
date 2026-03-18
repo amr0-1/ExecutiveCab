@@ -10,6 +10,7 @@ import AdminDashboard from './pages/AdminDashboard.jsx'
 import Support from './pages/Support.jsx'
 import Privacy from './pages/Privacy.jsx'
 import Terms from './pages/Terms.jsx'
+import ResetPassword from './pages/ResetPassword.jsx'
 import DriverHome from "./components/driver/dashboard/DriverDashboard.jsx";
 import AuthGate from './components/AuthGate.jsx';
 
@@ -24,6 +25,7 @@ createRoot(rootEl).render(
           <Route path="/support" element={<Support />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />
+          <Route path="/reset-password/:resettoken" element={<ResetPassword />} />
           <Route
             path="/dashboard"
             element={

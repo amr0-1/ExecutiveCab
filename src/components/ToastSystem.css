@@ -1,0 +1,10 @@
+.toast-viewport {
+  width: 100%;
+  max-width: 440px;
+  padding: 0 10px;
+}
+
+.toast-chip__panel {
+  background: var(--ec-bg-glass);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}

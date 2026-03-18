@@ -1,0 +1,9 @@
+.chat-interface__panel {
+  height: 70vh;
+  background: var(--ec-bg-glass);
+  backdrop-filter: var(--ec-blur);
+  -webkit-backdrop-filter: var(--ec-blur);
+  border: 1px solid var(--ec-border-accent);
+  border-bottom: none;
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.6);
+}
