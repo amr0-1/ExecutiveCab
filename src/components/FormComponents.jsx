@@ -125,8 +125,8 @@ export function SubmitButton({ label, loading, loadingText = '[ PROCESSING... ]'
       disabled={loading}
       className={[
         'w-full rounded-full px-8 py-4',
-        'border border-[#C9A96E]/35',
-        'bg-[#C9A96E]/[0.07]',
+        'border border-[#C9A96E]/55',
+        'bg-[#C9A96E]/12',
         'text-[#C9A96E]',
         'font-sans text-xs font-semibold tracking-[0.2em] uppercase',
         'flex items-center justify-center gap-2',

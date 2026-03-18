@@ -1,0 +1,13 @@
+.auth-modal__panel {
+  max-width: 420px;
+  width: 100%;
+  background: var(--ec-bg-glass);
+  backdrop-filter: var(--ec-blur);
+  -webkit-backdrop-filter: var(--ec-blur);
+  border: 1px solid var(--ec-border);
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+
+.auth-modal__underline {
+  background: linear-gradient(90deg, transparent, rgba(201, 169, 110, 0.25) 50%, transparent);
+}

@@ -1,5 +1,5 @@
-import { useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useCallback, useEffect } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import './App.css';
 import Home                  from './components/Home';
@@ -39,6 +39,7 @@ function mockEstimate(pickup, dropoff) {
 
 function App() {
   const navigate = useNavigate();
+  const location = useLocation();
 
   // Phase drives both UI layer visibility and ExecutiveMap rendering mode
   const [phase,        setPhase]        = useState('home');
@@ -108,6 +109,15 @@ function App() {
     setActiveDriver(null);
     setPhase(targetPhase);
   }, []);
+
+  // Support direct deep-linking into booking flow from other pages (e.g. Dashboard).
+  useEffect(() => {
+    const targetPhase = location.state?.startPhase;
+    if (!targetPhase) return;
+
+    handleNavigate(targetPhase);
+    navigate(location.pathname, { replace: true, state: {} });
+  }, [location.state, location.pathname, handleNavigate, navigate]);
 
   if (DEV_SHOW) {
     return null;
