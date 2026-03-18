@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Mail, CheckCircle } from 'lucide-react';
+import { ValidatedInput } from '../FormComponents';
+import './ForgotPassword.css';
 
 /* ─── Framer presets — matching AuthModal ──────────────────────────────────── */
 const SPRING_HEAVY = { type: 'spring', stiffness: 300, damping: 28 };
@@ -63,16 +65,13 @@ export default function ForgotPassword({ onBack }) {
         </motion.span>
         <motion.h2
           variants={FIELD_VARIANTS}
-          className="font-['Cormorant_Garamond',serif] text-3xl font-semibold italic tracking-tight text-[#E8E8E8] mt-2"
+          className="font-['Cormorant_Garamond',serif] text-3xl font-semibold italic tracking-tight text-[#C9A96E] mt-2"
         >
           Reset Password
         </motion.h2>
         <motion.div
           variants={FIELD_VARIANTS}
-          className="mx-auto mt-4 h-px w-12"
-          style={{
-            background: 'linear-gradient(90deg, transparent, rgba(201,169,110,0.25) 50%, transparent)',
-          }}
+          className="forgot-password__underline mx-auto mt-4 h-px w-12"
         />
         <motion.p
           variants={FIELD_VARIANTS}
@@ -136,21 +135,31 @@ export default function ForgotPassword({ onBack }) {
               className="flex flex-col gap-1.5 w-full"
               animate={status === 'error' ? HEADSHAKE : {}}
             >
-              <label className="font-sans text-[10px] font-semibold tracking-[0.2em] uppercase text-white/30">
+              {/* <label className="font-sans text-[10px] font-semibold tracking-[0.2em] uppercase text-white/30">
                 Email
-              </label>
+              </label> */}
               <div className="relative w-full">
-                <div className="absolute left-4 top-1/2 -translate-y-1/2 text-white/20 flex items-center justify-center">
+                {/* <div className="absolute left-3 top-1/2 -translate-y-1/2 text-white/20 flex items-center justify-center">
+
                   <Mail className="w-4 h-4" strokeWidth={1.5} />
-                </div>
-                <input
+                </div> */}
+                <ValidatedInput
+  label="Email"
+  type="email"
+  placeholder="you@example.com"
+  value={email}
+  onChange={(e) => setEmail(e.target.value)}
+  required
+  autoComplete="email"
+/>
+                {/* <input
                   type="email"
                   placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
                   className={[
-                    'w-full rounded-md pl-11 pr-4 py-3.5',
+                    'w-full rounded-md pl-12 pr-4 py-3.5',
                     'bg-white/[0.05]',
                     'text-[#E8E8E8] placeholder-white/20 text-sm font-light tracking-wide font-sans',
                     'focus:outline-none focus:bg-white/[0.07]',
@@ -158,7 +167,7 @@ export default function ForgotPassword({ onBack }) {
                     'transition-all duration-200',
                   ].join(' ')}
                   autoComplete="email"
-                />
+                /> */}
               </div>
             </motion.div>
 
@@ -168,8 +177,8 @@ export default function ForgotPassword({ onBack }) {
               disabled={status === 'loading'}
               className={[
                 'w-full rounded-full px-8 py-4',
-                'border border-[#C9A96E]/35',
-                'bg-[#C9A96E]/[0.07]',
+                'border border-[#C9A96E]/55',
+                'bg-[#C9A96E]/12',
                 'text-[#C9A96E]',
                 'font-sans text-xs font-semibold tracking-[0.2em] uppercase',
                 'flex items-center justify-center gap-2',

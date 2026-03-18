@@ -194,7 +194,7 @@ export default function AuthModal({ onClose, onSuccess }) {
         </motion.button>
 
         {/* Content */}
-        <div className="px-6 pt-12 pb-8">
+        <div className="px-5 pt-12 pb-8">
           <AnimatePresence mode="wait">
             {mode === 'forgot' ? (
               /* ── Forgot Password panel (self-contained header + form + back) ── */
@@ -206,6 +206,7 @@ export default function AuthModal({ onClose, onSuccess }) {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.15 }}
+                classname="w-full"
               >
                 {/* Header */}
                 <div className="text-center mb-8">
@@ -216,7 +217,7 @@ export default function AuthModal({ onClose, onSuccess }) {
                     {mode === 'login' ? 'Welcome Back' : 'Join Executive'}
                   </motion.span>
                   <motion.h2
-                    className="font-['Cormorant_Garamond',serif] text-3xl font-semibold italic tracking-tight text-[#E8E8E8] mt-2"
+                    className="font-['Cormorant_Garamond',serif] text-3xl font-semibold italic tracking-tight text-[#cdb27f] mt-2"
                     layout
                   >
                     {mode === 'login' ? 'Sign In' : 'Create Account'}
@@ -253,7 +254,7 @@ export default function AuthModal({ onClose, onSuccess }) {
                       animate="visible"
                       exit="exit"
                       onSubmit={handleSubmit(onValid)}
-                      className="flex flex-col gap-5"
+                      className="flex flex-col gap-5 w-full"
                       noValidate
                     >
                       <ValidatedInput
@@ -296,7 +297,7 @@ export default function AuthModal({ onClose, onSuccess }) {
                       animate="visible"
                       exit="exit"
                       onSubmit={handleSubmit(onValid)}
-                      className="flex flex-col gap-5"
+                      className="flex flex-col gap-5 w-full"
                       noValidate
                     >
                       <ValidatedInput

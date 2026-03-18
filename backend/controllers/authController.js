@@ -166,6 +166,7 @@ exports.forgotPassword = async (req, res) => {
         message: 'If that email is registered, a reset link has been dispatched.',
       });
     } catch (emailErr) {
+      console.error('EMAIL ERROR:', emailErr.message); // ← add this
       user.resetPasswordToken = undefined;
       user.resetPasswordExpire = undefined;
       await user.save({ validateBeforeSave: false });
