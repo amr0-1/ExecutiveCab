@@ -64,6 +64,16 @@ export const registerSchema = z
     path:    ['confirm'],
   });
 
+export const resetPasswordSchema = z
+  .object({
+    password: passwordField,
+    confirm:  trimmed.min(1, 'Please confirm your password'),
+  })
+  .refine((d) => d.password === d.confirm, {
+    message: 'Passwords do not match',
+    path:    ['confirm'],
+  });
+
 // ─── User Profile Schemas ─────────────────────────────────────────────────
 
 export const editProfileSchema = z.object({

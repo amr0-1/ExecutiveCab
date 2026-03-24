@@ -13,6 +13,7 @@ import Terms from './pages/Terms.jsx'
 import DriverHome from "./components/driver/dashboard/DriverDashboard.jsx";
 import ProfilePage from './pages/ProfilePage.jsx';
 import AuthGate from './components/AuthGate.jsx';
+import ResetPassword from './pages/ResetPassword.jsx';
 
 const rootEl = document.getElementById('root');
 createRoot(rootEl).render(
@@ -22,6 +23,7 @@ createRoot(rootEl).render(
         <AuthGate />
         <Routes>
           <Route path="/" element={<App />} />
+          <Route path="/reset-password/:token" element={<ResetPassword />} />
           <Route path="/support" element={<Support />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />
