@@ -1,12 +1,14 @@
 const express = require('express');
 const router = express.Router();
-const { register, login, createAdmin } = require('../controllers/authController');
+const { register, login, createAdmin, forgotPassword, resetPassword } = require('../controllers/authController');
 const { protect, restrictTo } = require('../middleware/authMiddleware');
 const { addToBlacklist } = require('../middleware/tokenBlacklist');
 
 // Public routes
 router.post('/register', register);
 router.post('/login', login);
+router.post('/forgot-password', forgotPassword);
+router.patch('/reset-password/:token', resetPassword);
 
 // Logout — blacklist the current token
 router.post('/logout', (req, res) => {

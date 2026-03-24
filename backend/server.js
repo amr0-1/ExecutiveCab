@@ -13,11 +13,13 @@ const app = express();
 
 // Middleware
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '5mb' }));
 
 // Routes
 const authRoutes = require('./routes/authRoutes');
+const profileRoutes = require('./routes/profileRoutes');
 app.use('/api/auth', authRoutes);
+app.use('/api/profile', profileRoutes);
 
 // HTTP server + Socket.IO
 const server = http.createServer(app);

@@ -7,7 +7,7 @@ import {
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { formatINR } from '../utils/currency';
-import { editProfileSchema } from '../utils/validationSchemas';
+import { editProfileSchema, creditCardSchema } from '../utils/validationSchemas';
 import { ValidatedInput, SubmitButton } from './FormComponents';
 import './UserProfile.css';
 
@@ -114,6 +114,112 @@ function EditProfileSheet({ user, onClose, onSave }) {
             label="Save Changes"
             loading={isSubmitting}
             loadingText="[ SAVING... ]"
+            icon={<Save size={14} />}
+          />
+        </form>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+/* ─── Add Payment Bottom Sheet ───────────────────────────────────────────── */
+function AddPaymentSheet({ onClose, onSave }) {
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(creditCardSchema),
+    defaultValues: { cardNumber: '', expiryMonth: '', expiryYear: '', cvv: '', holderName: '' },
+  });
+
+  return (
+    <motion.div
+      className="profile-edit-overlay"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}
+    >
+      <motion.div
+        className="profile-edit-scrim"
+        onClick={onClose}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+      />
+      <motion.div
+        className="profile-edit-sheet"
+        initial={{ y: '100%' }}
+        animate={{ y: 0 }}
+        exit={{ y: '100%' }}
+        transition={SPRING_HEAVY}
+        style={{ zIndex: 100 }}
+      >
+        <div className="profile-edit-sheet__handle" aria-hidden="true">
+          <span className="profile-edit-sheet__handle-bar" />
+        </div>
+        <div className="profile-edit-sheet__header">
+          <h3 className="profile-edit-sheet__title">Add Card</h3>
+          <motion.button
+            className="profile-edit-sheet__close"
+            onClick={onClose}
+            whileHover={{ scale: 1.1 }}
+            whileTap={{ scale: 0.9 }}
+            transition={SPRING}
+            type="button"
+            aria-label="Close"
+          >
+            <X size={16} />
+          </motion.button>
+        </div>
+        <form onSubmit={handleSubmit(onSave)} className="profile-edit-sheet__form" noValidate>
+          <ValidatedInput
+            label="Card Number"
+            type="text"
+            error={errors.cardNumber?.message}
+            mono
+            icon={CreditCard}
+            placeholder="•••• •••• •••• ••••"
+            {...register('cardNumber')}
+          />
+          <div className="grid grid-cols-2 gap-4">
+            <ValidatedInput
+              label="Expiry Month (MM)"
+              type="text"
+              error={errors.expiryMonth?.message}
+              mono
+              placeholder="MM"
+              {...register('expiryMonth')}
+            />
+            <ValidatedInput
+              label="Expiry Year (YYYY)"
+              type="text"
+              error={errors.expiryYear?.message}
+              mono
+              placeholder="YYYY"
+              {...register('expiryYear')}
+            />
+          </div>
+          <ValidatedInput
+            label="CVV"
+            type="password"
+            error={errors.cvv?.message}
+            mono
+            placeholder="•••"
+            {...register('cvv')}
+          />
+          <ValidatedInput
+            label="Card Holder Name"
+            type="text"
+            error={errors.holderName?.message}
+            placeholder="Name on card"
+            {...register('holderName')}
+          />
+          <SubmitButton
+            label="Save Card"
+            loading={isSubmitting}
+            loadingText="[ VERIFYING... ]"
             icon={<Save size={14} />}
           />
         </form>
@@ -300,7 +406,9 @@ const TABS = [
 export default function UserProfile({ onClose }) {
   const [activeTab, setActiveTab] = useState('rides');
   const [editing, setEditing]     = useState(false);
+  const [addingCard, setAddingCard] = useState(false);
   const [user, setUser]           = useState(MOCK_USER);
+  const [cards, setCards]         = useState(MOCK_CARDS);
 
   function handleSaveProfile(updated) {
     setUser(prev => ({
@@ -311,6 +419,20 @@ export default function UserProfile({ onClose }) {
       initials: updated.name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2),
     }));
     setEditing(false);
+  }
+
+  function handleAddCard(cardData) {
+    const newCard = {
+      id: `card-${Date.now()}`,
+      type: 'visa',
+      last4: String(cardData.cardNumber).slice(-4),
+      expiry: `${String(cardData.expiryMonth).padStart(2, '0')}/${String(cardData.expiryYear).slice(-2)}`,
+      holder: cardData.holderName.toUpperCase(),
+      variant: 'charcoal',
+      primary: false,
+    };
+    setCards(prev => [...prev, newCard]);
+    setAddingCard(false);
   }
 
   return (
@@ -431,13 +553,14 @@ export default function UserProfile({ onClose }) {
                 exit={{ opacity: 0, y: -10 }}
                 variants={STAGGER}
               >
-                {MOCK_CARDS.map((card) => (
+                {cards.map((card) => (
                   <PaymentCard key={card.id} card={card} />
                 ))}
 
                 {/* Add new card button */}
                 <motion.button
                   className="payment-add-btn"
+                  onClick={() => setAddingCard(true)}
                   variants={FADE_UP}
                   whileHover={{ scale: 1.02, borderColor: 'rgba(200, 191, 176, 0.35)' }}
                   whileTap={{ scale: 0.98 }}
@@ -461,6 +584,12 @@ export default function UserProfile({ onClose }) {
             user={user}
             onClose={() => setEditing(false)}
             onSave={handleSaveProfile}
+          />
+        )}
+        {addingCard && (
+          <AddPaymentSheet 
+            onClose={() => setAddingCard(false)}
+            onSave={handleAddCard}
           />
         )}
       </AnimatePresence>

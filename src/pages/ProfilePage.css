@@ -1,0 +1,485 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   ProfilePage.css — Vantablack profile settings
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Page shell ────────────────────────────────────────────────────────── */
+.profile-page {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: #000000;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+.profile-page__inner {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 20px 80px;
+}
+
+/* ── Sticky top bar ────────────────────────────────────────────────────── */
+.profile-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0;
+  background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.profile-topbar__back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.profile-topbar__back:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.profile-topbar__title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #e5e4e2;
+  flex: 1;
+}
+
+.profile-topbar__role-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: 1px solid rgba(200, 191, 176, 0.25);
+  background: rgba(200, 191, 176, 0.08);
+  color: rgba(200, 191, 176, 0.7);
+}
+
+/* ── Section accordion ──────────────────────────────────────────────────── */
+.profile-section {
+  margin-top: 16px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: rgba(10, 10, 10, 0.65);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.profile-section__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 20px;
+  cursor: pointer;
+  border: none;
+  width: 100%;
+  background: transparent;
+  color: #e5e4e2;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-align: left;
+  transition: background 0.2s;
+}
+
+.profile-section__header:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.profile-section__header-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(200, 191, 176, 0.6);
+  flex-shrink: 0;
+}
+
+.profile-section__header-text {
+  flex: 1;
+}
+
+.profile-section__chevron {
+  color: rgba(255, 255, 255, 0.3);
+  transition: transform 0.3s ease;
+  flex-shrink: 0;
+}
+
+.profile-section__chevron--open {
+  transform: rotate(180deg);
+}
+
+.profile-section__body {
+  padding: 0 20px 20px;
+}
+
+/* ── Form elements ──────────────────────────────────────────────────────── */
+.pp-field {
+  margin-bottom: 16px;
+}
+
+.pp-field__label {
+  display: block;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.3);
+  margin-bottom: 6px;
+}
+
+.pp-field__input {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e5e4e2;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s;
+  box-sizing: border-box;
+}
+
+.pp-field__input:focus {
+  border-color: rgba(212, 175, 55, 0.5);
+  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.08);
+}
+
+.pp-field__input--readonly {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pp-field__input--select {
+  appearance: none;
+  cursor: pointer;
+}
+
+.pp-field__email-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pp-field__lock-icon {
+  color: rgba(255, 255, 255, 0.2);
+  flex-shrink: 0;
+}
+
+.pp-field__lock-tooltip {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.25);
+  margin-left: 4px;
+}
+
+/* ── Buttons ────────────────────────────────────────────────────────────── */
+.pp-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 24px;
+  border: none;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #c8bfb0 0%, #dfd0b8 50%, #c8bfb0 100%);
+  color: #000000;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: opacity 0.2s, transform 0.15s;
+}
+
+.pp-btn-primary:hover {
+  opacity: 0.9;
+}
+
+.pp-btn-primary:active {
+  transform: scale(0.97);
+}
+
+.pp-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pp-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.6);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.pp-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.pp-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border: none;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.pp-btn-danger:hover {
+  background: rgba(220, 38, 38, 0.12);
+  color: rgba(239, 68, 68, 0.85);
+}
+
+.pp-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.4);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.pp-btn-icon:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* ── Photo section ──────────────────────────────────────────────────────── */
+.pp-avatar-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.pp-avatar {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid rgba(200, 191, 176, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0a0a0a;
+  flex-shrink: 0;
+}
+
+.pp-avatar__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pp-avatar__initials {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 36px;
+  font-weight: 600;
+  color: rgba(200, 191, 176, 0.7);
+  letter-spacing: 0.05em;
+}
+
+.pp-avatar-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+/* ── Address / Payment list item ────────────────────────────────────────── */
+.pp-list-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.pp-list-item:last-child {
+  border-bottom: none;
+}
+
+.pp-list-item__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.pp-list-item__label {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: #e5e4e2;
+}
+
+.pp-list-item__sub {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.4);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pp-list-item__card-info {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  color: #e5e4e2;
+  letter-spacing: 0.04em;
+}
+
+.pp-list-item__card-type {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: rgba(200, 191, 176, 0.6);
+}
+
+/* ── Inline add form ────────────────────────────────────────────────────── */
+.pp-add-form {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.pp-add-form__title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.35);
+  margin-bottom: 12px;
+}
+
+.pp-add-form__row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.pp-add-form__row > * {
+  flex: 1;
+}
+
+/* ── Success flash ──────────────────────────────────────────────────────── */
+.pp-success-flash {
+  padding: 10px 16px;
+  border-radius: 8px;
+  border: 1px solid rgba(200, 191, 176, 0.25);
+  background: rgba(200, 191, 176, 0.08);
+  color: rgba(200, 191, 176, 0.85);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 16px;
+}
+
+/* ── Error inline ───────────────────────────────────────────────────────── */
+.pp-error-inline {
+  padding: 10px 16px;
+  border-radius: 8px;
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  background: rgba(239, 68, 68, 0.08);
+  color: rgba(239, 68, 68, 0.85);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+/* ── Payment disclaimer ─────────────────────────────────────────────────── */
+.pp-disclaimer {
+  margin-top: 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.35);
+  line-height: 1.5;
+}
+
+/* ── Personal info display ──────────────────────────────────────────────── */
+.pp-info-name {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 24px;
+  font-weight: 600;
+  color: #e5e4e2;
+  margin-bottom: 12px;
+}
+
+.pp-info-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.pp-info-value {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.pp-info-muted {
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.pp-field-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+/* ── Empty state ────────────────────────────────────────────────────────── */
+.pp-empty {
+  text-align: center;
+  padding: 16px 0;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.25);
+}

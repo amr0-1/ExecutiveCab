@@ -47,6 +47,10 @@ export const loginSchema = z.object({
   password: trimmed.min(1, 'Password is required'),
 });
 
+export const forgotPasswordSchema = z.object({
+  email: emailField,
+});
+
 export const registerSchema = z
   .object({
     name:     nameField,

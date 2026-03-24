@@ -73,6 +73,14 @@ export default function Dashboard() {
               Book a Ride
             </button>
             <button
+              onClick={() => navigate('/profile')}
+              className="flex-1 font-sans text-xs font-medium tracking-[0.14em] uppercase px-6 py-3 rounded-full border border-[#dfd0b8]/25 text-[#dfd0b8]/70 hover:text-[#dfd0b8] hover:border-[#dfd0b8]/50 transition-all duration-300"
+            >
+              Profile &amp; Settings
+            </button>
+          </div>
+          <div className="mt-3 flex">
+            <button
               onClick={() => logout(navigate)}
               className="flex-1 font-sans text-xs font-medium tracking-[0.14em] uppercase px-6 py-3 rounded-full border border-white/10 text-white/40 hover:text-white/70 hover:border-white/25 transition-all duration-300"
             >

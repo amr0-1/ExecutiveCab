@@ -13,6 +13,7 @@ const ROLE_HIERARCHY = {
   admin:       ['super_admin', 'admin'],
   driver:      ['driver'],
   user:        ['super_admin', 'admin', 'user'],
+  any:         ['super_admin', 'admin', 'driver', 'user'],
 };
 
 const ROLE_HOME = {

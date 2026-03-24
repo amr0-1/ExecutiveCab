@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 
 const pointSchema = new mongoose.Schema(
   {
@@ -50,10 +51,32 @@ const userSchema = new mongoose.Schema(
       minlength: 6,
       select: false,
     },
+    profilePhoto: {
+      type: String,
+      default: '',
+    },
     phone: {
       type: String,
+      default: '',
       trim: true,
     },
+    savedAddresses: [
+      {
+        label: { type: String },
+        address: { type: String },
+        coords: {
+          lat: { type: Number },
+          lng: { type: Number },
+        },
+      },
+    ],
+    savedPaymentMethods: [
+      {
+        cardType: { type: String },
+        lastFour: { type: String },
+        expiry: { type: String },
+      },
+    ],
     role: {
       type: String,
       enum: ['passenger', 'driver', 'admin', 'super_admin'],
@@ -72,6 +95,8 @@ const userSchema = new mongoose.Schema(
       ref: 'Ride',
       default: null,
     },
+    passwordResetToken: String,
+    passwordResetExpires: Date,
   },
   { timestamps: true }
 );
@@ -85,6 +110,20 @@ userSchema.pre('save', async function () {
 // Compare candidate password with stored hash
 userSchema.methods.comparePassword = async function (candidatePassword) {
   return bcrypt.compare(candidatePassword, this.password);
+};
+
+// Generate and hash password reset token
+userSchema.methods.createPasswordResetToken = function () {
+  const resetToken = crypto.randomBytes(32).toString('hex');
+
+  this.passwordResetToken = crypto
+    .createHash('sha256')
+    .update(resetToken)
+    .digest('hex');
+
+  this.passwordResetExpires = Date.now() + 10 * 60 * 1000; // 10 minutes
+
+  return resetToken;
 };
 
 userSchema.index({ current_location: '2dsphere' });

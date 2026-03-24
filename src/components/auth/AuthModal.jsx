@@ -5,7 +5,7 @@ import { X, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { loginUser } from '../../utils/devAuth';
-import { loginSchema, registerSchema } from '../../utils/validationSchemas';
+import { loginSchema, registerSchema, forgotPasswordSchema } from '../../utils/validationSchemas';
 import { ValidatedInput, SubmitButton, FieldError } from '../FormComponents';
 
 /* ─── Framer presets — heavy, physical, premium ────────────────────────────── */
@@ -77,9 +77,12 @@ function RoleSelector({ role, onChange }) {
    AuthModal — Smoked-glass Login / Register overlay
    ═══════════════════════════════════════════════════════════════════════════ */
 export default function AuthModal({ onClose, onSuccess }) {
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
+  const [mode, setMode] = useState('login'); // 'login' | 'register' | 'forgot'
+  const [resetSent, setResetSent] = useState(false);
 
-  const schema = mode === 'login' ? loginSchema : registerSchema;
+  const schema = mode === 'login' ? loginSchema 
+    : mode === 'register' ? registerSchema 
+    : forgotPasswordSchema;
 
   const {
     register,
@@ -105,6 +108,28 @@ export default function AuthModal({ onClose, onSuccess }) {
 
   async function onValid(data) {
     setServerError('');
+    
+    if (mode === 'forgot') {
+      try {
+        const res = await fetch('/api/auth/forgot-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: data.email }),
+        });
+
+        if (!res.ok) {
+          const json = await res.json().catch(() => ({}));
+          setServerError(json.message || 'Failed to send reset link');
+          return;
+        }
+
+        setResetSent(true);
+      } catch {
+        setServerError('Network error — could not reach server');
+      }
+      return;
+    }
+
     const endpoint = mode === 'login' ? '/api/auth/login' : '/api/auth/register';
 
     const body = mode === 'login'
@@ -143,8 +168,10 @@ export default function AuthModal({ onClose, onSuccess }) {
     }
   }
 
-  function switchMode() {
-    setMode(mode === 'login' ? 'register' : 'login');
+  function handleModeChange(newMode) {
+    setMode(newMode);
+    setResetSent(false);
+    setServerError('');
     reset({ name: '', email: '', password: '', confirm: '', role: 'user' });
   }
 
@@ -200,13 +227,13 @@ export default function AuthModal({ onClose, onSuccess }) {
               className="font-sans text-[10px] font-semibold tracking-[0.35em] uppercase text-[#C9A96E]/40"
               layout
             >
-              {mode === 'login' ? 'Welcome Back' : 'Join Executive'}
+              {mode === 'login' ? 'Welcome Back' : mode === 'register' ? 'Join Executive' : 'Account Recovery'}
             </motion.span>
             <motion.h2
               className="font-['Cormorant_Garamond',serif] text-3xl font-semibold italic tracking-tight text-[#E8E8E8] mt-2"
               layout
             >
-              {mode === 'login' ? 'Sign In' : 'Create Account'}
+              {mode === 'login' ? 'Sign In' : mode === 'register' ? 'Create Account' : 'Reset Password'}
             </motion.h2>
 
             {/* Animated underline */}
@@ -262,6 +289,7 @@ export default function AuthModal({ onClose, onSuccess }) {
                 <motion.div variants={FIELD_VARIANTS} className="flex justify-end">
                   <button
                     type="button"
+                    onClick={() => handleModeChange('forgot')}
                     className="text-[#C9A96E]/50 hover:text-[#C9A96E]/80 transition-colors font-medium cursor-pointer font-sans text-[10px] tracking-widest uppercase"
                   >
                     Forgot Password?
@@ -273,6 +301,56 @@ export default function AuthModal({ onClose, onSuccess }) {
                   loading={isSubmitting}
                   loadingText="[ AUTHENTICATING... ]"
                 />
+              </motion.form>
+            ) : mode === 'forgot' ? (
+              <motion.form
+                key="forgot-form"
+                variants={FORM_VARIANTS}
+                initial="hidden"
+                animate="visible"
+                exit="exit"
+                onSubmit={handleSubmit(onValid)}
+                className="flex flex-col gap-5"
+                noValidate
+              >
+                {resetSent ? (
+                  <motion.div variants={FIELD_VARIANTS} className="text-center py-4">
+                    <div className="w-12 h-12 rounded-full border border-[#C9A96E]/30 bg-[#C9A96E]/10 flex items-center justify-center mx-auto mb-4">
+                      <span className="text-[#C9A96E] text-xl">✓</span>
+                    </div>
+                    <h3 className="text-white text-lg mb-2 font-['Cormorant_Garamond',serif] italic tracking-tight">Reset Link Sent</h3>
+                    <p className="text-white/50 text-xs leading-relaxed mb-6 px-4">
+                      We've sent password reset instructions to your email address.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => handleModeChange('login')}
+                      className="w-full py-3 rounded-md bg-white/5 text-white/50 hover:bg-white/10 hover:text-white transition-all duration-200 text-xs font-semibold tracking-widest uppercase cursor-pointer"
+                    >
+                      Return to Sign In
+                    </button>
+                  </motion.div>
+                ) : (
+                  <>
+                    <motion.div variants={FIELD_VARIANTS} className="mb-2">
+                       <p className="text-white/50 text-xs leading-relaxed text-center">
+                         Enter your email address and we'll send you a link to reset your password.
+                       </p>
+                    </motion.div>
+                    <ValidatedInput
+                      label="Email"
+                      type="email"
+                      placeholder="you@example.com"
+                      error={errors.email?.message}
+                      {...register('email')}
+                    />
+                    <SubmitButton
+                      label="Send Reset Link"
+                      loading={isSubmitting}
+                      loadingText="[ SENDING... ]"
+                    />
+                  </>
+                )}
               </motion.form>
             ) : (
               <motion.form
@@ -338,11 +416,11 @@ export default function AuthModal({ onClose, onSuccess }) {
           {/* ── Toggle mode ───────────────────────────────────────────────── */}
           <div className="text-center">
             <span className="font-sans text-xs font-light text-white/25">
-              {mode === 'login' ? "Don't have an account?" : 'Already have an account?'}
+              {mode === 'login' ? "Don't have an account?" : mode === 'register' ? 'Already have an account?' : 'Remember your password?'}
             </span>{' '}
             <button
               type="button"
-              onClick={switchMode}
+              onClick={() => handleModeChange(mode === 'login' ? 'register' : 'login')}
               className="text-[#C9A96E]/70 hover:text-[#C9A96E] transition-colors font-medium cursor-pointer font-sans text-xs tracking-wide"
             >
               {mode === 'login' ? 'Register' : 'Sign In'}

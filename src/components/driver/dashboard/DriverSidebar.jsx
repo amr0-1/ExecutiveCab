@@ -87,10 +87,23 @@ export default function DriverSidebar({ activeTab, onTabChange, isOnline, onTogg
         </div>
       </div>
 
+      {/* Profile & Settings */}
+      <motion.button
+        className="ds__nav-btn"
+        style={{ opacity: 0.6 }}
+        onClick={() => navigate('/profile')}
+        whileHover={{ x: 2, opacity: 1 }}
+        whileTap={{ scale: 0.97 }}
+        transition={{ type: 'spring', damping: 28, stiffness: 220 }}
+      >
+        <span className="ds__nav-icon">⚙</span>
+        <span className="ds__nav-label">Profile &amp; Settings</span>
+      </motion.button>
+
       {/* Logout */}
       <motion.button
         className="ds__nav-btn"
-        style={{ marginTop: 'auto', opacity: 0.6 }}
+        style={{ marginTop: 4, opacity: 0.6 }}
         onClick={() => logout(navigate)}
         whileHover={{ x: 2, opacity: 1 }}
         whileTap={{ scale: 0.97 }}
