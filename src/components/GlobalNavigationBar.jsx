@@ -1,5 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import { useSearchParams } from 'react-router-dom';
+import { LogOut } from 'lucide-react';
+import { getUser, clearUser } from '../utils/devAuth';
 import './GlobalNavigationBar.css';
 
 // ─── Nav link definitions ─────────────────────────────────────────────────────
@@ -18,6 +21,14 @@ function resolveActiveId(phase) {
 // ─── Public component ─────────────────────────────────────────────────────────
 export default function GlobalNavigationBar({ phase, onNavigate }) {
   const [hoveredId, setHoveredId] = useState(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(() => !!getUser());
+  const [, setSearchParams] = useSearchParams();
+
+  useEffect(() => {
+    const sync = () => setIsAuthenticated(!!getUser());
+    window.addEventListener('executive_auth_change', sync);
+    return () => window.removeEventListener('executive_auth_change', sync);
+  }, []);
 
   const navLinks = NAV_LINKS;
   const activeId = resolveActiveId(phase);
@@ -84,26 +95,63 @@ export default function GlobalNavigationBar({ phase, onNavigate }) {
         ))}
       </div>
 
-      {/* ── Right — User profile avatar ───────────────────────────────────── */}
+      {/* ── Right — Auth & Profile ────────────────────────────────────────── */}
       <div className="global-nav__right">
-        <motion.button
-          className="global-nav__avatar-btn"
-          whileHover={{
-            scale: 1.07,
-            borderColor: 'rgba(200, 191, 176, 0.45)',
-            backgroundColor: 'rgba(255, 255, 255, 0.09)',
-          }}
-          whileTap={{ scale: 0.93 }}
-          transition={{ type: 'spring', stiffness: 420, damping: 26 }}
-          aria-label="User profile"
-          type="button"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigate?.('profile');
-          }}
-        >
-          <span className="global-nav__avatar-initials">ER</span>
-        </motion.button>
+        {!isAuthenticated ? (
+          <motion.button
+            className="global-nav__login-btn"
+            whileHover={{
+              scale: 1.05,
+              borderColor: 'rgba(200, 191, 176, 0.45)',
+              backgroundColor: 'rgba(255, 255, 255, 0.09)',
+            }}
+            whileTap={{ scale: 0.95 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 26 }}
+            aria-label="Log in"
+            type="button"
+            onClick={() => setSearchParams({ auth: 'true' })}
+          >
+            Log In
+          </motion.button>
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <motion.button
+              className="global-nav__logout-btn"
+              whileHover={{
+                scale: 1.07,
+                borderColor: 'rgba(200, 191, 176, 0.45)',
+                backgroundColor: 'rgba(255, 255, 255, 0.09)',
+                color: '#ff6b6b'
+              }}
+              whileTap={{ scale: 0.93 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 26 }}
+              aria-label="Log out"
+              type="button"
+              onClick={() => clearUser()}
+              title="Log Out"
+            >
+              <LogOut size={14} />
+            </motion.button>
+            <motion.button
+              className="global-nav__avatar-btn"
+              whileHover={{
+                scale: 1.07,
+                borderColor: 'rgba(200, 191, 176, 0.45)',
+                backgroundColor: 'rgba(255, 255, 255, 0.09)',
+              }}
+              whileTap={{ scale: 0.93 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 26 }}
+              aria-label="User profile"
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate?.('profile');
+              }}
+            >
+              <span className="global-nav__avatar-initials">ER</span>
+            </motion.button>
+          </div>
+        )}
       </div>
 
     </motion.nav>
