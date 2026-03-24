@@ -11,7 +11,6 @@ import Support from './pages/Support.jsx'
 import Privacy from './pages/Privacy.jsx'
 import Terms from './pages/Terms.jsx'
 import DriverHome from "./components/driver/dashboard/DriverDashboard.jsx";
-import ProfilePage from './pages/ProfilePage.jsx';
 import AuthGate from './components/AuthGate.jsx';
 import ResetPassword from './pages/ResetPassword.jsx';
 
@@ -48,14 +47,6 @@ createRoot(rootEl).render(
             element={
               <ProtectedRoute role="driver">
                 <DriverHome />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/profile"
-            element={
-              <ProtectedRoute role="any">
-                <ProfilePage />
               </ProtectedRoute>
             }
           />

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   User, MapPin, Clock, CreditCard, ChevronRight, Shield,
@@ -9,6 +9,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { formatINR } from '../utils/currency';
 import { editProfileSchema, creditCardSchema } from '../utils/validationSchemas';
 import { ValidatedInput, SubmitButton } from './FormComponents';
+import useProfileStore from '../store/useProfileStore';
 import './UserProfile.css';
 
 /* ─── Framer Motion presets ────────────────────────────────────────────────── */
@@ -404,35 +405,57 @@ const TABS = [
    UserProfile — Full-screen overlay page
    ═══════════════════════════════════════════════════════════════════════════════ */
 export default function UserProfile({ onClose }) {
+  const { profile, fetchProfile, updatePersonalInfo, addPaymentMethod } = useProfileStore();
+
+  useEffect(() => {
+    fetchProfile();
+  }, []);
+
   const [activeTab, setActiveTab] = useState('rides');
   const [editing, setEditing]     = useState(false);
   const [addingCard, setAddingCard] = useState(false);
-  const [user, setUser]           = useState(MOCK_USER);
-  const [cards, setCards]         = useState(MOCK_CARDS);
 
-  function handleSaveProfile(updated) {
-    setUser(prev => ({
-      ...prev,
-      name:     updated.name,
-      email:    updated.email,
-      phone:    updated.phone,
-      initials: updated.name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2),
-    }));
-    setEditing(false);
+  // Map backend profile to UI props
+  const user = profile ? {
+    name:     profile.name || '',
+    initials: profile.name ? profile.name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2) : '?',
+    email:    profile.email || '',
+    phone:    profile.phone || '',
+    member:   profile.role ? profile.role.toUpperCase() : 'USER',
+    rides:    0,     // Backend does not track this yet
+    rating:   '5.0', // Backend does not track this yet
+  } : MOCK_USER;
+
+  const displayCards = (profile?.savedPaymentMethods || []).map((c, i) => ({
+    id:      c._id || `card-${Date.now()}-${i}`,
+    type:    c.cardType?.toLowerCase() === 'mastercard' ? 'mastercard' : 'visa',
+    last4:   c.lastFour,
+    expiry:  c.expiry,
+    holder:  (profile.name || '').toUpperCase(),
+    variant: i % 2 === 0 ? 'charcoal' : 'platinum',
+    primary: i === 0,
+  }));
+
+  const uiCards = profile ? displayCards : MOCK_CARDS;
+
+  async function handleSaveProfile(updated) {
+    try {
+      await updatePersonalInfo({ name: updated.name, phone: updated.phone });
+      setEditing(false);
+    } catch (_) {
+      // Errors handled by store
+    }
   }
 
-  function handleAddCard(cardData) {
-    const newCard = {
-      id: `card-${Date.now()}`,
-      type: 'visa',
-      last4: String(cardData.cardNumber).slice(-4),
-      expiry: `${String(cardData.expiryMonth).padStart(2, '0')}/${String(cardData.expiryYear).slice(-2)}`,
-      holder: cardData.holderName.toUpperCase(),
-      variant: 'charcoal',
-      primary: false,
-    };
-    setCards(prev => [...prev, newCard]);
-    setAddingCard(false);
+  async function handleAddCard(cardData) {
+    try {
+      await addPaymentMethod({
+        cardType: 'Visa', // Defaulting for now
+        lastFour: String(cardData.cardNumber).slice(-4),
+        expiry: `${String(cardData.expiryMonth).padStart(2, '0')}/${String(cardData.expiryYear).slice(-2)}`,
+      });
+      setAddingCard(false);
+    } catch (_) {}
   }
 
   return (
@@ -553,7 +576,7 @@ export default function UserProfile({ onClose }) {
                 exit={{ opacity: 0, y: -10 }}
                 variants={STAGGER}
               >
-                {cards.map((card) => (
+                {uiCards.map((card) => (
                   <PaymentCard key={card.id} card={card} />
                 ))}
 
