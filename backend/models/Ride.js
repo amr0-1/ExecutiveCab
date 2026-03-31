@@ -50,6 +50,13 @@ const rideSchema = new mongoose.Schema(
       default: null,
     },
 
+    // ─── Vehicle Tier ────────────────────────────────────────────────
+    tier: {
+      type: String,
+      enum: ['Economy', 'Executive', 'Luxury SUV'],
+      required: [true, 'Vehicle tier is required'],
+    },
+
     // ─── Fares ───────────────────────────────────────────────────────
     estimated_fare: {
       type: Number,
@@ -64,15 +71,31 @@ const rideSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: [
-        'Pending',
-        'Driver_Assigned',
-        'En_Route_To_Pickup',
-        'Arrived',
-        'In_Progress',
-        'Completed',
-        'Cancelled',
+        'pending',
+        'accepted',
+        'en_route_to_pickup',
+        'arrived',
+        'in_progress',
+        'completed',
+        'cancelled',
       ],
-      default: 'Pending',
+      default: 'pending',
+    },
+
+    // ─── Cancellation tracking ──────────────────────────────────────
+    cancelled_at: {
+      type: Date,
+      default: null,
+    },
+    cancelled_by: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    cancellation_reason: {
+      type: String,
+      trim: true,
+      default: null,
     },
   },
   { timestamps: true }

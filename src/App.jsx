@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import './App.css';
@@ -13,6 +13,8 @@ import DriverInfoSheet       from './components/DriverInfoSheet';
 import GlobalNavigationBar   from './components/GlobalNavigationBar';
 import UserProfile           from './components/UserProfile';
 import DriverOnboarding      from './components/driver/auth/DriverOnboarding';
+import { normalizeRole, getUser } from './utils/devAuth';
+import useRideStore          from './store/useRideStore';
 
 const DEV_SHOW = false;
 
@@ -25,45 +27,139 @@ const DEV_SHOW = false;
 //  'active'      → driver matched; live journey tracking (ActiveJourneyTracker)
 //                    DriverInfoSheet is toggled via clicking the driver identity strip
 //
-// All backend values are mocked in local state.
 // ─────────────────────────────────────────────────────────────────────────────
-
-
-function mockEstimate(pickup, dropoff) {
-  const seed = ((pickup.length * 7) + (dropoff.length * 13)) % 10;
-  return {
-    etaMinutes: 4 + seed,
-    distanceKm: parseFloat((1.8 + seed * 0.3).toFixed(1)),
-  };
-}
 
 function App() {
   const navigate = useNavigate();
+  const rideStore = useRideStore();
 
   // Phase drives both UI layer visibility and ExecutiveMap rendering mode
-  const [phase,        setPhase]        = useState('home');
-  const [estimate,     setEstimate]     = useState({ etaMinutes: 8, distanceKm: 2.4 });
-  const [tier,         setTier]         = useState(null);
+  const [phase, setPhase] = useState('home');
+  const [estimate, setEstimate] = useState({ etaMinutes: 8, distanceKm: 2.4 });
+  const [tier, setTier] = useState(null);
   const [activeDriver, setActiveDriver] = useState(null);
   const [vehicleCoords, setVehicleCoords] = useState({ current: null, next: null });
   const [showDriverInfo, setShowDriverInfo] = useState(false);
+
+  // Route coordinates for API calls
+  const [routeData, setRouteData] = useState({
+    pickupCoords: null,
+    dropoffCoords: null,
+    pickupAddress: '',
+    dropoffAddress: '',
+  });
+
+  // User's current GPS location for map centering
+  const [userLocation, setUserLocation] = useState(null);
+
+  // Ref to track if we're currently fetching estimates
+  const fetchingEstimates = useRef(false);
+
+  // ── Check for active ride on mount (persist state across reloads) ──────────
+  useEffect(() => {
+    const user = getUser();
+    if (user && user.role === 'passenger') {
+      rideStore.fetchActiveRide().then((ride) => {
+        if (ride) {
+          // Restore ride state
+          setActiveDriver(ride.driver || null);
+          setTier({ tier: ride.tier });
+          setPhase(ride.driver ? 'active' : 'matching');
+        }
+      }).catch(() => {
+        // No active ride or error - continue normally
+      });
+    }
+  }, []);
 
   // ── home → discovery ─────────────────────────────────────────────────────
   const handleHomeEnter = useCallback(() => {
     setPhase('discovery');
   }, []);
 
-  // ── discovery → estimation ────────────────────────────────────────────────
-  const handleRouteConfirmed = useCallback((pickup, dropoff) => {
-    setEstimate(mockEstimate(pickup, dropoff));
-    setPhase('estimation');
+  // ── Handle GPS location update from CommandCenter ──────────────────────────
+  const handleLocationUpdate = useCallback((coords) => {
+    setUserLocation(coords);
   }, []);
 
+  // ── discovery → estimation ────────────────────────────────────────────────
+  const handleRouteConfirmed = useCallback(async (pickup, dropoff, pickupCoords) => {
+    // Store route data
+    setRouteData({
+      pickupCoords: pickupCoords || null,
+      dropoffCoords: null, // Will be geocoded if needed
+      pickupAddress: pickup,
+      dropoffAddress: dropoff,
+    });
+
+    // If we have coordinates, fetch real estimates from API
+    if (pickupCoords && !fetchingEstimates.current) {
+      fetchingEstimates.current = true;
+
+      // For now, use a mock dropoff coordinate offset from pickup
+      // In production, this would come from geocoding the dropoff address
+      const mockDropoffCoords = [
+        pickupCoords[0] + 0.02 + (Math.random() * 0.02),
+        pickupCoords[1] - 0.01 + (Math.random() * 0.01),
+      ];
+
+      setRouteData((prev) => ({ ...prev, dropoffCoords: mockDropoffCoords }));
+
+      try {
+        const estimatesData = await rideStore.getFareEstimate(pickupCoords, mockDropoffCoords);
+        setEstimate({
+          etaMinutes: estimatesData.estimated_duration_mins,
+          distanceKm: estimatesData.distance_km,
+        });
+      } catch {
+        // Fallback to simple estimate based on address length (legacy behavior)
+        const seed = ((pickup.length * 7) + (dropoff.length * 13)) % 10;
+        setEstimate({
+          etaMinutes: 4 + seed,
+          distanceKm: parseFloat((1.8 + seed * 0.3).toFixed(1)),
+        });
+      } finally {
+        fetchingEstimates.current = false;
+      }
+    } else {
+      // Fallback when no GPS coordinates
+      const seed = ((pickup.length * 7) + (dropoff.length * 13)) % 10;
+      setEstimate({
+        etaMinutes: 4 + seed,
+        distanceKm: parseFloat((1.8 + seed * 0.3).toFixed(1)),
+      });
+    }
+
+    setPhase('estimation');
+  }, [rideStore]);
+
   // ── estimation → matching ─────────────────────────────────────────────────
-  const handleRideConfirmed = useCallback((selectedTier) => {
+  const handleRideConfirmed = useCallback(async (selectedTier) => {
     setTier(selectedTier);
     setPhase('matching');
-  }, []);
+
+    // Request ride via API if we have coordinates
+    if (routeData.pickupCoords && routeData.dropoffCoords) {
+      try {
+        await rideStore.requestRide({
+          pickup: {
+            type: 'Point',
+            coordinates: routeData.pickupCoords,
+          },
+          dropoff: {
+            type: 'Point',
+            coordinates: routeData.dropoffCoords,
+          },
+          tier: selectedTier.tier || selectedTier.label?.replace(' ', ' '),
+          pickup_address: routeData.pickupAddress,
+          dropoff_address: routeData.dropoffAddress,
+        });
+      } catch (err) {
+        console.error('Failed to request ride:', err);
+        // Continue with matching - the overlay will handle timeout/errors
+      }
+    }
+  }, [routeData, rideStore]);
 
   // ── matching → active (driver matched, go straight to live journey)
   const handleDriverMatched = useCallback((driver) => {
@@ -73,13 +169,28 @@ function App() {
   }, []);
 
   // ── any phase → discovery (full reset)
-  const handleCancel = useCallback(() => {
+  const handleCancel = useCallback(async () => {
+    // Cancel ride via API if we have an active ride
+    if (rideStore.activeRide) {
+      try {
+        await rideStore.cancelRide(rideStore.activeRide._id, 'Cancelled by passenger');
+      } catch (err) {
+        console.error('Failed to cancel ride:', err);
+      }
+    }
+
     setShowDriverInfo(false);
     setTier(null);
     setActiveDriver(null);
     setEstimate({ etaMinutes: 8, distanceKm: 2.4 });
+    setRouteData({
+      pickupCoords: null,
+      dropoffCoords: null,
+      pickupAddress: '',
+      dropoffAddress: '',
+    });
     setPhase('discovery');
-  }, []);
+  }, [rideStore]);
 
   // ── Toggle driver info sheet from active ride UI ─────────────────────────
   const handleToggleDriverInfo = useCallback(() => {
@@ -91,15 +202,22 @@ function App() {
 
   // Called after AuthModal succeeds — navigate by role
   const handleAuthSuccess = useCallback((role) => {
-    if (role === 'super_admin' || role === 'admin') {
+    const normalizedRole = normalizeRole(role);
+
+    if (normalizedRole === 'super_admin' || normalizedRole === 'admin') {
       navigate('/admin');
-    } else if (role === 'driver') {
-      setShowDriverOnboarding(true);
+    } else if (normalizedRole === 'driver') {
       navigate('/driver');
     } else {
-      navigate('/dashboard');
+      // Passenger login → transition directly into the ride-booking interface
+      setPhase('discovery');
     }
   }, [navigate]);
+
+  // ── Launch driver onboarding independently from the footer ────────────────
+  const handleLaunchDriverOnboarding = useCallback(() => {
+    setShowDriverOnboarding(true);
+  }, []);
 
   // ── GlobalNavigationBar link handler ─────────────────────────────────────────
   const handleNavigate = useCallback((targetPhase) => {
@@ -120,7 +238,12 @@ function App() {
       <GlobalNavigationBar phase={phase} onNavigate={handleNavigate} />
 
       {/* ── Layer 0 — Full-screen Mapbox canvas ──────────────────────────── */}
-      <ExecutiveMap phase={phase} activeDriver={activeDriver} onVehicleMove={setVehicleCoords} />
+      <ExecutiveMap
+        phase={phase}
+        activeDriver={activeDriver}
+        onVehicleMove={setVehicleCoords}
+        userLocation={userLocation}
+      />
 
       {/* ── Cinematic page-transition layer ──────────────────────────────── */}
       {/*                                                                      */}
@@ -146,7 +269,11 @@ function App() {
             exit={{ opacity: 0, pointerEvents: 'none', transition: { duration: 0.8, ease: 'easeInOut' } }}
             style={{ position: 'absolute', inset: 0, zIndex: 100 }}
           >
-            <Home onEnter={handleHomeEnter} onAuthSuccess={handleAuthSuccess} />
+            <Home
+              onEnter={handleHomeEnter}
+              onAuthSuccess={handleAuthSuccess}
+              onLaunchDriverOnboarding={handleLaunchDriverOnboarding}
+            />
           </motion.div>
 
         ) : (
@@ -167,7 +294,10 @@ function App() {
 
             {/* ── Phase-specific booking UI ─────────────────────────────── */}
             {phase === 'discovery' && (
-              <CommandCenter onRouteConfirmed={handleRouteConfirmed} />
+              <CommandCenter
+                onRouteConfirmed={handleRouteConfirmed}
+                onLocationUpdate={handleLocationUpdate}
+              />
             )}
 
             {phase === 'estimation' && (
@@ -177,6 +307,7 @@ function App() {
                   distanceKm={estimate.distanceKm}
                 />
                 <RideCarousel
+                  estimates={rideStore.estimates?.estimates}
                   onSelect={setTier}
                   onConfirm={handleRideConfirmed}
                 />
@@ -224,7 +355,7 @@ function App() {
               )}
             </AnimatePresence>
 
-            
+
 
             </div>
           </motion.div>

@@ -2,7 +2,10 @@ import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useSearchParams } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
-import { getUser, clearUser } from '../utils/devAuth';
+import { useNavigate } from 'react-router-dom';
+import { getUser } from '../utils/devAuth';
+import { logout } from '../utils/logout';
+import { getInitials } from '../utils/getInitials';
 import './GlobalNavigationBar.css';
 
 // ─── Nav link definitions ─────────────────────────────────────────────────────
@@ -23,6 +26,7 @@ export default function GlobalNavigationBar({ phase, onNavigate }) {
   const [hoveredId, setHoveredId] = useState(null);
   const [isAuthenticated, setIsAuthenticated] = useState(() => !!getUser());
   const [, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const sync = () => setIsAuthenticated(!!getUser());
@@ -127,7 +131,7 @@ export default function GlobalNavigationBar({ phase, onNavigate }) {
               transition={{ type: 'spring', stiffness: 420, damping: 26 }}
               aria-label="Log out"
               type="button"
-              onClick={() => clearUser()}
+              onClick={() => logout(navigate)}
               title="Log Out"
             >
               <LogOut size={14} />
@@ -148,7 +152,7 @@ export default function GlobalNavigationBar({ phase, onNavigate }) {
                 onNavigate?.('profile');
               }}
             >
-              <span className="global-nav__avatar-initials">ER</span>
+              <span className="global-nav__avatar-initials">{getInitials(getUser()?.name)}</span>
             </motion.button>
           </div>
         )}

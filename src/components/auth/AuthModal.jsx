@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { loginUser } from '../../utils/devAuth';
+import { loginUser, normalizeRole } from '../../utils/devAuth';
 import { loginSchema, registerSchema, forgotPasswordSchema } from '../../utils/validationSchemas';
-import { ValidatedInput, SubmitButton, FieldError } from '../FormComponents';
+import { ValidatedInput, SubmitButton } from '../FormComponents';
 
 /* ─── Framer presets — heavy, physical, premium ────────────────────────────── */
 const SPRING_HEAVY = { type: 'spring', stiffness: 300, damping: 28 };
@@ -42,36 +42,7 @@ const FIELD_VARIANTS = {
 /* ═══════════════════════════════════════════════════════════════════════════════
    AuthModal — Smoked-glass Login / Register overlay
    ═══════════════════════════════════════════════════════════════════════════ */
-/* ─── Role Selector (Register only) ────────────────────────────────────────── */
-function RoleSelector({ role, onChange }) {
-  const roles = [
-    { id: 'user',   label: 'Rider' },
-    { id: 'driver', label: 'Driver' },
-  ];
-  return (
-    <motion.div variants={FIELD_VARIANTS} className="flex flex-col gap-1.5">
-      <label className="font-sans text-[10px] font-semibold tracking-[0.2em] uppercase text-white/30">
-        I want to
-      </label>
-      <div className="flex gap-2">
-        {roles.map((r) => (
-          <button
-            key={r.id}
-            type="button"
-            onClick={() => onChange(r.id)}
-            className={`flex-1 py-2.5 rounded-md border text-xs font-semibold tracking-[0.12em] uppercase transition-all duration-200 cursor-pointer ${
-              role === r.id
-                ? 'border-[#C9A96E]/50 bg-[#C9A96E]/10 text-[#C9A96E]'
-                : 'border-white/10 bg-white/[0.03] text-white/30 hover:text-white/50'
-            }`}
-          >
-            {r.label}
-          </button>
-        ))}
-      </div>
-    </motion.div>
-  );
-}
+
 
 /* ═══════════════════════════════════════════════════════════════════════════════
    AuthModal — Smoked-glass Login / Register overlay
@@ -89,8 +60,6 @@ export default function AuthModal({ onClose, onSuccess }) {
     handleSubmit,
     formState: { errors, isSubmitting },
     reset,
-    setValue,
-    watch,
   } = useForm({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -98,11 +67,8 @@ export default function AuthModal({ onClose, onSuccess }) {
       email: '',
       password: '',
       confirm: '',
-      role: 'user',
     },
   });
-
-  const currentRole = watch('role');
 
   const [serverError, setServerError] = useState('');
 
@@ -138,7 +104,7 @@ export default function AuthModal({ onClose, onSuccess }) {
           name: data.name,
           email: data.email,
           password: data.password,
-          role: data.role === 'user' ? 'passenger' : data.role,
+          role: 'passenger',
         };
 
     try {
@@ -154,13 +120,16 @@ export default function AuthModal({ onClose, onSuccess }) {
         return;
       }
 
+
+
       localStorage.setItem('executive_token', json.token);
 
-      const frontendRole = json.user.role === 'passenger' ? 'user' : json.user.role;
+      const frontendRole = normalizeRole(json?.user?.role, json?.user);
       loginUser({
         name: json.user.name,
         email: json.user.email,
         role: frontendRole,
+        driver_profile: json?.user?.driver_profile,
       });
       onSuccess?.(frontendRole);
     } catch {
@@ -172,7 +141,8 @@ export default function AuthModal({ onClose, onSuccess }) {
     setMode(newMode);
     setResetSent(false);
     setServerError('');
-    reset({ name: '', email: '', password: '', confirm: '', role: 'user' });
+    setServerError('');
+    reset({ name: '', email: '', password: '', confirm: '' });
   }
 
   return createPortal(
@@ -245,6 +215,8 @@ export default function AuthModal({ onClose, onSuccess }) {
               layout
             />
           </div>
+
+
 
           {/* Server error banner */}
           {serverError && (
@@ -391,10 +363,6 @@ export default function AuthModal({ onClose, onSuccess }) {
                   error={errors.confirm?.message}
                   {...register('confirm')}
                 />
-
-                <RoleSelector role={currentRole} onChange={(r) => setValue('role', r)} />
-                <FieldError message={errors.role?.message} />
-
                 <SubmitButton
                   label="Create Account"
                   loading={isSubmitting}

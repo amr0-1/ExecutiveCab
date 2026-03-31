@@ -64,44 +64,47 @@ function KpiTile({ label, value, accent }) {
 }
 
 // ─── Sector-grouped tab configuration ─────────────────────────────────────
-const TAB_SECTORS = [
-  {
-    sector: 'OPERATIONS',
-    tabs: [
-      { id: 'map',      label: 'GOD-EYE MAP',       Icon: Map },
-      { id: 'dispatch', label: 'ACTIVE DISPATCH',    Icon: Radio },
-    ],
-  },
-  {
-    sector: 'FLEET VAULT',
-    tabs: [
-      { id: 'drivers',      label: 'DRIVER LEDGER',       Icon: Users },
-      { id: 'verification', label: 'VERIFICATION QUEUE',  Icon: ShieldCheck, badge: 3 },
-      { id: 'vehicles',     label: 'VEHICLE ASSETS',      Icon: Car },
-    ],
-  },
-  {
-    sector: 'FINANCIALS',
-    tabs: [
-      { id: 'surge',   label: 'SURGE CONTROL',    Icon: Zap },
-      { id: 'revenue', label: 'REVENUE & EARNINGS', Icon: DollarSign },
-    ],
-  },
-  {
-    sector: 'SECURITY & QA',
-    tabs: [
-      { id: 'risk',       label: 'RISK & FRAUD',     Icon: AlertTriangle },
-      { id: 'complaints', label: 'COMPLAINTS',       Icon: MessageSquareWarning },
-      { id: 'logs',       label: 'ACTIVITY LOGS',    Icon: ScrollText },
-    ],
-  },
-];
+function getTabSectors(pendingCount) {
+  return [
+    {
+      sector: 'OPERATIONS',
+      tabs: [
+        { id: 'map',      label: 'GOD-EYE MAP',       Icon: Map },
+        { id: 'dispatch', label: 'ACTIVE DISPATCH',    Icon: Radio },
+      ],
+    },
+    {
+      sector: 'FLEET VAULT',
+      tabs: [
+        { id: 'drivers',      label: 'DRIVER LEDGER',       Icon: Users },
+        { id: 'verification', label: 'VERIFICATION QUEUE',  Icon: ShieldCheck, badge: pendingCount > 0 ? pendingCount : null },
+        { id: 'vehicles',     label: 'VEHICLE ASSETS',      Icon: Car },
+      ],
+    },
+    {
+      sector: 'FINANCIALS',
+      tabs: [
+        { id: 'surge',   label: 'SURGE CONTROL',    Icon: Zap },
+        { id: 'revenue', label: 'REVENUE & EARNINGS', Icon: DollarSign },
+      ],
+    },
+    {
+      sector: 'SECURITY & QA',
+      tabs: [
+        { id: 'risk',       label: 'RISK & FRAUD',     Icon: AlertTriangle },
+        { id: 'complaints', label: 'COMPLAINTS',       Icon: MessageSquareWarning },
+        { id: 'logs',       label: 'ACTIVITY LOGS',    Icon: ScrollText },
+      ],
+    },
+  ];
+}
 
 // ─── Tab bar component ────────────────────────────────────────────────────
-function SectorTabBar({ active, onChange }) {
+function SectorTabBar({ active, onChange, pendingCount }) {
+  const tabSectors = getTabSectors(pendingCount);
   return (
     <nav className="admin-tab-bar" aria-label="Command Center navigation">
-      {TAB_SECTORS.map((sector) => (
+      {tabSectors.map((sector) => (
         <div className="admin-tab-sector" key={sector.sector}>
           <span className="admin-tab-sector__label">{sector.sector}</span>
           <div className="admin-tab-sector__tabs">
@@ -144,6 +147,7 @@ export default function AdminPortal() {
   const [selectedTripIds, setSelectedTripIds] = useState(new Set());
   const [activeTab,       setActiveTab]       = useState('map');
   const [dossierDriver,   setDossierDriver]   = useState(null);
+  const [pendingCount,    setPendingCount]    = useState(0);
 
   // ── Driver roster handlers ──────────────────────────────────────────────
   const handleDriverSelect = useCallback((driver) => {
@@ -312,7 +316,7 @@ export default function AdminPortal() {
       <div className="admin-main">
 
         {/* ── Sector Tab Bar ──────────────────────────────────────────── */}
-        <SectorTabBar active={activeTab} onChange={setActiveTab} />
+        <SectorTabBar active={activeTab} onChange={setActiveTab} pendingCount={pendingCount} />
 
         {/* ── MAP tab — permanent DOM (hidden when inactive) ──────────── */}
         <main
@@ -384,7 +388,7 @@ export default function AdminPortal() {
               exit={{ opacity: 0, y: -10 }}
               transition={viewTransition}
             >
-              <VerificationQueue />
+              <VerificationQueue onCountChange={setPendingCount} />
             </motion.div>
           )}
 

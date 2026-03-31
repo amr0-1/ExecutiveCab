@@ -11,13 +11,13 @@ import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import AuthModal from './auth/AuthModal';
-import { getUser } from '../utils/devAuth';
+import { getUser, normalizeRole } from '../utils/devAuth';
 
 const ROLE_HOME = {
   super_admin: '/admin',
   admin:       '/admin',
   driver:      '/driver',
-  user:        '/dashboard',
+  user:        '/',
 };
 
 export default function AuthGate() {
@@ -60,6 +60,8 @@ export default function AuthGate() {
   }, [setSearchParams]);
 
   const handleSuccess = useCallback((role) => {
+    const normalizedRole = normalizeRole(role);
+
     // Clear ?auth param
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -72,7 +74,7 @@ export default function AuthGate() {
     if (returnTo) {
       navigate(returnTo, { replace: true });
     } else {
-      const dest = ROLE_HOME[role] || '/dashboard';
+      const dest = ROLE_HOME[normalizedRole] || '/';
       navigate(dest, { replace: true });
     }
   }, [setSearchParams, navigate, location.state]);

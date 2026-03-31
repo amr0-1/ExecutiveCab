@@ -23,6 +23,18 @@ const driverProfileSchema = new mongoose.Schema(
         default: 'Economy',
       },
     },
+    documents: {
+      license: { type: String, default: '' },
+      registration: { type: String, default: '' },
+      insurance: { type: String, default: '' },
+    },
+    account_status: {
+      type: String,
+      enum: ['pending', 'approved', 'rejected', 'suspended', 'reupload_required'],
+      default: 'pending',
+    },
+    rejection_reason: { type: String, default: '' },
+    reupload_reason: { type: String, default: '' },
     is_online: { type: Boolean, default: false },
     is_available: { type: Boolean, default: false },
     average_rating: { type: Number, default: 5.0, min: 0, max: 5 },
@@ -97,6 +109,10 @@ const userSchema = new mongoose.Schema(
     },
     passwordResetToken: String,
     passwordResetExpires: Date,
+    activationToken: String,
+    activationExpires: Date,
+    reuploadToken: String,
+    reuploadExpires: Date,
   },
   { timestamps: true }
 );
@@ -124,6 +140,34 @@ userSchema.methods.createPasswordResetToken = function () {
   this.passwordResetExpires = Date.now() + 10 * 60 * 1000; // 10 minutes
 
   return resetToken;
+};
+
+// Generate and hash activation token (valid for 7 days)
+userSchema.methods.createActivationToken = function () {
+  const activationToken = crypto.randomBytes(32).toString('hex');
+
+  this.activationToken = crypto
+    .createHash('sha256')
+    .update(activationToken)
+    .digest('hex');
+
+  this.activationExpires = Date.now() + 7 * 24 * 60 * 60 * 1000; // 7 days
+
+  return activationToken;
+};
+
+// Generate and hash reupload token (valid for 7 days)
+userSchema.methods.createReuploadToken = function () {
+  const reuploadToken = crypto.randomBytes(32).toString('hex');
+
+  this.reuploadToken = crypto
+    .createHash('sha256')
+    .update(reuploadToken)
+    .digest('hex');
+
+  this.reuploadExpires = Date.now() + 7 * 24 * 60 * 60 * 1000; // 7 days
+
+  return reuploadToken;
 };
 
 userSchema.index({ current_location: '2dsphere' });

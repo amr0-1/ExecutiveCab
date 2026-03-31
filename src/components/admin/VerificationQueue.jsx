@@ -13,26 +13,61 @@
 //    │                     │   └──────────────────────────────┘         │
 //    └─────────────────────┴──────────────────────────────────────────────┘
 //
-//  Props:
-//    applications  {Array}   list of pending driver applications
-//    onApprove     {(id)=>void}
-//    onReject      {(id)=>void}
-//    onReupload    {(id)=>void}
+//  Fetches pending driver applications from /api/admin/drivers/pending
+//  and allows admins to approve/reject/reupload via dedicated endpoints
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import './VerificationQueue.css';
 
-// ─── Mock pending applications ───────────────────────────────────────────
-const MOCK_APPLICATIONS = [
-  { id: 'app-001', name: 'Rahul Verma',     vehicle: 'Toyota Innova Crysta', plate: 'GJ-03-XA-4410', submittedAt: '2 hours ago', dlImage: null, insuranceImage: null },
-  { id: 'app-002', name: 'Deepa Chowdhury', vehicle: 'Hyundai Verna',        plate: 'GJ-01-MB-7822', submittedAt: '5 hours ago', dlImage: null, insuranceImage: null },
-  { id: 'app-003', name: 'Firoz Shaikh',    vehicle: 'Skoda Superb',         plate: 'GJ-03-NX-1190', submittedAt: '8 hours ago', dlImage: null, insuranceImage: null },
-  { id: 'app-004', name: 'Lata Bhonsle',    vehicle: 'Kia Seltos',           plate: 'GJ-05-PQ-3366', submittedAt: '1 day ago',   dlImage: null, insuranceImage: null },
-  { id: 'app-005', name: 'Aman Tiwari',     vehicle: 'Maruti Suzuki Ciaz',   plate: 'GJ-03-RK-5544', submittedAt: '1 day ago',   dlImage: null, insuranceImage: null },
-  { id: 'app-006', name: 'Priya Saxena',    vehicle: 'Honda City',           plate: 'GJ-03-TL-8877', submittedAt: '2 days ago',  dlImage: null, insuranceImage: null },
-];
+const TOKEN_KEY = 'executive_token';
+
+// ─── Auth headers helper ─────────────────────────────────────────────────
+function authHeaders() {
+  const token = localStorage.getItem(TOKEN_KEY);
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
+// ─── Format relative time ────────────────────────────────────────────────
+function formatRelativeTime(dateString) {
+  const date = new Date(dateString);
+  const now = new Date();
+  const diffMs = now - date;
+  const diffMins = Math.floor(diffMs / 60000);
+  const diffHours = Math.floor(diffMs / 3600000);
+  const diffDays = Math.floor(diffMs / 86400000);
+
+  if (diffMins < 60) return `${diffMins} minute${diffMins !== 1 ? 's' : ''} ago`;
+  if (diffHours < 24) return `${diffHours} hour${diffHours !== 1 ? 's' : ''} ago`;
+  if (diffDays < 7) return `${diffDays} day${diffDays !== 1 ? 's' : ''} ago`;
+  return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+// ─── Map API driver to component format ──────────────────────────────────
+function mapDriverToApplication(driver) {
+  const vehicle = driver.driver_profile?.vehicle || {};
+  const documents = driver.driver_profile?.documents || {};
+  const status = driver.driver_profile?.account_status || 'pending';
+
+  return {
+    id: driver._id,
+    name: driver.name,
+    email: driver.email,
+    phone: driver.phone || '',
+    vehicle: vehicle.make && vehicle.model ? `${vehicle.make} ${vehicle.model}` : vehicle.model || 'Vehicle Pending',
+    plate: vehicle.license_plate || 'Plate Pending',
+    tier: vehicle.tier || 'Economy',
+    status,
+    submittedAt: formatRelativeTime(driver.createdAt),
+    licenseImage: documents.license || null,
+    registrationImage: documents.registration || null,
+    insuranceImage: documents.insurance || null,
+  };
+}
 
 // ─── Tap spring physics for mechanical buttons ──────────────────────────
 const MECH_TAP = {
@@ -152,14 +187,299 @@ function DocumentPreviewer({ document, label, icon }) {
   );
 }
 
+// ─── Rejection Modal ────────────────────────────────────────────────────
+function RejectModal({ driver, onConfirm, onCancel, loading }) {
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+
+  const handleSubmit = () => {
+    if (!reason.trim()) {
+      setError('Rejection reason is required');
+      return;
+    }
+    setError('');
+    onConfirm(reason.trim());
+  };
+
+  return (
+    <motion.div
+      className="vq__modal-overlay"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onClick={onCancel}
+    >
+      <motion.div
+        className="vq__modal"
+        initial={{ scale: 0.95, y: 20 }}
+        animate={{ scale: 1, y: 0 }}
+        exit={{ scale: 0.95, y: 10 }}
+        transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="vq__modal-header">
+          <div className="vq__modal-badge vq__modal-badge--reject">
+            REJECT APPLICATION
+          </div>
+          <h3 className="vq__modal-title">Confirm Rejection</h3>
+          <p className="vq__modal-subtitle">
+            Rejecting {driver.name}'s driver application
+          </p>
+        </div>
+
+        <div className="vq__modal-body">
+          <label className="vq__modal-label">
+            Rejection Reason <span>*</span>
+          </label>
+          <textarea
+            className={`vq__modal-textarea ${error ? 'vq__modal-textarea--error' : ''}`}
+            placeholder="Please provide a clear reason for rejection..."
+            value={reason}
+            onChange={(e) => {
+              setReason(e.target.value);
+              if (error) setError('');
+            }}
+            disabled={loading}
+          />
+          {error && <p className="vq__modal-error">{error}</p>}
+          <p className="vq__modal-hint">
+            This reason will be included in the email sent to the driver.
+          </p>
+        </div>
+
+        <div className="vq__modal-footer">
+          <button
+            type="button"
+            className="vq__modal-btn vq__modal-btn--cancel"
+            onClick={onCancel}
+            disabled={loading}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="vq__modal-btn vq__modal-btn--reject"
+            onClick={handleSubmit}
+            disabled={loading}
+          >
+            {loading ? 'Rejecting...' : 'Reject Application'}
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+// ─── Reupload Modal ─────────────────────────────────────────────────────
+function ReuploadModal({ driver, onConfirm, onCancel, loading }) {
+  const [reason, setReason] = useState('');
+
+  const handleSubmit = () => {
+    onConfirm(reason.trim());
+  };
+
+  return (
+    <motion.div
+      className="vq__modal-overlay"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onClick={onCancel}
+    >
+      <motion.div
+        className="vq__modal"
+        initial={{ scale: 0.95, y: 20 }}
+        animate={{ scale: 1, y: 0 }}
+        exit={{ scale: 0.95, y: 10 }}
+        transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="vq__modal-header">
+          <div className="vq__modal-badge vq__modal-badge--reupload">
+            REQUEST REUPLOAD
+          </div>
+          <h3 className="vq__modal-title">Request Documents</h3>
+          <p className="vq__modal-subtitle">
+            Requesting document reupload from {driver.name}
+          </p>
+        </div>
+
+        <div className="vq__modal-body">
+          <label className="vq__modal-label">
+            Reason (Optional)
+          </label>
+          <textarea
+            className="vq__modal-textarea"
+            placeholder="Specify which documents need attention and why..."
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            disabled={loading}
+          />
+          <p className="vq__modal-hint">
+            The driver will receive an email with a secure link to upload new documents.
+            If you provide a reason, it will be shown to the driver.
+          </p>
+        </div>
+
+        <div className="vq__modal-footer">
+          <button
+            type="button"
+            className="vq__modal-btn vq__modal-btn--cancel"
+            onClick={onCancel}
+            disabled={loading}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="vq__modal-btn vq__modal-btn--reupload"
+            onClick={handleSubmit}
+            disabled={loading}
+          >
+            {loading ? 'Sending...' : 'Send Request'}
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
 // ─── Main component ───────────────────────────────────────────────────────
-export default function VerificationQueue({
-  applications = MOCK_APPLICATIONS,
-  onApprove,
-  onReject,
-  onReupload,
-}) {
+export default function VerificationQueue({ onCountChange }) {
+  const [applications, setApplications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [actionLoading, setActionLoading] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
+
+  // Modal states
+  const [showRejectModal, setShowRejectModal] = useState(false);
+  const [showReuploadModal, setShowReuploadModal] = useState(false);
+  const [modalDriver, setModalDriver] = useState(null);
+
+  // ── Fetch pending drivers on mount ─────────────────────────────────────
+  const fetchPendingDrivers = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/admin/drivers/pending', {
+        headers: authHeaders(),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message || 'Failed to fetch pending drivers');
+      const mapped = json.drivers.map(mapDriverToApplication);
+      setApplications(mapped);
+      onCountChange?.(mapped.length);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [onCountChange]);
+
+  useEffect(() => {
+    fetchPendingDrivers();
+  }, [fetchPendingDrivers]);
+
+  // ── Approve driver ─────────────────────────────────────────────────────
+  const handleApprove = useCallback(async (driverId) => {
+    setActionLoading(driverId);
+    try {
+      const res = await fetch(`/api/admin/drivers/${driverId}/approve`, {
+        method: 'PATCH',
+        headers: authHeaders(),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message || 'Failed to approve driver');
+
+      // Remove from list on success
+      setApplications((prev) => {
+        const updated = prev.filter((app) => app.id !== driverId);
+        onCountChange?.(updated.length);
+        return updated;
+      });
+      setSelectedId(null);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setActionLoading(null);
+    }
+  }, [onCountChange]);
+
+  // ── Reject driver (with reason) ────────────────────────────────────────
+  const handleReject = useCallback(async (reason) => {
+    if (!modalDriver) return;
+    setActionLoading(modalDriver.id);
+    try {
+      const res = await fetch(`/api/admin/drivers/${modalDriver.id}/reject`, {
+        method: 'PATCH',
+        headers: authHeaders(),
+        body: JSON.stringify({ reason }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message || 'Failed to reject driver');
+
+      // Remove from list on success
+      setApplications((prev) => {
+        const updated = prev.filter((app) => app.id !== modalDriver.id);
+        onCountChange?.(updated.length);
+        return updated;
+      });
+      setSelectedId(null);
+      setShowRejectModal(false);
+      setModalDriver(null);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setActionLoading(null);
+    }
+  }, [modalDriver, onCountChange]);
+
+  // ── Request reupload ───────────────────────────────────────────────────
+  const handleReupload = useCallback(async (reason) => {
+    if (!modalDriver) return;
+    setActionLoading(modalDriver.id);
+    try {
+      const res = await fetch(`/api/admin/drivers/${modalDriver.id}/reupload`, {
+        method: 'PATCH',
+        headers: authHeaders(),
+        body: JSON.stringify({ reason }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message || 'Failed to request reupload');
+
+      // Update status in list (keep in list but show different badge)
+      setApplications((prev) => {
+        const updated = prev.map((app) =>
+          app.id === modalDriver.id ? { ...app, status: 'reupload_required' } : app
+        );
+        return updated;
+      });
+      setShowReuploadModal(false);
+      setModalDriver(null);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setActionLoading(null);
+    }
+  }, [modalDriver]);
+
+  // ── Open modals ────────────────────────────────────────────────────────
+  const openRejectModal = useCallback((driver) => {
+    setModalDriver(driver);
+    setShowRejectModal(true);
+  }, []);
+
+  const openReuploadModal = useCallback((driver) => {
+    setModalDriver(driver);
+    setShowReuploadModal(true);
+  }, []);
+
+  const closeModals = useCallback(() => {
+    setShowRejectModal(false);
+    setShowReuploadModal(false);
+    setModalDriver(null);
+  }, []);
 
   const selected = applications.find((a) => a.id === selectedId) ?? null;
 
@@ -174,6 +494,44 @@ export default function VerificationQueue({
       .map((w) => w[0])
       .join('');
 
+  // ── Loading state ──────────────────────────────────────────────────────
+  if (loading) {
+    return (
+      <div className="vq vq--loading" role="region" aria-label="Driver verification queue">
+        <div className="vq__loading-spinner" />
+        <span className="vq__loading-text">Loading pending applications...</span>
+      </div>
+    );
+  }
+
+  // ── Error state ────────────────────────────────────────────────────────
+  if (error && applications.length === 0) {
+    return (
+      <div className="vq vq--error" role="region" aria-label="Driver verification queue">
+        <span className="vq__error-icon" aria-hidden="true">⚠</span>
+        <span className="vq__error-text">{error}</span>
+        <button
+          type="button"
+          className="vq__retry-btn"
+          onClick={fetchPendingDrivers}
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  // ── Empty state ────────────────────────────────────────────────────────
+  if (applications.length === 0) {
+    return (
+      <div className="vq vq--empty-state" role="region" aria-label="Driver verification queue">
+        <span className="vq__empty-icon" aria-hidden="true">✓</span>
+        <span className="vq__empty-title">All Caught Up</span>
+        <span className="vq__empty-desc">No pending driver applications to review</span>
+      </div>
+    );
+  }
+
   return (
     <div className="vq" role="region" aria-label="Driver verification queue">
 
@@ -187,6 +545,11 @@ export default function VerificationQueue({
         <ul className="vq__list" role="list">
           {applications.map((app) => {
             const isSelected = app.id === selectedId;
+            const badgeClass = app.status === 'reupload_required'
+              ? 'vq__item-badge vq__item-badge--reupload'
+              : 'vq__item-badge';
+            const badgeText = app.status === 'reupload_required' ? 'Reupload' : 'Pending';
+
             return (
               <motion.li
                 key={app.id}
@@ -212,7 +575,7 @@ export default function VerificationQueue({
                   <span className="vq__item-meta">{app.vehicle} · {app.plate}</span>
                   <span className="vq__item-meta">{app.submittedAt}</span>
                 </div>
-                <span className="vq__item-badge">Pending</span>
+                <span className={badgeClass}>{badgeText}</span>
               </motion.li>
             );
           })}
@@ -241,12 +604,37 @@ export default function VerificationQueue({
                 </div>
               </div>
 
+              {/* Error banner */}
+              {error && (
+                <motion.div
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  style={{
+                    margin: '12px 24px 0',
+                    padding: '10px 16px',
+                    borderRadius: '6px',
+                    background: 'rgba(180, 60, 60, 0.10)',
+                    border: '1px solid rgba(180, 60, 60, 0.25)',
+                    fontFamily: "'JetBrains Mono', monospace",
+                    fontSize: '10px',
+                    color: 'rgba(231, 76, 60, 0.85)',
+                  }}
+                >
+                  {error}
+                </motion.div>
+              )}
+
               {/* Document cards grid */}
               <div className="vq__docs">
                 <DocumentPreviewer
-                  document={selected.dlImage}
+                  document={selected.licenseImage}
                   label="Driving License"
                   icon="🪪"
+                />
+                <DocumentPreviewer
+                  document={selected.registrationImage}
+                  label="Vehicle Registration"
+                  icon="📄"
                 />
                 <DocumentPreviewer
                   document={selected.insuranceImage}
@@ -261,18 +649,20 @@ export default function VerificationQueue({
                   type="button"
                   className="vq__mech-btn vq__mech-btn--approve"
                   {...MECH_TAP}
-                  onClick={() => onApprove?.(selected.id)}
+                  onClick={() => handleApprove(selected.id)}
+                  disabled={actionLoading === selected.id}
                   aria-label={`Approve ${selected.name}`}
                 >
-                  <span aria-hidden="true">✓</span>
-                  Approve
+                  <span aria-hidden="true">{actionLoading === selected.id ? '...' : '✓'}</span>
+                  {actionLoading === selected.id ? 'Approving...' : 'Approve'}
                 </motion.button>
 
                 <motion.button
                   type="button"
                   className="vq__mech-btn vq__mech-btn--reject"
                   {...MECH_TAP}
-                  onClick={() => onReject?.(selected.id)}
+                  onClick={() => openRejectModal(selected)}
+                  disabled={actionLoading === selected.id}
                   aria-label={`Reject ${selected.name}`}
                 >
                   <span aria-hidden="true">✕</span>
@@ -283,7 +673,8 @@ export default function VerificationQueue({
                   type="button"
                   className="vq__mech-btn vq__mech-btn--reupload"
                   {...MECH_TAP}
-                  onClick={() => onReupload?.(selected.id)}
+                  onClick={() => openReuploadModal(selected)}
+                  disabled={actionLoading === selected.id}
                   aria-label={`Request re-upload from ${selected.name}`}
                 >
                   <span aria-hidden="true">↻</span>
@@ -308,6 +699,26 @@ export default function VerificationQueue({
           )}
         </AnimatePresence>
       </div>
+
+      {/* ── Modals ─────────────────────────────────────────────────────────── */}
+      <AnimatePresence>
+        {showRejectModal && modalDriver && (
+          <RejectModal
+            driver={modalDriver}
+            onConfirm={handleReject}
+            onCancel={closeModals}
+            loading={actionLoading === modalDriver.id}
+          />
+        )}
+        {showReuploadModal && modalDriver && (
+          <ReuploadModal
+            driver={modalDriver}
+            onConfirm={handleReupload}
+            onCancel={closeModals}
+            loading={actionLoading === modalDriver.id}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -7,6 +7,22 @@
 
     const STORAGE_KEY = 'executive_user';
 
+    // Normalize backend/frontend role variants into route-safe app roles.
+    export function normalizeRole(role, userLike = null) {
+    const rawRole = String(role || '').trim().toLowerCase();
+
+    if (rawRole === 'passenger') return 'user';
+    if (rawRole === 'user') return 'user';
+    if (rawRole === 'driver') return 'driver';
+    if (rawRole === 'admin') return 'admin';
+    if (rawRole === 'super_admin' || rawRole === 'superadmin') return 'super_admin';
+
+    // Some payloads may omit role but still include driver-specific profile data.
+    if (userLike?.driver_profile || userLike?.driverProfile) return 'driver';
+
+    return 'user';
+    }
+
     /** Persist a user object into localStorage. */
     function persist(user) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
@@ -32,15 +48,22 @@
     export function getUser() {
     try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        return raw ? JSON.parse(raw) : null;
+        if (!raw) return null;
+        const user = JSON.parse(raw);
+        if (!user) return null;
+        return { ...user, role: normalizeRole(user.role, user) };
     } catch {
         return null;
     }
     }
 
     /** Save a custom user object (used by AuthModal integration). */
-    export function loginUser({ name, email, role = 'user' }) {
-    persist({ name, email, role });
+    export function loginUser({ name, email, role = 'user', driver_profile, driverProfile }) {
+    persist({
+        name,
+        email,
+        role: normalizeRole(role, { driver_profile, driverProfile }),
+    });
     }
 
     /** Clear the stored user (logout). */

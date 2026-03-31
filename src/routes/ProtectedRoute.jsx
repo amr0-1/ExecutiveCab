@@ -31,7 +31,7 @@ export default function ProtectedRoute({ role, children }) {
   if (!user) {
     return (
       <Navigate
-        to="/?auth=true"
+        to="/"
         replace
         state={{ returnTo: location.pathname }}
       />

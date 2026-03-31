@@ -1,14 +1,7 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import './RideCarousel.css';
-import { VEHICLE_TIERS as _TIERS } from '../utils/mockData';
-
-// ─── Vehicle tiers from shared mock data (re-map eta/price for local usage) ────
-const VEHICLE_TIERS = _TIERS.map((t) => ({
-  ...t,
-  // eta in the carousel UI expects a number (minutes); parse from the '5 mins' string
-  eta: parseInt(t.eta, 10),
-}));
+import { VEHICLE_TIERS as DEFAULT_TIERS } from '../store/useRideStore';
 
 // ─── Odometer face — single digit with Framer Motion slot-machine roll ────────
 // The AnimatePresence key change triggers the mechanical-watch complication:
@@ -38,7 +31,7 @@ function OdometerPrice({ price }) {
   const formatted = String(price);
   return (
     <span className="odometer-price">
-      <span className="odometer-currency">₹</span>
+      <span className="odometer-currency">\u20B9</span>
       {formatted.split('').map((ch, i) => (
         /\d/.test(ch)
           ? <OdometerDigit key={i} digit={ch} />
@@ -50,12 +43,17 @@ function OdometerPrice({ price }) {
 
 // ─── Single vehicle card ──────────────────────────────────────────────────────
 function VehicleCard({ tier, isActive, onClick }) {
+  // Parse eta from string or use number directly
+  const etaMinutes = typeof tier.eta === 'string'
+    ? parseInt(tier.eta, 10)
+    : (tier.eta_minutes || tier.eta || 5);
+
   return (
     <motion.button
       className={`vehicle-card${isActive ? ' vehicle-card--active' : ''}`}
       onClick={onClick}
       aria-pressed={isActive}
-      aria-label={`Select ${tier.label} ride for ₹${tier.basePrice}`}
+      aria-label={`Select ${tier.label} ride for \u20B9${tier.basePrice || tier.fare}`}
       type="button"
       whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.98 }}
@@ -67,8 +65,8 @@ function VehicleCard({ tier, isActive, onClick }) {
         <span className="vehicle-card__sublabel">{tier.sublabel}</span>
       </div>
       <div className="vehicle-card__price-col">
-        <OdometerPrice price={tier.basePrice} />
-        <span className="vehicle-card__eta">{tier.eta} min</span>
+        <OdometerPrice price={tier.basePrice || tier.fare} />
+        <span className="vehicle-card__eta">{etaMinutes} min</span>
       </div>
     </motion.button>
   );
@@ -76,22 +74,42 @@ function VehicleCard({ tier, isActive, onClick }) {
 
 // ─── Public component ─────────────────────────────────────────────────────────
 // Props:
-//   onSelect     {(tier) => void}   called when user changes selection
-//   onConfirm    {(tier) => void}   called when "Confirm Ride" is pressed
-export default function RideCarousel({ onSelect, onConfirm }) {
+//   estimates    {Array}           — fare estimates from API (optional, falls back to defaults)
+//   onSelect     {(tier) => void}  — called when user changes selection
+//   onConfirm    {(tier) => void}  — called when "Confirm Ride" is pressed
+export default function RideCarousel({ estimates, onSelect, onConfirm }) {
   const [activeIndex, setActiveIndex] = useState(1); // default: Executive
   const startXRef = useRef(null);
   const carouselRef = useRef(null);
 
-  const activeTier = VEHICLE_TIERS[activeIndex];
+  // Use API estimates if available, otherwise use defaults with placeholder prices
+  const vehicleTiers = useMemo(() => {
+    if (estimates && estimates.length > 0) {
+      return estimates.map((est) => ({
+        ...est,
+        // Ensure all required fields are present
+        basePrice: est.fare || est.basePrice,
+        eta: est.eta_minutes || est.eta,
+      }));
+    }
+
+    // Fallback to default tiers with estimated prices based on distance
+    return DEFAULT_TIERS.map((t, i) => ({
+      ...t,
+      basePrice: [180, 280, 450][i], // Default prices
+      eta: [3, 5, 8][i],
+    }));
+  }, [estimates]);
+
+  const activeTier = vehicleTiers[activeIndex] || vehicleTiers[0];
 
   const navigate = useCallback((delta) => {
     setActiveIndex((prev) => {
-      const next = Math.max(0, Math.min(VEHICLE_TIERS.length - 1, prev + delta));
-      onSelect?.(VEHICLE_TIERS[next]);
+      const next = Math.max(0, Math.min(vehicleTiers.length - 1, prev + delta));
+      onSelect?.(vehicleTiers[next]);
       return next;
     });
-  }, [onSelect]);
+  }, [onSelect, vehicleTiers]);
 
   // ── Touch swipe support ───────────────────────────────────────────────────
   function handleTouchStart(e) {
@@ -145,7 +163,7 @@ export default function RideCarousel({ onSelect, onConfirm }) {
         role="listbox"
         aria-label="Vehicle tier selection"
       >
-        {VEHICLE_TIERS.map((tier, i) => (
+        {vehicleTiers.map((tier, i) => (
           <div
             key={tier.id}
             className={`ride-carousel__slot${i === activeIndex ? ' ride-carousel__slot--active' : ''}`}
@@ -166,7 +184,7 @@ export default function RideCarousel({ onSelect, onConfirm }) {
 
       {/* ── Pip indicator ────────────────────────────────────────────────── */}
       <div className="ride-carousel__pips" aria-hidden="true">
-        {VEHICLE_TIERS.map((_, i) => (
+        {vehicleTiers.map((_, i) => (
           <span
             key={i}
             className={`ride-carousel__pip${i === activeIndex ? ' ride-carousel__pip--active' : ''}`}
@@ -182,11 +200,11 @@ export default function RideCarousel({ onSelect, onConfirm }) {
         whileTap={{ scale: 0.98 }}
         transition={{ type: 'spring', stiffness: 420, damping: 26 }}
         onClick={handleConfirmClick}
-        aria-label={`Confirm ${activeTier.label} ride for ₹${activeTier.basePrice}`}
+        aria-label={`Confirm ${activeTier.label} ride for \u20B9${activeTier.basePrice || activeTier.fare}`}
         type="button"
       >
-        Confirm&nbsp;Ride&nbsp;·&nbsp;<span className="carousel-confirm-btn__price" aria-hidden="true">
-          ₹{activeTier.basePrice}
+        Confirm&nbsp;Ride&nbsp;\u00B7&nbsp;<span className="carousel-confirm-btn__price" aria-hidden="true">
+          \u20B9{activeTier.basePrice || activeTier.fare}
         </span>
       </motion.button>
 

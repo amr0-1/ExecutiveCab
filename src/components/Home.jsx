@@ -489,7 +489,7 @@ function ContactSection() {
 /* ═══════════════════════════════════════════════════════════════════════════════
    Home — Landing Page
    ═══════════════════════════════════════════════════════════════════════════ */
-export default function Home({ onEnter, onAuthSuccess }) {
+export default function Home({ onEnter, onAuthSuccess, onLaunchDriverOnboarding }) {
   const [authOpen, setAuthOpen] = useState(false);
   const [visible, setVisible]   = useState(false);
   const location = useLocation();
@@ -521,7 +521,6 @@ export default function Home({ onEnter, onAuthSuccess }) {
   function handleAuthSuccess(role) {
     setAuthOpen(false);
     onAuthSuccess?.(role);
-    onEnter?.();
   }
 
   return (
@@ -549,7 +548,7 @@ export default function Home({ onEnter, onAuthSuccess }) {
   <ContactSection />
 </div>
 
-<Footer onDriverSignup={() => onAuthSuccess?.('driver')} />
+<Footer onDriverSignup={onLaunchDriverOnboarding} />
 
       {/* Auth Modal */}
       <AnimatePresence>

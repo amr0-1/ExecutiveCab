@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { resetPasswordSchema } from '../utils/validationSchemas';
 import { ValidatedInput, SubmitButton } from '../components/FormComponents';
-import { loginUser } from '../utils/devAuth';
+import { loginUser, normalizeRole } from '../utils/devAuth';
 
 const SPRING_HEAVY = { type: 'spring', stiffness: 300, damping: 28 };
 
@@ -63,11 +63,12 @@ export default function ResetPassword() {
       }
 
       if (json.user) {
-        const frontendRole = json.user.role === 'passenger' ? 'user' : json.user.role;
+        const frontendRole = normalizeRole(json?.user?.role, json?.user);
         loginUser({
           name: json.user.name,
           email: json.user.email,
           role: frontendRole,
+          driver_profile: json?.user?.driver_profile,
         });
       }
 

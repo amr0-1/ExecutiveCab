@@ -43,9 +43,18 @@ const protect = async (req, res, next) => {
     req.user = user;
     next();
   } catch (error) {
+    // Distinguish expired tokens so the frontend can trigger re-auth
+    if (error.name === 'TokenExpiredError') {
+      return res.status(401).json({
+        success: false,
+        message: 'Session expired — please log in again',
+        code: 'TOKEN_EXPIRED',
+      });
+    }
     return res.status(401).json({
       success: false,
-      message: 'Not authorized — token invalid or expired',
+      message: 'Not authorized — token invalid',
+      code: 'TOKEN_INVALID',
     });
   }
 };

@@ -40,6 +40,22 @@ const licensePlateField = trimmed
     'Invalid plate format — expected: GJ 03 AB 1234',
   );
 
+// Allowed file formats: images (JPG, PNG) and PDFs only
+export const ALLOWED_FILE_EXTENSIONS = ['.pdf', '.jpg', '.jpeg', '.png'];
+export const ALLOWED_FILE_TYPES = 'image/jpeg,image/png,application/pdf';
+const FILE_FORMAT_ERROR = 'Only images (JPG, PNG) and PDF files are allowed';
+
+const documentField = (fieldName) =>
+  trimmed
+    .min(1, `${fieldName} is required`)
+    .refine(
+      (filename) => {
+        const ext = filename.toLowerCase().slice(filename.lastIndexOf('.'));
+        return ALLOWED_FILE_EXTENSIONS.includes(ext);
+      },
+      FILE_FORMAT_ERROR,
+    );
+
 // ─── Auth Schemas ─────────────────────────────────────────────────────────
 
 export const loginSchema = z.object({
@@ -57,11 +73,10 @@ export const registerSchema = z
     email:    emailField,
     password: passwordField,
     confirm:  trimmed.min(1, 'Please confirm your password'),
-    role:     z.enum(['user', 'driver'], { required_error: 'Select a role' }),
   })
   .refine((d) => d.password === d.confirm, {
     message: 'Passwords do not match',
-    path:    ['confirm'],
+    path: ['confirm'],
   });
 
 export const resetPasswordSchema = z
@@ -102,9 +117,15 @@ export const vehicleInfoSchema = z.object({
 });
 
 export const documentUploadSchema = z.object({
-  license:      trimmed.min(1, 'Driving license is required'),
-  registration: trimmed.min(1, 'Vehicle registration is required'),
-  insurance:    trimmed.min(1, 'Insurance certificate is required'),
+  license:      documentField('Driving license'),
+  registration: documentField('Vehicle registration'),
+  insurance:    documentField('Insurance certificate'),
+});
+
+// Step 0 of Driver Onboarding — personal details
+export const driverPersonalInfoSchema = z.object({
+  name:  nameField,
+  email: emailField,
 });
 
 // ─── Admin — Surge Control Center ─────────────────────────────────────────

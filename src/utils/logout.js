@@ -18,5 +18,13 @@ export async function logout(navigate) {
 
   clearUser();
   sessionStorage.clear();
-  navigate(REDIRECT, { replace: true });
+
+  if (typeof navigate === 'function') {
+    navigate(REDIRECT, { replace: true });
+  }
+
+  // Force a hard navigation as a safety net so protected screens close immediately.
+  if (window.location.pathname !== REDIRECT) {
+    window.location.replace(REDIRECT);
+  }
 }

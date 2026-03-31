@@ -194,9 +194,9 @@
 .vq__docs {
   flex:             1;
   display:          grid;
-  grid-template-columns: 1fr 1fr;
-  gap:              24px;
-  padding:          28px;
+  grid-template-columns: repeat(3, 1fr);
+  gap:              20px;
+  padding:          24px;
   overflow-y:       auto;
   scrollbar-width:  thin;
   scrollbar-color:  rgba(200, 191, 176, 0.14) transparent;
@@ -449,6 +449,12 @@
 }
 
 /* ─── Responsive ────────────────────────────────────────────────────────── */
+@media (max-width: 1200px) {
+  .vq__docs {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 @media (max-width: 900px) {
   .vq {
     flex-direction: column;
@@ -462,4 +468,307 @@
   .vq__docs {
     grid-template-columns: 1fr;
   }
+}
+
+/* ─── Loading state ─────────────────────────────────────────────────────── */
+.vq--loading {
+  display:          flex;
+  flex-direction:   column;
+  align-items:      center;
+  justify-content:  center;
+  gap:              20px;
+}
+
+.vq__loading-spinner {
+  width:            36px;
+  height:           36px;
+  border:           2px solid rgba(200, 191, 176, 0.10);
+  border-top-color: rgba(200, 191, 176, 0.50);
+  border-radius:    50%;
+  animation:        vqSpin 0.8s linear infinite;
+}
+
+@keyframes vqSpin {
+  to { transform: rotate(360deg); }
+}
+
+.vq__loading-text {
+  font-family:      'JetBrains Mono', monospace;
+  font-size:        10px;
+  letter-spacing:   0.12em;
+  text-transform:   uppercase;
+  color:            rgba(200, 191, 176, 0.35);
+}
+
+/* ─── Error state ───────────────────────────────────────────────────────── */
+.vq--error {
+  display:          flex;
+  flex-direction:   column;
+  align-items:      center;
+  justify-content:  center;
+  gap:              16px;
+}
+
+.vq__error-icon {
+  font-size:        36px;
+  color:            rgba(180, 60, 60, 0.60);
+}
+
+.vq__error-text {
+  font-family:      'JetBrains Mono', monospace;
+  font-size:        10px;
+  letter-spacing:   0.08em;
+  color:            rgba(180, 60, 60, 0.80);
+  text-align:       center;
+  max-width:        320px;
+}
+
+.vq__retry-btn {
+  padding:          10px 24px;
+  border-radius:    4px;
+  border:           1px solid rgba(200, 191, 176, 0.18);
+  background:       rgba(200, 191, 176, 0.04);
+  font-family:      'JetBrains Mono', monospace;
+  font-size:        9px;
+  font-weight:      600;
+  letter-spacing:   0.14em;
+  text-transform:   uppercase;
+  color:            rgba(200, 191, 176, 0.65);
+  cursor:           pointer;
+  transition:       background 0.14s ease, border-color 0.14s ease;
+}
+
+.vq__retry-btn:hover {
+  background:       rgba(200, 191, 176, 0.08);
+  border-color:     rgba(200, 191, 176, 0.28);
+}
+
+/* ─── Empty state (all caught up) ───────────────────────────────────────── */
+.vq--empty-state {
+  display:          flex;
+  flex-direction:   column;
+  align-items:      center;
+  justify-content:  center;
+  gap:              12px;
+}
+
+.vq__empty-title {
+  font-family:      'Cormorant Garamond', 'Georgia', serif;
+  font-size:        22px;
+  font-weight:      600;
+  color:            rgba(200, 191, 176, 0.70);
+  margin-top:       6px;
+}
+
+.vq__empty-desc {
+  font-family:      'JetBrains Mono', monospace;
+  font-size:        9px;
+  letter-spacing:   0.10em;
+  color:            rgba(200, 191, 176, 0.28);
+}
+
+/* ─── Disabled button state ─────────────────────────────────────────────── */
+.vq__mech-btn:disabled {
+  opacity:          0.50;
+  cursor:           not-allowed;
+  pointer-events:   none;
+}
+
+/* ─── Modal overlay ────────────────────────────────────────────────────────── */
+.vq__modal-overlay {
+  position:         fixed;
+  inset:            0;
+  z-index:          9999;
+  display:          flex;
+  align-items:      center;
+  justify-content:  center;
+  background:       rgba(0, 0, 0, 0.75);
+  backdrop-filter:  blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.vq__modal {
+  width:            100%;
+  max-width:        440px;
+  margin:           16px;
+  border-radius:    12px;
+  background:       rgba(10, 10, 10, 0.95);
+  border:           1px solid rgba(200, 191, 176, 0.12);
+  box-shadow:
+    0 32px 80px rgba(0, 0, 0, 0.80),
+    0 0 0 1px rgba(255, 255, 255, 0.03);
+  overflow:         hidden;
+}
+
+.vq__modal-header {
+  padding:          24px 28px 16px;
+  border-bottom:    1px solid rgba(200, 191, 176, 0.08);
+}
+
+.vq__modal-badge {
+  font-family:      'JetBrains Mono', monospace;
+  font-size:        8px;
+  font-weight:      600;
+  letter-spacing:   0.28em;
+  text-transform:   uppercase;
+  margin-bottom:    8px;
+}
+
+.vq__modal-badge--reject {
+  color:            rgba(231, 76, 60, 0.75);
+}
+
+.vq__modal-badge--reupload {
+  color:            rgba(241, 196, 15, 0.75);
+}
+
+.vq__modal-title {
+  font-family:      'Cormorant Garamond', 'Georgia', serif;
+  font-size:        24px;
+  font-weight:      600;
+  color:            rgba(255, 255, 255, 0.90);
+  margin:           0;
+}
+
+.vq__modal-subtitle {
+  font-family:      'JetBrains Mono', monospace;
+  font-size:        9px;
+  letter-spacing:   0.08em;
+  color:            rgba(200, 191, 176, 0.40);
+  margin-top:       6px;
+}
+
+.vq__modal-body {
+  padding:          24px 28px;
+}
+
+.vq__modal-label {
+  display:          block;
+  font-family:      'JetBrains Mono', monospace;
+  font-size:        9px;
+  font-weight:      600;
+  letter-spacing:   0.16em;
+  text-transform:   uppercase;
+  color:            rgba(200, 191, 176, 0.45);
+  margin-bottom:    10px;
+}
+
+.vq__modal-label span {
+  color:            rgba(231, 76, 60, 0.70);
+  margin-left:      4px;
+}
+
+.vq__modal-textarea {
+  width:            100%;
+  min-height:       100px;
+  padding:          14px 16px;
+  border-radius:    6px;
+  border:           1px solid rgba(200, 191, 176, 0.12);
+  background:       rgba(0, 0, 0, 0.40);
+  font-family:      system-ui, -apple-system, sans-serif;
+  font-size:        14px;
+  line-height:      1.6;
+  color:            rgba(255, 255, 255, 0.85);
+  resize:           vertical;
+  outline:          none;
+  transition:       border-color 0.14s ease;
+}
+
+.vq__modal-textarea::placeholder {
+  color:            rgba(200, 191, 176, 0.25);
+}
+
+.vq__modal-textarea:focus {
+  border-color:     rgba(200, 191, 176, 0.30);
+}
+
+.vq__modal-textarea--error {
+  border-color:     rgba(231, 76, 60, 0.50);
+  box-shadow:       inset 0 0 8px rgba(231, 76, 60, 0.10);
+}
+
+.vq__modal-error {
+  margin-top:       8px;
+  font-family:      'JetBrains Mono', monospace;
+  font-size:        9px;
+  letter-spacing:   0.06em;
+  color:            rgba(231, 76, 60, 0.80);
+}
+
+.vq__modal-hint {
+  margin-top:       10px;
+  font-family:      'JetBrains Mono', monospace;
+  font-size:        9px;
+  letter-spacing:   0.04em;
+  color:            rgba(200, 191, 176, 0.30);
+  line-height:      1.6;
+}
+
+.vq__modal-footer {
+  padding:          20px 28px;
+  border-top:       1px solid rgba(200, 191, 176, 0.06);
+  display:          flex;
+  gap:              12px;
+  justify-content:  flex-end;
+  background:       rgba(6, 6, 6, 0.50);
+}
+
+.vq__modal-btn {
+  padding:          12px 24px;
+  border-radius:    5px;
+  border:           1px solid transparent;
+  font-family:      'JetBrains Mono', monospace;
+  font-size:        9px;
+  font-weight:      600;
+  letter-spacing:   0.14em;
+  text-transform:   uppercase;
+  cursor:           pointer;
+  transition:       all 0.14s ease;
+  outline:          none;
+}
+
+.vq__modal-btn--cancel {
+  background:       transparent;
+  border-color:     rgba(200, 191, 176, 0.15);
+  color:            rgba(200, 191, 176, 0.55);
+}
+
+.vq__modal-btn--cancel:hover {
+  background:       rgba(200, 191, 176, 0.05);
+  border-color:     rgba(200, 191, 176, 0.25);
+  color:            rgba(200, 191, 176, 0.80);
+}
+
+.vq__modal-btn--reject {
+  background:       rgba(180, 60, 60, 0.12);
+  border-color:     rgba(180, 60, 60, 0.30);
+  color:            rgba(231, 76, 60, 0.90);
+}
+
+.vq__modal-btn--reject:hover {
+  background:       rgba(180, 60, 60, 0.20);
+  border-color:     rgba(180, 60, 60, 0.45);
+}
+
+.vq__modal-btn--reupload {
+  background:       rgba(241, 196, 15, 0.10);
+  border-color:     rgba(241, 196, 15, 0.25);
+  color:            rgba(241, 196, 15, 0.90);
+}
+
+.vq__modal-btn--reupload:hover {
+  background:       rgba(241, 196, 15, 0.18);
+  border-color:     rgba(241, 196, 15, 0.40);
+}
+
+.vq__modal-btn:disabled {
+  opacity:          0.50;
+  cursor:           not-allowed;
+}
+
+/* ─── Reupload required badge ──────────────────────────────────────────────── */
+.vq__item-badge--reupload {
+  border-color:     rgba(241, 196, 15, 0.25);
+  background:       rgba(241, 196, 15, 0.08);
+  color:            rgba(241, 196, 15, 0.80);
 }
