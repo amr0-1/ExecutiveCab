@@ -13,6 +13,29 @@ import {
   TRIP_ROUTE,
 } from '../utils/mockData';
 
+// ─── Client-side Mapbox Directions API fetch ──────────────────────────────────
+//  Used as a fallback when the backend doesn't return route geometry, and for
+//  fetching individual leg routes during the 2-leg active journey.
+// ─────────────────────────────────────────────────────────────────────────────
+async function fetchDirectionsRoute(fromCoords, toCoords) {
+  const token = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN;
+  if (!token || !fromCoords || !toCoords) return null;
+
+  try {
+    const url = `https://api.mapbox.com/directions/v5/mapbox/driving-traffic/${fromCoords[0]},${fromCoords[1]};${toCoords[0]},${toCoords[1]}?access_token=${token}&geometries=geojson&overview=full`;
+    const response = await fetch(url);
+    const data = await response.json();
+
+    if (data.routes && data.routes.length > 0) {
+      return data.routes[0].geometry.coordinates;
+    }
+    return null;
+  } catch (err) {
+    console.warn('[ExecutiveMap] Directions API fetch failed:', err.message);
+    return null;
+  }
+}
+
 // ─── Aliases so the rest of the file requires zero renaming ───────────────────
 const NYC_CENTER        = DEFAULT_LOCATION;
 const MOCK_ROUTE_COORDS = TRIP_ROUTE;
@@ -508,7 +531,7 @@ function createIdleDriversLayer(drivers) {
 //    • The SVG DOM marker is rendered at the vehicle position to provide the
 //      halo glow effect; it is visually superseded by the GLB once loaded.
 // ═══════════════════════════════════════════════════════════════════════════════
-export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userLocation, onMapClick, routeCoords, pickupCoords, dropoffCoords }) {
+export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userLocation, onMapClick, routeCoords, pickupCoords, dropoffCoords, onJourneyLegChange }) {
   const mapContainerRef       = useRef(null);
   const mapRef                = useRef(null);
   const idleLayerRef          = useRef(null);       // createIdleDriversLayer() instance
@@ -530,8 +553,14 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
   const lastMoveTsRef         = useRef(0);          // throttle onVehicleMove callback
   const onVehicleMoveRef      = useRef(onVehicleMove);
 
+  // Journey leg management for 2-leg ride flow
+  const journeyLegRef          = useRef('enroute');     // 'enroute' | 'inprogress'
+  const legTransitioningRef    = useRef(false);         // prevents double-transition
+  const onJourneyLegChangeRef  = useRef(onJourneyLegChange);
+
   // Keep callback refs in sync with latest props
   useEffect(() => { onVehicleMoveRef.current = onVehicleMove; }, [onVehicleMove]);
+  useEffect(() => { onJourneyLegChangeRef.current = onJourneyLegChange; }, [onJourneyLegChange]);
   const onMapClickRef = useRef(onMapClick);
   useEffect(() => { onMapClickRef.current = onMapClick; }, [onMapClick]);
   const phaseRef = useRef(phase);
@@ -861,6 +890,77 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
       bearingRad = bearing * (Math.PI / 180);
     }
 
+    // ── Check if current leg is complete → trigger leg transition ─────────
+    if (
+      routeLineRef.current &&
+      routeDistanceRef.current > 0 &&
+      interpRef.current >= routeDistanceRef.current &&
+      !legTransitioningRef.current
+    ) {
+      const currentLeg = journeyLegRef.current;
+
+      if (currentLeg === 'enroute') {
+        // Leg 1 complete → Driver has arrived at pickup. Start Leg 2.
+        legTransitioningRef.current = true;
+        journeyLegRef.current = 'inprogress';
+        onJourneyLegChangeRef.current?.('inprogress');
+
+        cancelAnimationFrame(animFrameRef.current);
+
+        // Fetch Leg 2 route: Pickup → Destination
+        (async () => {
+          const map = mapRef.current;
+          if (!map) return;
+
+          let leg2Coords = null;
+          const pCoords = pickupCoords;
+          const dCoords = dropoffCoords;
+
+          if (pCoords && dCoords) {
+            leg2Coords = await fetchDirectionsRoute(pCoords, dCoords);
+          }
+
+          // Fallback to routeCoords (the original estimation route) or mock
+          const finalCoords = leg2Coords || routeCoords || MOCK_ROUTE_COORDS;
+
+          // Rebuild turf line for Leg 2
+          if (finalCoords.length >= 2) {
+            routeLineRef.current = turf.lineString(finalCoords);
+            routeDistanceRef.current = turf.length(routeLineRef.current, { units: 'kilometers' });
+          }
+
+          // Paint Leg 2 route
+          map.getSource(ROUTE_SOURCE_ID)?.setData({
+            type: 'Feature',
+            geometry: { type: 'LineString', coordinates: finalCoords },
+          });
+
+          // Update vehicle position to leg start
+          if (vehicleLayerRef.current) {
+            vehicleLayerRef.current.setCoords(finalCoords[0]);
+          }
+
+          // Reset animation state for new leg
+          interpRef.current = 0;
+          routeIndexRef.current = 0;
+          lastTsRef.current = null;
+          legTransitioningRef.current = false;
+
+          // Resume animation
+          animFrameRef.current = requestAnimationFrame(animateVehicleRef.current);
+        })();
+
+        return; // Don't continue this frame — leg transition handles the rest
+      }
+
+      if (currentLeg === 'inprogress') {
+        // Leg 2 complete → Ride finished
+        onJourneyLegChangeRef.current?.('completed');
+        cancelAnimationFrame(animFrameRef.current);
+        return;
+      }
+    }
+
     // ── Throttled coordinate callback (once per second) ──────────────────
     if (onVehicleMoveRef.current && timestamp - lastMoveTsRef.current > 1000) {
       lastMoveTsRef.current = timestamp;
@@ -917,14 +1017,20 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
   }, []);
 
   // ── Show static confirm-state vehicle at route start ────────────────────
-  const showConfirmVehicle = useCallback(() => {
+  const showConfirmVehicle = useCallback(async () => {
     const map = mapRef.current;
     if (!map || !map.isStyleLoaded()) return;
 
     disposeIdleLayer();
 
-    // Resolve route: prefer real Directions API route, fall back to mock
-    const activeRouteCoords = routeCoords || MOCK_ROUTE_COORDS;
+    // Resolve route: prefer real Directions API route
+    // If no routeCoords from backend, try client-side Directions API
+    let activeRouteCoords = routeCoords;
+    if (!activeRouteCoords && pickupCoords && dropoffCoords) {
+      activeRouteCoords = await fetchDirectionsRoute(pickupCoords, dropoffCoords);
+    }
+    // Final fallback to mock
+    activeRouteCoords = activeRouteCoords || MOCK_ROUTE_COORDS;
     const startCoord = activeRouteCoords[0];
 
     // Build turf linestring for along() calculations
@@ -962,18 +1068,42 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
       duration: 1400,
       easing:   (t) => (t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t),
     });
-  }, [disposeIdleLayer, routeCoords]);
+  }, [disposeIdleLayer, routeCoords, pickupCoords, dropoffCoords]);
 
   // ── Activate active-ride rendering ───────────────────────────────────────
-  const startActiveRide = useCallback(() => {
+  const startActiveRide = useCallback(async () => {
     const map = mapRef.current;
     if (!map || !map.isStyleLoaded()) return;
 
     // Dispose idle layer if still present
     disposeIdleLayer();
 
-    // Resolve route: prefer real Directions API route, fall back to mock
-    const activeRouteCoords = routeCoords || MOCK_ROUTE_COORDS;
+    // ── 2-Leg Journey: Start with Leg 1 (Driver → Pickup) ─────────────────
+    journeyLegRef.current = 'enroute';
+    legTransitioningRef.current = false;
+    onJourneyLegChangeRef.current?.('enroute');
+
+    // Determine driver start position:
+    // 1) Live driver location from Socket.io
+    // 2) A mock offset from pickup (simulate driver 1-2km away)
+    let driverStartCoords = driverLocationRef.current;
+    if (!driverStartCoords && pickupCoords) {
+      // Mock driver start ~1.5km away from pickup
+      driverStartCoords = [
+        pickupCoords[0] - 0.012 + (Math.random() * 0.005),
+        pickupCoords[1] + 0.008 + (Math.random() * 0.005),
+      ];
+    }
+
+    // Resolve Leg 1 route coordinates
+    let leg1Coords = null;
+    if (driverStartCoords && pickupCoords) {
+      // Fetch real street-snapped route: Driver → Pickup
+      leg1Coords = await fetchDirectionsRoute(driverStartCoords, pickupCoords);
+    }
+
+    // Fallback chain: API route → routeCoords prop → mock route
+    const activeRouteCoords = leg1Coords || routeCoords || MOCK_ROUTE_COORDS;
 
     // Build turf linestring for along() calculations
     if (activeRouteCoords.length >= 2) {
@@ -1016,7 +1146,7 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
     interpRef.current     = 0;
     lastTsRef.current     = null;
     animFrameRef.current  = requestAnimationFrame(animateVehicle);
-  }, [animateVehicle, disposeIdleLayer, routeCoords]);
+  }, [animateVehicle, disposeIdleLayer, routeCoords, pickupCoords, dropoffCoords]);
 
   // ── Phase transitions ─────────────────────────────────────────────────────
   useEffect(() => {

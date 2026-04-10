@@ -103,6 +103,13 @@ const rideSchema = new mongoose.Schema(
       trim: true,
       default: null,
     },
+
+    // ─── Share ETA — public tracking token ───────────────────────────
+    tracking_token: {
+      type: String,
+      default: null,
+      index: true,
+    },
   },
   { timestamps: true }
 );

@@ -64,11 +64,29 @@ function ActionButton({ icon, label, variant, onClick }) {
 // ─── Journey phase status headline ────────────────────────────────────────────
 // journeyPhase: 'arriving' | 'onboard'
 function StatusHeadline({ journeyPhase, etaMinutes }) {
+  if (journeyPhase === 'arrived') {
+    return (
+      <div className="ajt-status">
+        <span className="ajt-status__text ajt-status__text--onboard" style={{ color: '#4ADE80' }}>
+          Driver has arrived
+        </span>
+      </div>
+    );
+  }
   if (journeyPhase === 'arriving') {
     return (
       <div className="ajt-status">
-        <span className="ajt-status__text">Driver arriving in</span>
+        <span className="ajt-status__text">Driver en route to you</span>
         <SlotNumber value={etaMinutes} unit="min" />
+      </div>
+    );
+  }
+  if (journeyPhase === 'completed') {
+    return (
+      <div className="ajt-status">
+        <span className="ajt-status__text ajt-status__text--onboard" style={{ color: '#4ADE80' }}>
+          You have arrived
+        </span>
       </div>
     );
   }
@@ -132,9 +150,9 @@ function useCountdown(initialMinutes) {
 //   tier          { label, basePrice }
 //   onCancel      () => void
 //   onShareETA    () => void  (optional)
-export default function ActiveJourneyTracker({ driver, tier, onCancel, onDriverTap, onShareETA, currentCoord, nextCoord }) {
-  // journeyPhase simulates: first the driver approaches, then you're onboard
-  const [journeyPhase, setJourneyPhase] = useState('arriving');
+export default function ActiveJourneyTracker({ driver, tier, onCancel, onDriverTap, onShareETA, currentCoord, nextCoord, journeyLeg }) {
+  // journeyPhase derives from journeyLeg prop (2-leg system) or falls back to countdown
+  const [localPhase, setLocalPhase] = useState('arriving');
   // collapsed = true → panel slides to a 60px peek strip so the map is visible
   const [collapsed, setCollapsed] = useState(false);
   // Chat & Share panels
@@ -146,13 +164,23 @@ export default function ActiveJourneyTracker({ driver, tier, onCancel, onDriverT
   // Countdown from driver ETA
   const etaMinutes = useCountdown(driver?.eta ?? 5);
 
-  // When countdown hits 0 → transition to onboard
+  // Sync localPhase with journeyLeg prop from the 2-leg map system
   useEffect(() => {
-    if (etaMinutes === 0 && journeyPhase === 'arriving') {
-      const t = setTimeout(() => setJourneyPhase('onboard'), 600);
+    if (journeyLeg === 'enroute') setLocalPhase('arriving');
+    else if (journeyLeg === 'inprogress') setLocalPhase('onboard');
+    else if (journeyLeg === 'completed') setLocalPhase('completed');
+  }, [journeyLeg]);
+
+  // Fallback: When countdown hits 0 and no leg transition happened → 'arrived' briefly
+  useEffect(() => {
+    if (etaMinutes === 0 && localPhase === 'arriving' && !journeyLeg) {
+      const t = setTimeout(() => setLocalPhase('onboard'), 600);
       return () => clearTimeout(t);
     }
-  }, [etaMinutes, journeyPhase]);
+  }, [etaMinutes, localPhase, journeyLeg]);
+
+  // Derive the actual journeyPhase for display
+  const journeyPhase = localPhase;
 
   const handleCall = useCallback(() => {
     const phoneNumber = '+91 98765 43210';

@@ -1,5 +1,7 @@
+const crypto = require('crypto');
 const Ride = require('../models/Ride');
 const User = require('../models/User');
+const Rating = require('../models/Rating');
 
 // ─── Fare calculation constants ──────────────────────────────────────────────
 const FARE_CONFIG = {
@@ -89,6 +91,33 @@ async function fetchDirectionsDistance(pickupCoords, dropoffCoords) {
   }
 }
 
+// ─── Find nearest available drivers (Matching Engine) ─────────────────────────
+/**
+ * Query online, available, approved drivers within a radius of the pickup point.
+ * Uses MongoDB $near with the 2dsphere index on current_location.
+ *
+ * @param {Array} pickupCoords - [longitude, latitude]
+ * @param {number} radiusKm - Search radius in km (default 5)
+ * @param {number} limit - Max candidates to return (default 5)
+ * @returns {Promise<Array>} Array of driver user documents
+ */
+async function findNearestDrivers(pickupCoords, radiusKm = 5, limit = 5) {
+  return User.find({
+    role: 'driver',
+    'driver_profile.is_online': true,
+    'driver_profile.is_available': true,
+    'driver_profile.account_status': 'approved',
+    current_location: {
+      $near: {
+        $geometry: { type: 'Point', coordinates: pickupCoords },
+        $maxDistance: radiusKm * 1000, // metres
+      },
+    },
+  })
+    .select('_id name driver_profile current_location')
+    .limit(limit);
+}
+
 // ─── POST /api/rides — Request a new ride ────────────────────────────────────
 exports.requestRide = async (req, res) => {
   try {
@@ -160,15 +189,39 @@ exports.requestRide = async (req, res) => {
     // Update user's active_ride reference
     await User.findByIdAndUpdate(passengerId, { active_ride: ride._id });
 
-    // Emit socket event for nearby drivers
+    // ── Nearest-driver matching ─────────────────────────────────────────
     const io = req.app.get('io');
     if (io) {
-      io.emit('ride:new-request', {
-        rideId: ride._id,
+      // Try to find nearby drivers via geospatial query
+      let nearbyDrivers = [];
+      try {
+        nearbyDrivers = await findNearestDrivers(pickup.coordinates);
+      } catch (geoErr) {
+        console.warn('[rideController] Geo query failed, falling back to broadcast:', geoErr.message);
+      }
+
+      const ridePayload = {
+        rideId: ride._id.toString(),
         pickup: ride.pickup_location,
+        pickup_address: ride.pickup_address,
+        dropoff_address: ride.dropoff_address,
         tier: ride.tier,
         estimatedFare: ride.estimated_fare,
-      });
+        distance_meters: ride.distance_meters,
+        estimated_duration_mins: ride.estimated_duration_mins,
+      };
+
+      if (nearbyDrivers.length > 0) {
+        // Emit to each candidate driver's personal room
+        nearbyDrivers.forEach((driver) => {
+          io.to(`driver:${driver._id}`).emit('ride:new-request', ridePayload);
+        });
+        console.log(`[rideController] Ride ${ride._id} sent to ${nearbyDrivers.length} nearby drivers`);
+      } else {
+        // Fallback: broadcast to all online drivers
+        io.to('drivers').emit('ride:new-request', ridePayload);
+        console.log(`[rideController] Ride ${ride._id} broadcast to all drivers (no nearby match)`);
+      }
     }
 
     res.status(201).json({
@@ -418,6 +471,175 @@ exports.getFareEstimate = async (req, res) => {
       estimated_duration_mins: estimatedDurationMins,
       route_geometry: directions.routeGeometry,
       estimates: Object.values(estimates),
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// ─── POST /api/rides/:id/rate — Submit a rating for a completed ride ─────────
+exports.submitRating = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { score, comment } = req.body;
+    const userId = req.user._id;
+
+    if (!score || score < 1 || score > 5) {
+      return res.status(400).json({
+        success: false,
+        message: 'Score is required and must be between 1 and 5',
+      });
+    }
+
+    const ride = await Ride.findById(id);
+    if (!ride) {
+      return res.status(404).json({ success: false, message: 'Ride not found' });
+    }
+
+    if (ride.status !== 'completed') {
+      return res.status(400).json({
+        success: false,
+        message: 'Can only rate completed rides',
+      });
+    }
+
+    const isPassenger = ride.passenger.toString() === userId.toString();
+    const isDriver = ride.driver && ride.driver.toString() === userId.toString();
+
+    if (!isPassenger && !isDriver) {
+      return res.status(403).json({
+        success: false,
+        message: 'You are not a participant of this ride',
+      });
+    }
+
+    // Determine rating type and reviewee
+    const rating_type = isPassenger ? 'passenger_to_driver' : 'driver_to_passenger';
+    const reviewee = isPassenger ? ride.driver : ride.passenger;
+
+    // Check for duplicate
+    const existing = await Rating.findOne({ ride: id, reviewer: userId });
+    if (existing) {
+      return res.status(409).json({
+        success: false,
+        message: 'You have already rated this ride',
+      });
+    }
+
+    // Create rating
+    const rating = await Rating.create({
+      ride: id,
+      reviewer: userId,
+      reviewee,
+      score,
+      comment: comment || '',
+      rating_type,
+    });
+
+    // Recalculate reviewee's average rating if it's a passenger→driver rating
+    if (rating_type === 'passenger_to_driver') {
+      const [aggResult] = await Rating.aggregate([
+        { $match: { reviewee: reviewee, rating_type: 'passenger_to_driver' } },
+        { $group: { _id: null, avg: { $avg: '$score' } } },
+      ]);
+
+      if (aggResult) {
+        await User.findByIdAndUpdate(reviewee, {
+          $set: { 'driver_profile.average_rating': parseFloat(aggResult.avg.toFixed(2)) },
+        });
+      }
+    }
+
+    res.status(201).json({
+      success: true,
+      message: 'Rating submitted successfully',
+      rating: {
+        _id: rating._id,
+        score: rating.score,
+        comment: rating.comment,
+        rating_type: rating.rating_type,
+      },
+    });
+  } catch (error) {
+    // Handle duplicate key error (compound index)
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: 'You have already rated this ride',
+      });
+    }
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// ─── POST /api/rides/:id/share — Generate a public tracking link ─────────────
+exports.generateTrackingToken = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user._id;
+
+    const ride = await Ride.findById(id);
+    if (!ride) {
+      return res.status(404).json({ success: false, message: 'Ride not found' });
+    }
+
+    // Only the passenger can share ETA
+    if (ride.passenger.toString() !== userId.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: 'Only the passenger can share ride tracking',
+      });
+    }
+
+    // Generate or return existing token
+    if (!ride.tracking_token) {
+      const secret = process.env.JWT_SECRET || 'executive-ride-secret';
+      ride.tracking_token = crypto
+        .createHash('sha256')
+        .update(`${ride._id}-${secret}-${Date.now()}`)
+        .digest('hex')
+        .substring(0, 32); // 32-char token
+      await ride.save();
+    }
+
+    res.status(200).json({
+      success: true,
+      tracking_token: ride.tracking_token,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// ─── GET /api/rides/track/:token — Public ride tracking (NO AUTH) ────────────
+exports.getPublicTracking = async (req, res) => {
+  try {
+    const { token } = req.params;
+
+    const ride = await Ride.findOne({ tracking_token: token })
+      .populate('driver', 'name current_location driver_profile.vehicle')
+      .select('dropoff_location dropoff_address status estimated_duration_mins estimated_fare tier');
+
+    if (!ride) {
+      return res.status(404).json({ success: false, message: 'Tracking link not found or expired' });
+    }
+
+    res.status(200).json({
+      success: true,
+      tracking: {
+        status: ride.status,
+        dropoff_location: ride.dropoff_location,
+        dropoff_address: ride.dropoff_address,
+        estimated_duration_mins: ride.estimated_duration_mins,
+        tier: ride.tier,
+        driver: ride.driver
+          ? {
+              name: ride.driver.name,
+              current_location: ride.driver.current_location,
+              vehicle: ride.driver.driver_profile?.vehicle ?? {},
+            }
+          : null,
+      },
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });

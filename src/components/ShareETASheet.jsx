@@ -1,5 +1,6 @@
+import { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Copy, MessageCircle, Clock } from 'lucide-react';
+import { X, Copy, MessageCircle, Clock, Link2, CheckCircle } from 'lucide-react';
 
 /* ─── Framer presets ───────────────────────────────────────────────────────── */
 const SPRING_HEAVY = { type: 'spring', stiffness: 300, damping: 28 };
@@ -15,72 +16,174 @@ const ITEM_VARIANTS = {
   visible: { opacity: 1, y: 0, transition: SPRING_HEAVY },
 };
 
+const TOKEN_KEY = 'executive_token';
+
+function authHeaders() {
+  const token = localStorage.getItem(TOKEN_KEY);
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
 /* ─── Share option button ──────────────────────────────────────────────────── */
-function ShareOption({ icon: Icon, label, onClick }) {
+function ShareOption({ icon: Icon, label, onClick, copied }) {
   return (
     <motion.button
       variants={ITEM_VARIANTS}
       onClick={onClick}
       className="flex items-center gap-4 w-full px-5 py-4 rounded-xl bg-white/4 border border-white/8 hover:bg-white/8 hover:border-white/15 transition-all duration-300 cursor-pointer"
-      whileHover={{ scale: 1.01 }}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: '16px',
+        width: '100%',
+        padding: '16px 20px',
+        borderRadius: '12px',
+        background: 'rgba(255,255,255,0.04)',
+        border: '1px solid rgba(255,255,255,0.08)',
+        cursor: 'pointer',
+        transition: 'all 0.3s',
+      }}
+      whileHover={{ scale: 1.01, background: 'rgba(255,255,255,0.08)' }}
       whileTap={{ scale: 0.98 }}
       transition={SPRING_HEAVY}
     >
-      <div className="w-10 h-10 rounded-full bg-white/6 border border-white/10 flex items-center justify-center flex-shrink-0">
-        <Icon className="w-4 h-4 text-white/50" strokeWidth={1.5} />
+      <div style={{
+        width: '40px',
+        height: '40px',
+        borderRadius: '50%',
+        background: 'rgba(255,255,255,0.06)',
+        border: '1px solid rgba(255,255,255,0.1)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+      }}>
+        {copied ? (
+          <CheckCircle style={{ width: '16px', height: '16px', color: 'rgba(100,200,100,0.7)' }} strokeWidth={1.5} />
+        ) : (
+          <Icon style={{ width: '16px', height: '16px', color: 'rgba(255,255,255,0.5)' }} strokeWidth={1.5} />
+        )}
       </div>
-      <span className="font-sans text-sm font-medium text-white/70 tracking-wide">
-        {label}
+      <span style={{
+        fontFamily: "'Inter', sans-serif",
+        fontSize: '13px',
+        fontWeight: 500,
+        color: copied ? 'rgba(100,200,100,0.8)' : 'rgba(255,255,255,0.7)',
+        letterSpacing: '0.02em',
+      }}>
+        {copied ? 'Copied!' : label}
       </span>
     </motion.button>
   );
 }
 
 /* ─── Share ETA Sheet ──────────────────────────────────────────────────────── */
-export default function ShareETASheet({ etaMinutes, driverName, onClose, onShare }) {
-  function handleCopyETA() {
-    const etaText = `My Executive Ride arrives in ~${etaMinutes} min. Driver: ${driverName}.`;
-    navigator.clipboard.writeText(etaText).then(() => {
+export default function ShareETASheet({ etaMinutes, driverName, rideId, onClose, onShare }) {
+  const [trackingUrl, setTrackingUrl] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState(null); // 'link' | 'whatsapp' | 'sms'
+
+  // ── Generate tracking link from API ─────────────────────────────────────
+  const getTrackingUrl = useCallback(async () => {
+    if (trackingUrl) return trackingUrl;
+    if (!rideId) return null;
+
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/rides/${rideId}/share`, {
+        method: 'POST',
+        headers: authHeaders(),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        const url = `${window.location.origin}/track/${json.tracking_token}`;
+        setTrackingUrl(url);
+        return url;
+      }
+    } catch (err) {
+      console.error('[ShareETASheet] Failed to generate tracking link:', err.message);
+    } finally {
+      setLoading(false);
+    }
+    return null;
+  }, [rideId, trackingUrl]);
+
+  // ── Share handlers ──────────────────────────────────────────────────────
+  const handleCopyLink = useCallback(async () => {
+    const url = await getTrackingUrl();
+    const text = url
+      ? `Track my Executive Ride live: ${url}`
+      : `My Executive Ride arrives in ~${etaMinutes} min. Driver: ${driverName}.`;
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied('link');
+      setTimeout(() => setCopied(null), 2000);
       onShare?.('copied');
     });
-  }
+  }, [getTrackingUrl, etaMinutes, driverName, onShare]);
 
-  function handleShareWhatsApp() {
-    const etaText = `My Executive Ride arrives in ~${etaMinutes} min. Driver: ${driverName}.`;
-    navigator.clipboard.writeText(etaText).then(() => {
-      onShare?.('whatsapp');
-    });
-  }
+  const handleShareWhatsApp = useCallback(async () => {
+    const url = await getTrackingUrl();
+    const text = url
+      ? `Track my Executive Ride live: ${url}`
+      : `My Executive Ride arrives in ~${etaMinutes} min. Driver: ${driverName}.`;
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+    window.open(waUrl, '_blank');
+    onShare?.('whatsapp');
+  }, [getTrackingUrl, etaMinutes, driverName, onShare]);
 
-  function handleShareSMS() {
-    const etaText = `My Executive Ride arrives in ~${etaMinutes} min. Driver: ${driverName}.`;
-    navigator.clipboard.writeText(etaText).then(() => {
+  const handleShareSMS = useCallback(async () => {
+    const url = await getTrackingUrl();
+    const text = url
+      ? `Track my Executive Ride live: ${url}`
+      : `My Executive Ride arrives in ~${etaMinutes} min. Driver: ${driverName}.`;
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied('sms');
+      setTimeout(() => setCopied(null), 2000);
       onShare?.('sms');
     });
-  }
+  }, [getTrackingUrl, etaMinutes, driverName, onShare]);
 
   return (
     <AnimatePresence>
       <motion.div
-        className="fixed inset-0 z-[200] flex items-end justify-center"
+        style={{
+          position: 'fixed',
+          inset: 0,
+          zIndex: 200,
+          display: 'flex',
+          alignItems: 'flex-end',
+          justifyContent: 'center',
+        }}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
       >
         {/* Backdrop */}
         <motion.div
-          className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background: 'rgba(0,0,0,0.5)',
+            backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)',
+          }}
           onClick={onClose}
         />
 
         {/* Share sheet */}
         <motion.div
-          className="relative w-full max-w-[420px] rounded-t-2xl overflow-hidden"
           style={{
+            position: 'relative',
+            width: '100%',
+            maxWidth: '420px',
+            borderRadius: '16px 16px 0 0',
+            overflow: 'hidden',
             background: 'rgba(0, 0, 0, 0.65)',
             backdropFilter: 'blur(24px)',
             WebkitBackdropFilter: 'blur(24px)',
-            border: '1px solid rgba(255, 255, 255, 0.15)',
+            border: '1px solid rgba(255,255,255,0.15)',
             borderBottom: 'none',
             boxShadow: '0 -12px 40px rgba(0,0,0,0.6)',
           }}
@@ -90,45 +193,137 @@ export default function ShareETASheet({ etaMinutes, driverName, onClose, onShare
           exit="exit"
         >
           {/* ── Header ───────────────────────────────────────────────────── */}
-          <div className="flex items-center justify-between px-5 pt-5 pb-3">
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '20px 20px 12px',
+          }}>
             <div>
-              <span className="font-sans text-[10px] font-semibold tracking-[0.25em] uppercase text-white/30">
+              <span style={{
+                fontFamily: "'Inter', sans-serif",
+                fontSize: '10px',
+                fontWeight: 600,
+                letterSpacing: '0.25em',
+                textTransform: 'uppercase',
+                color: 'rgba(255,255,255,0.3)',
+              }}>
                 Share Your
               </span>
-              <h3 className="font-sans text-lg font-bold text-white/85 mt-0.5">
+              <h3 style={{
+                fontFamily: "'Inter', sans-serif",
+                fontSize: '18px',
+                fontWeight: 700,
+                color: 'rgba(255,255,255,0.85)',
+                marginTop: '2px',
+              }}>
                 Arrival ETA
               </h3>
             </div>
             <motion.button
               onClick={onClose}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-white/50 hover:text-white transition-colors cursor-pointer"
+              style={{
+                width: '32px',
+                height: '32px',
+                borderRadius: '50%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'rgba(255,255,255,0.5)',
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+              }}
               whileHover={{ scale: 1.1 }}
               whileTap={{ scale: 0.9 }}
               transition={SPRING_HEAVY}
               aria-label="Close share sheet"
             >
-              <X className="w-4 h-4" />
+              <X style={{ width: '16px', height: '16px' }} />
             </motion.button>
           </div>
 
-          {/* ── ETA display — Monospace as per spec ──────────────────────── */}
-          <div className="mx-5 mb-5 px-5 py-4 rounded-xl bg-white/3 border border-white/8 flex items-center gap-4">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#E5E4E2]/15 to-[#F7E7CE]/15 border border-white/10 flex items-center justify-center flex-shrink-0">
-              <Clock className="w-4 h-4 text-[#F7E7CE]/70" strokeWidth={1.5} />
+          {/* ── ETA display ──────────────────────────────────────────────── */}
+          <div style={{
+            margin: '0 20px 20px',
+            padding: '16px 20px',
+            borderRadius: '12px',
+            background: 'rgba(255,255,255,0.03)',
+            border: '1px solid rgba(255,255,255,0.08)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '16px',
+          }}>
+            <div style={{
+              width: '40px',
+              height: '40px',
+              borderRadius: '50%',
+              background: 'linear-gradient(135deg, rgba(229,228,226,0.15), rgba(247,231,206,0.15))',
+              border: '1px solid rgba(255,255,255,0.1)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}>
+              <Clock style={{ width: '16px', height: '16px', color: 'rgba(247,231,206,0.7)' }} strokeWidth={1.5} />
             </div>
-            <div className="flex flex-col">
-              <span className="font-sans text-[10px] font-semibold tracking-[0.2em] uppercase text-white/30">
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <span style={{
+                fontFamily: "'Inter', sans-serif",
+                fontSize: '10px',
+                fontWeight: 600,
+                letterSpacing: '0.2em',
+                textTransform: 'uppercase',
+                color: 'rgba(255,255,255,0.3)',
+              }}>
                 Estimated Arrival
               </span>
-              <span className="font-mono text-2xl font-bold text-white/90 tracking-tight tabular-nums">
-                {etaMinutes} <span className="text-base text-white/40">min</span>
+              <span style={{
+                fontFamily: "'JetBrains Mono', 'SF Mono', monospace",
+                fontSize: '24px',
+                fontWeight: 700,
+                color: 'rgba(255,255,255,0.9)',
+                letterSpacing: '-0.02em',
+              }}>
+                {etaMinutes} <span style={{ fontSize: '14px', color: 'rgba(255,255,255,0.4)' }}>min</span>
               </span>
             </div>
           </div>
 
+          {/* ── Tracking link preview ────────────────────────────────────── */}
+          {trackingUrl && (
+            <div style={{
+              margin: '0 20px 16px',
+              padding: '10px 16px',
+              borderRadius: '8px',
+              background: 'rgba(200,191,176,0.06)',
+              border: '1px solid rgba(200,191,176,0.12)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+            }}>
+              <Link2 style={{ width: '12px', height: '12px', color: 'rgba(200,191,176,0.5)', flexShrink: 0 }} />
+              <span style={{
+                fontFamily: "'JetBrains Mono', monospace",
+                fontSize: '10px',
+                color: 'rgba(200,191,176,0.6)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}>
+                {trackingUrl}
+              </span>
+            </div>
+          )}
+
           {/* ── Share options ─────────────────────────────────────────────── */}
           <motion.div
-            className="flex flex-col gap-3 px-5 pb-10"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px',
+              padding: '0 20px 40px',
+            }}
             initial="hidden"
             animate="visible"
             variants={{
@@ -137,18 +332,21 @@ export default function ShareETASheet({ etaMinutes, driverName, onClose, onShare
           >
             <ShareOption
               icon={Copy}
-              label="Copy ETA to Clipboard"
-              onClick={handleCopyETA}
+              label={loading ? 'Generating link…' : 'Copy Tracking Link'}
+              onClick={handleCopyLink}
+              copied={copied === 'link'}
             />
             <ShareOption
               icon={MessageCircle}
               label="Share via WhatsApp"
               onClick={handleShareWhatsApp}
+              copied={copied === 'whatsapp'}
             />
             <ShareOption
               icon={MessageCircle}
               label="Share via SMS"
               onClick={handleShareSMS}
+              copied={copied === 'sms'}
             />
           </motion.div>
         </motion.div>

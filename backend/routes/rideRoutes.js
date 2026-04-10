@@ -7,10 +7,18 @@ const {
   getRideHistory,
   getRideById,
   getFareEstimate,
+  submitRating,
+  generateTrackingToken,
+  getPublicTracking,
 } = require('../controllers/rideController');
 const { protect } = require('../middleware/authMiddleware');
 
-// All ride routes require authentication
+// ─── Public Route (NO authentication required) ──────────────────────────────
+
+// GET /api/rides/track/:token — public ride tracking for Share ETA
+router.get('/track/:token', getPublicTracking);
+
+// ─── All routes below require authentication ────────────────────────────────
 router.use(protect);
 
 // ─── Passenger Ride Endpoints ────────────────────────────────────────────────
@@ -32,5 +40,13 @@ router.get('/:id', getRideById);
 
 // Cancel a ride
 router.patch('/:id/cancel', cancelRide);
+
+// ─── Rating & Sharing ────────────────────────────────────────────────────────
+
+// Submit a rating for a completed ride
+router.post('/:id/rate', submitRating);
+
+// Generate a public tracking link
+router.post('/:id/share', generateTrackingToken);
 
 module.exports = router;

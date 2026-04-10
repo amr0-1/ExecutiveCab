@@ -203,6 +203,34 @@ const socketService = {
     listeners.add(listener);
     return () => listeners.delete(listener);
   },
+
+  // ── Ride Matching (passenger-side) ────────────────────────────────────────
+
+  /**
+   * Listen for the ride:matched event — triggered when a driver accepts.
+   *
+   * @param {(data: { rideId, driver, status }) => void} callback
+   * @returns {() => void} Unsubscribe function
+   */
+  onRideMatched(callback) {
+    if (!socket) return () => {};
+    socket.on('ride:matched', callback);
+    return () => socket?.off('ride:matched', callback);
+  },
+
+  // ── Chat Messages ─────────────────────────────────────────────────────────
+
+  /**
+   * Listen for incoming chat messages in a ride.
+   *
+   * @param {(data: { _id, ride, sender, text, createdAt }) => void} callback
+   * @returns {() => void} Unsubscribe function
+   */
+  onMessageReceived(callback) {
+    if (!socket) return () => {};
+    socket.on('message:received', callback);
+    return () => socket?.off('message:received', callback);
+  },
 };
 
 export default socketService;

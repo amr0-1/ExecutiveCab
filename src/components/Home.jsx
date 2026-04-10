@@ -124,7 +124,7 @@ function LandingNav({ onAuthOpen }) {
 }
 
 /* ─── Hero section ─────────────────────────────────────────────────────────── */
-function HeroSection({ onAuthOpen }) {
+function HeroSection({ onAuthOpen, onEnterApp }) {
   const ref = useRef(null);
   const { scrollYProgress } = useScroll({
     target: ref,
@@ -208,7 +208,15 @@ function HeroSection({ onAuthOpen }) {
         {/* CTA Buttons */}
         <motion.div id="ride-section" variants={FADE_ITEM} className="flex flex-row flex-wrap items-center justify-center gap-6 mt-8 w-full">
           <motion.a
-            onClick={onAuthOpen}
+            onClick={() => {
+              const user = getUser();
+              if (user) {
+                // Authenticated — route by role instead of opening auth modal
+                onEnterApp?.(user.role);
+              } else {
+                onAuthOpen();
+              }
+            }}
             className="font-sans text-xs font-medium tracking-[0.14em] uppercase px-8 py-4 rounded-full border border-[#dfd0b8]/25 text-[#dfd0b8]/70 hover:text-[#dfd0b8] hover:border-[#dfd0b8]/50 transition-all duration-300 flex items-center justify-center gap-2"
             whileHover={{ y: -2 }}
             whileTap={{ scale: 0.97 }}
@@ -568,7 +576,20 @@ export default function Home({ onEnter, onAuthSuccess, onLaunchDriverOnboarding,
       <LandingNav onAuthOpen={handleAuthOpen} />
 
       <div style={{ flex: 1 }}>
-  <HeroSection onAuthOpen={handleAuthOpen} />
+  <HeroSection onAuthOpen={handleAuthOpen} onEnterApp={(role) => {
+    const ROLE_HOME = {
+      super_admin: '/admin',
+      admin: '/admin',
+      driver: '/driver',
+      user: '/app',
+    };
+    if (onAuthSuccess) {
+      // Let App.jsx handle the routing via its own callback
+      onAuthSuccess(role);
+    } else {
+      navigate(ROLE_HOME[role] || '/app', { replace: true });
+    }
+  }} />
   <AboutSection />
   <ServicesSection />
   <ContactSection />

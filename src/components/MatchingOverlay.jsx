@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import './MatchingOverlay.css';
-import { MATCHED_DRIVER } from '../utils/mockData';
+import socketService from '../services/socketService';
 
 // ─── Framer presets — cinematic + heavy spring ────────────────────────────────
 const CINEMATIC_FADE = {
@@ -12,38 +12,7 @@ const CINEMATIC_FADE = {
 };
 const SPRING_HEAVY = { type: 'spring', damping: 25, stiffness: 120, mass: 1.2 };
 
-// ─── Driver pool — the featured matched driver plus supplementary entries ──────
-const MOCK_DRIVERS = [
-  MATCHED_DRIVER,
-  {
-    id:             'drv-alt-01',
-    name:           'Arjun',
-    surname:        'Mehta',
-    rating:         4.95,
-    trips:          1632,
-    vehicle:        'Toyota Camry',
-    vehicleModel:   'Toyota Camry',
-    plate:          'GJ-01-CX-5678',
-    licensePlate:   'GJ-01-CX-5678',
-    avatarInitials: 'AM',
-    avatarUrl:      'https://i.pravatar.cc/150?u=arjun-mehta',
-    eta:            6,
-  },
-  {
-    id:             'drv-alt-02',
-    name:           'Rohan',
-    surname:        'Shah',
-    rating:         4.88,
-    trips:          874,
-    vehicle:        'Honda City',
-    vehicleModel:   'Honda City',
-    plate:          'GJ-04-DZ-9012',
-    licensePlate:   'GJ-04-DZ-9012',
-    avatarInitials: 'RS',
-    avatarUrl:      'https://i.pravatar.cc/150?u=rohan-shah',
-    eta:            4,
-  },
-];
+const MATCH_TIMEOUT_MS = 60000; // 60 seconds max wait
 
 // ─── Skeleton screen ──────────────────────────────────────────────────────────
 function DriverSkeleton() {
@@ -86,23 +55,40 @@ function StarRating({ value }) {
 
 // ─── Revealed driver card ─────────────────────────────────────────────────────
 function DriverCard({ driver, tier, onCancel }) {
+  const initials = (driver.name || 'D')
+    .split(' ')
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join('');
+  const vehicle = driver.vehicle || {};
+  const vehicleName = vehicle.make && vehicle.model
+    ? `${vehicle.make} ${vehicle.model}`
+    : vehicle.model || 'Executive Vehicle';
+  const plate = vehicle.license_plate || '—';
+  const rating = driver.rating ?? 5.0;
+  const trips = driver.totalTrips ?? 0;
+
   return (
-    <div className="driver-card" role="region" aria-label={`Matched driver: ${driver.name} ${driver.surname}`}>
+    <div className="driver-card" role="region" aria-label={`Matched driver: ${driver.name}`}>
 
       {/* ── Avatar + identity ────────────────────────────────────────────── */}
       <div className="driver-card__header">
         <div className="driver-card__avatar" aria-hidden="true">
-          {driver.avatarInitials}
+          {driver.profilePhoto ? (
+            <img
+              src={driver.profilePhoto}
+              alt={driver.name}
+              style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }}
+            />
+          ) : (
+            initials
+          )}
           <span className="driver-card__avatar-online" aria-hidden="true" />
         </div>
         <div className="driver-card__identity">
-          {/* Serif name — the "Alexander" treatment */}
-          <h2 className="driver-card__name">
-            {driver.name}
-            <span className="driver-card__surname">&nbsp;{driver.surname}</span>
-          </h2>
-          <StarRating value={driver.rating} />
-          <span className="driver-card__trips">{driver.trips.toLocaleString()} trips</span>
+          <h2 className="driver-card__name">{driver.name}</h2>
+          <StarRating value={rating} />
+          <span className="driver-card__trips">{trips.toLocaleString()} trips</span>
         </div>
       </div>
 
@@ -111,8 +97,8 @@ function DriverCard({ driver, tier, onCancel }) {
       {/* ── Vehicle details ───────────────────────────────────────────────── */}
       <div className="driver-card__vehicle-row">
         <div className="driver-card__vehicle-info">
-          <span className="driver-card__vehicle-name">{driver.vehicle}</span>
-          <span className="driver-card__plate">{driver.plate}</span>
+          <span className="driver-card__vehicle-name">{vehicleName}</span>
+          <span className="driver-card__plate">{plate}</span>
         </div>
         <div className="driver-card__tier-badge" aria-label={`Tier: ${tier?.label ?? 'Executive'}`}>
           {tier?.label ?? 'EXECUTIVE'}
@@ -124,7 +110,7 @@ function DriverCard({ driver, tier, onCancel }) {
       {/* ── ETA row ───────────────────────────────────────────────────────── */}
       <div className="driver-card__eta-row">
         <div className="driver-card__eta-item">
-          <span className="driver-card__eta-value">{driver.eta}</span>
+          <span className="driver-card__eta-value">~5</span>
           <span className="driver-card__eta-label">min away</span>
         </div>
         <div className="driver-card__eta-divider" aria-hidden="true" />
@@ -154,17 +140,20 @@ function DriverCard({ driver, tier, onCancel }) {
 // ─── Public component ─────────────────────────────────────────────────────────
 // Props:
 //   tier             {object}       the confirmed vehicle tier (from RideCarousel)
+//   rideId           {string}       the ride _id to listen for match events
 //   onCancel         {() => void}   called when the user cancels
-//   onDriverMatched  {(driver) => void}  called ~2 s after card settles → phase 'active'
-export default function MatchingOverlay({ tier, onCancel, onDriverMatched }) {
-  const [phase, setPhase] = useState('searching'); // 'searching' | 'revealing' | 'matched'
+//   onDriverMatched  {(driver) => void}  called when driver accepts → phase 'active'
+export default function MatchingOverlay({ tier, rideId, onCancel, onDriverMatched }) {
+  const [phase, setPhase] = useState('searching'); // 'searching' | 'revealing' | 'matched' | 'timeout'
   const [driver, setDriver] = useState(null);
 
   useEffect(() => {
-    // After 3 s, pick a random mock driver and transition to reveal
-    const revealTimer = setTimeout(() => {
-      const picked = MOCK_DRIVERS[Math.floor(Math.random() * MOCK_DRIVERS.length)];
-      setDriver(picked);
+    // ── Listen for real ride:matched event ────────────────────────────────
+    const unsubMatch = socketService.onRideMatched((data) => {
+      // Accept matched event if it matches our ride (or any if rideId is missing)
+      if (rideId && data.rideId !== rideId) return;
+
+      setDriver(data.driver);
       setPhase('revealing');
 
       // Brief reveal window before the spring-snap card settles
@@ -172,17 +161,33 @@ export default function MatchingOverlay({ tier, onCancel, onDriverMatched }) {
         setPhase('matched');
         // 2 s after card settles, automatically advance to active ride phase
         if (onDriverMatched) {
-          const activeTimer = setTimeout(() => onDriverMatched(picked), 2000);
-          // Store on the outer closure — no cleanup needed since the component
-          // will be unmounted by the parent when the phase changes.
+          const activeTimer = setTimeout(() => onDriverMatched(data.driver), 2000);
           return () => clearTimeout(activeTimer);
         }
       }, 80);
       return () => clearTimeout(settleTimer);
-    }, 3000);
+    });
 
-    return () => clearTimeout(revealTimer);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    // ── Also connect to ride room if we have a rideId ──────────────────────
+    if (rideId) {
+      socketService.joinRide(rideId);
+    }
+
+    // ── Timeout fallback — no match within 60s ────────────────────────────
+    const timeoutId = setTimeout(() => {
+      if (phase === 'searching') {
+        setPhase('timeout');
+      }
+    }, MATCH_TIMEOUT_MS);
+
+    return () => {
+      unsubMatch();
+      clearTimeout(timeoutId);
+      if (rideId) {
+        socketService.leaveRide(rideId);
+      }
+    };
+  }, [rideId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <motion.div
@@ -220,6 +225,58 @@ export default function MatchingOverlay({ tier, onCancel, onDriverMatched }) {
                 <span /><span /><span />
               </div>
               <DriverSkeleton />
+            </motion.div>
+          )}
+
+          {phase === 'timeout' && (
+            <motion.div
+              key="timeout"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+              style={{ textAlign: 'center' }}
+            >
+              <p className="matching-overlay__status-text">No drivers available nearby</p>
+              <p style={{
+                fontFamily: "'Inter', sans-serif",
+                fontSize: '12px',
+                color: 'rgba(200,191,176,0.5)',
+                marginTop: '8px',
+                letterSpacing: '0.02em',
+              }}>
+                All drivers are currently busy. Please try again shortly.
+              </p>
+              <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', marginTop: '20px' }}>
+                <motion.button
+                  className="driver-card__cancel-btn"
+                  onClick={() => {
+                    setPhase('searching');
+                    // Reset timeout
+                    setTimeout(() => {
+                      if (phase === 'searching') setPhase('timeout');
+                    }, MATCH_TIMEOUT_MS);
+                  }}
+                  type="button"
+                  style={{ flex: 'none', width: 'auto', padding: '10px 24px' }}
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  transition={SPRING_HEAVY}
+                >
+                  Retry
+                </motion.button>
+                <motion.button
+                  className="driver-card__cancel-btn"
+                  onClick={onCancel}
+                  type="button"
+                  style={{ flex: 'none', width: 'auto', padding: '10px 24px' }}
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  transition={SPRING_HEAVY}
+                >
+                  Cancel Ride
+                </motion.button>
+              </div>
             </motion.div>
           )}
 

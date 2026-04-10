@@ -62,6 +62,10 @@ function App() {
   // Real route geometry from Directions API
   const [routeGeoJSON, setRouteGeoJSON] = useState(null);
 
+  // Journey leg tracking for 2-leg ride flow
+  // 'enroute' → driver heading to pickup | 'arrived' → at pickup | 'inprogress' → heading to destination | 'completed'
+  const [journeyLeg, setJourneyLeg] = useState(null);
+
   // ── Check for active ride on mount (persist state across reloads) ──────────
   useEffect(() => {
     const user = getUser();
@@ -224,6 +228,7 @@ function App() {
     });
     setRouteGeoJSON(null);
     setMapSelectedLocation(null);
+    setJourneyLeg(null);
     rideStore.clearBookingLocations?.();
     setPhase('discovery');
   }, [rideStore]);
@@ -297,6 +302,7 @@ function App() {
         routeCoords={routeGeoJSON}
         pickupCoords={routeData.pickupCoords}
         dropoffCoords={routeData.dropoffCoords}
+        onJourneyLegChange={setJourneyLeg}
       />
 
       {/* ── Cinematic page-transition layer ──────────────────────────────── */}
@@ -373,6 +379,7 @@ function App() {
             {phase === 'matching' && (
               <MatchingOverlay
                 tier={tier}
+                rideId={rideStore.activeRide?._id}
                 onCancel={handleCancel}
                 onDriverMatched={handleDriverMatched}
               />
@@ -389,6 +396,7 @@ function App() {
                   onDriverTap={handleToggleDriverInfo}
                   currentCoord={vehicleCoords.current}
                   nextCoord={vehicleCoords.next}
+                  journeyLeg={journeyLeg}
                 />
               )}
             </AnimatePresence>

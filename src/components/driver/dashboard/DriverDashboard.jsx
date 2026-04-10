@@ -6,21 +6,23 @@ import DriverEarnings from './DriverEarnings';
 import RideHistory from './RideHistory';
 import DriverProfile from './DriverProfile';
 import RideRequestSheet from '../ride/RideRequestSheet';
+import ActiveNavigationUI from '../ride/ActiveNavigationUI';
+import RideCompletionSheet from '../ride/RideCompletionSheet';
 import DriverMap from '../map/DriverMap';
 import socketService from '../../../services/socketService';
 import { getUser } from '../../../utils/devAuth';
 import './DriverDashboard.css';
 
 const HEAVY_SPRING = { damping: 24, stiffness: 130, mass: 1.2 };
+const TOKEN_KEY = 'executive_token';
 
-const MOCK_STATS = {
-  earnings: 3424,
-  trips: 12,
-  hoursOnline: 6.4,
-  distanceKm: 87.3,
-  acceptRate: 94,
-  avgRating: 4.87,
-};
+function authHeaders() {
+  const token = localStorage.getItem(TOKEN_KEY);
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
 
 function bearingBetween([lng1, lat1], [lng2, lat2]) {
   const toRad = (v) => (v * Math.PI) / 180;
@@ -34,28 +36,183 @@ function bearingBetween([lng1, lat1], [lng2, lat2]) {
 export default function DriverDashboard() {
   const [isOnline, setIsOnline] = useState(false);
   const [activeTab, setActiveTab] = useState('home');
+  const [stats, setStats] = useState(null);
+  const [statsLoading, setStatsLoading] = useState(false);
   const watchIdRef = useRef(null);
   const previousCoordsRef = useRef(null);
 
+  // ── Active ride state ──────────────────────────────────────────────────────
+  const [activeRide, setActiveRide] = useState(null);
+  const [incomingRequest, setIncomingRequest] = useState(null);
+  const [completedTrip, setCompletedTrip] = useState(null);
+
+  // ── Fetch driver stats from API ────────────────────────────────────────────
+  const fetchStats = useCallback(async () => {
+    setStatsLoading(true);
+    try {
+      const res = await fetch('/api/driver/stats', { headers: authHeaders() });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setStats({
+          earnings: json.stats.todayEarnings,
+          trips: json.stats.todayRides,
+          hoursOnline: json.stats.hoursOnline,
+          distanceKm: 0, // placeholder
+          acceptRate: json.stats.acceptanceRate,
+          avgRating: json.stats.averageRating,
+        });
+      }
+    } catch (err) {
+      console.error('[DriverDashboard] Failed to fetch stats:', err.message);
+    } finally {
+      setStatsLoading(false);
+    }
+  }, []);
+
+  // ── Fetch active ride on mount ─────────────────────────────────────────────
+  const fetchActiveRide = useCallback(async () => {
+    try {
+      const res = await fetch('/api/driver/active-ride', { headers: authHeaders() });
+      if (res.status === 404) return; // no active ride
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setActiveRide(json.ride);
+      }
+    } catch (err) {
+      console.error('[DriverDashboard] Failed to fetch active ride:', err.message);
+    }
+  }, []);
+
+  // ── Accept ride handler ────────────────────────────────────────────────────
+  const handleAcceptRide = useCallback(async (request) => {
+    if (!request?.rideId) return;
+    try {
+      const res = await fetch(`/api/driver/ride/${request.rideId}/accept`, {
+        method: 'PATCH',
+        headers: authHeaders(),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setActiveRide(json.ride);
+        setIncomingRequest(null);
+        setActiveTab('home');
+      } else {
+        console.error('[DriverDashboard] Accept failed:', json.message);
+        setIncomingRequest(null);
+      }
+    } catch (err) {
+      console.error('[DriverDashboard] Accept error:', err.message);
+      setIncomingRequest(null);
+    }
+  }, []);
+
+  // ── Update ride status handler ─────────────────────────────────────────────
+  const handleUpdateStatus = useCallback(async (status) => {
+    if (!activeRide?._id) return;
+    try {
+      const res = await fetch(`/api/driver/ride/${activeRide._id}/status`, {
+        method: 'PATCH',
+        headers: authHeaders(),
+        body: JSON.stringify({ status }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        if (status === 'completed') {
+          // Show completion sheet
+          setCompletedTrip({
+            rideId: activeRide._id,
+            passengerName: activeRide.passenger?.name || 'Passenger',
+            distance: `${((activeRide.distance_meters || 0) / 1000).toFixed(1)} km`,
+            duration: `${activeRide.estimated_duration_mins || 0} min`,
+            baseFare: Math.round((activeRide.estimated_fare || 0) * 0.5),
+            distanceCharge: Math.round((activeRide.estimated_fare || 0) * 0.35),
+            timeCharge: Math.round((activeRide.estimated_fare || 0) * 0.10),
+            platformFee: Math.round((activeRide.estimated_fare || 0) * 0.05),
+            total: activeRide.estimated_fare || 0,
+          });
+          setActiveRide(null);
+          fetchStats(); // Refresh stats after completion
+        } else {
+          setActiveRide((prev) => ({ ...prev, status }));
+        }
+      }
+    } catch (err) {
+      console.error('[DriverDashboard] Status update error:', err.message);
+    }
+  }, [activeRide, fetchStats]);
+
+  // ── Rating submit handler ──────────────────────────────────────────────────
+  const handleCompletionSubmit = useCallback(async ({ rating }) => {
+    if (completedTrip?.rideId && rating > 0) {
+      try {
+        await fetch(`/api/rides/${completedTrip.rideId}/rate`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ score: rating, comment: '' }),
+        });
+      } catch (err) {
+        console.error('[DriverDashboard] Rating error:', err.message);
+      }
+    }
+    setCompletedTrip(null);
+  }, [completedTrip]);
+
+  // ── Socket + lifecycle ─────────────────────────────────────────────────────
   useEffect(() => {
     const user = getUser();
     if (user) {
       socketService.connect();
+      fetchStats();
+      fetchActiveRide();
     }
 
+    // Listen for incoming ride requests
+    const unsubRequest = socketService.onNewRideRequest((data) => {
+      // Only show if no active ride
+      if (!activeRide) {
+        setIncomingRequest({
+          rideId: data.rideId,
+          passengerName: 'Passenger', // Will be populated after accept
+          passengerRating: 4.8,
+          pickup: data.pickup_address || 'Pickup Location',
+          dropoff: data.dropoff_address || 'Destination',
+          distance: `${((data.distance_meters || 0) / 1000).toFixed(1)} km`,
+          duration: `${data.estimated_duration_mins || 0} min`,
+          fare: data.estimatedFare || 0,
+        });
+      }
+    });
+
+    // Listen for ride cancellations (passenger cancelled)
+    const unsubCancel = socketService.onRideCancelled(() => {
+      setActiveRide(null);
+      setIncomingRequest(null);
+    });
+
+    // Listen for ride status changes
+    const unsubStatus = socketService.onRideStatusChange((data) => {
+      if (data.status === 'cancelled') {
+        setActiveRide(null);
+      }
+    });
+
     return () => {
+      unsubRequest();
+      unsubCancel();
+      unsubStatus();
       if (watchIdRef.current !== null && navigator.geolocation) {
         navigator.geolocation.clearWatch(watchIdRef.current);
         watchIdRef.current = null;
       }
       socketService.disconnect();
     };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleToggleOnline = useCallback((next) => {
     setIsOnline(next);
   }, []);
 
+  // ── Geolocation broadcasting ───────────────────────────────────────────────
   useEffect(() => {
     if (!navigator.geolocation) return undefined;
 
@@ -78,6 +235,7 @@ export default function DriverDashboard() {
       socketService.emitDriverLocation({
         coordinates: coords,
         heading,
+        rideId: activeRide?._id || undefined,
         timestamp: Date.now(),
       });
     };
@@ -102,7 +260,34 @@ export default function DriverDashboard() {
         watchIdRef.current = null;
       }
     };
-  }, [isOnline]);
+  }, [isOnline, activeRide]);
+
+  // ── Determine if driver is navigating (has an active accepted+ ride) ───────
+  const isNavigating = activeRide && ['accepted', 'en_route_to_pickup', 'arrived', 'in_progress'].includes(activeRide.status);
+
+  // ── Determine next status action ───────────────────────────────────────────
+  const getNextAction = () => {
+    if (!activeRide) return null;
+    switch (activeRide.status) {
+      case 'accepted': return { label: 'Start Navigation', status: 'en_route_to_pickup' };
+      case 'en_route_to_pickup': return { label: 'Arrived at Pickup', status: 'arrived' };
+      case 'arrived': return { label: 'Start Trip', status: 'in_progress' };
+      case 'in_progress': return { label: 'Complete Ride', status: 'completed' };
+      default: return null;
+    }
+  };
+
+  const nextAction = getNextAction();
+
+  // Fallback stats for display while loading
+  const displayStats = stats || {
+    earnings: 0,
+    trips: 0,
+    hoursOnline: 0,
+    distanceKm: 0,
+    acceptRate: 100,
+    avgRating: 5.0,
+  };
 
   return (
     <div className="dd">
@@ -126,7 +311,33 @@ export default function DriverDashboard() {
               exit={{ opacity: 0, x: -20 }}
               transition={{ type: 'spring', ...HEAVY_SPRING }}
             >
-              <TodayStatsWidget stats={MOCK_STATS} />
+              <TodayStatsWidget stats={displayStats} />
+
+              {/* Active ride status action button */}
+              {nextAction && (
+                <motion.button
+                  style={{
+                    width: '100%',
+                    padding: '14px 20px',
+                    marginTop: '16px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(200,191,176,0.2)',
+                    background: 'linear-gradient(135deg, rgba(200,191,176,0.12), rgba(200,191,176,0.06))',
+                    color: 'rgba(200,191,176,0.9)',
+                    fontFamily: "'Inter', sans-serif",
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    letterSpacing: '0.05em',
+                    cursor: 'pointer',
+                    textTransform: 'uppercase',
+                  }}
+                  whileHover={{ scale: 1.01 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => handleUpdateStatus(nextAction.status)}
+                >
+                  {nextAction.label}
+                </motion.button>
+              )}
             </motion.div>
           )}
           {activeTab === 'earnings' && (
@@ -173,21 +384,36 @@ export default function DriverDashboard() {
         <DriverMap />
 
         {/* Floating overlays inside the map pane */}
-        {activeTab === 'request' && (
-          <RideRequestSheet
-            request={{
-              passengerName: 'Arjun Mehta',
-              passengerRating: 4.9,
-              pickup: 'Connaught Place, Gate 4',
-              dropoff: 'IGI Airport Terminal 3',
-              distance: '18.2 km',
-              duration: '32 min',
-              fare: 1480,
-            }}
-            onAccept={() => setActiveTab('home')}
-            onReject={() => setActiveTab('home')}
-          />
-        )}
+
+        {/* Incoming ride request sheet */}
+        <RideRequestSheet
+          request={incomingRequest}
+          onAccept={handleAcceptRide}
+          onReject={() => setIncomingRequest(null)}
+        />
+
+        {/* Active navigation HUD when on a ride */}
+        <ActiveNavigationUI
+          visible={isNavigating}
+          eta={`${activeRide?.estimated_duration_mins ?? '--'} min`}
+          distance={`${((activeRide?.distance_meters || 0) / 1000).toFixed(1)} km`}
+          instruction={
+            activeRide?.status === 'en_route_to_pickup' || activeRide?.status === 'accepted'
+              ? 'Navigating to pickup…'
+              : activeRide?.status === 'arrived'
+                ? 'Waiting for passenger…'
+                : 'En route to destination…'
+          }
+          passengerName={activeRide?.passenger?.name || 'Passenger'}
+          dropoff={activeRide?.dropoff_address || '—'}
+        />
+
+        {/* Ride completion sheet */}
+        <RideCompletionSheet
+          visible={!!completedTrip}
+          trip={completedTrip}
+          onSubmit={handleCompletionSubmit}
+        />
       </div>
 
       {/* Grain texture overlay */}
