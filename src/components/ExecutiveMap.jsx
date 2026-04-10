@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback } from 'react';
-import maplibregl from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
+import maplibregl from 'mapbox-gl';
+import 'mapbox-gl/dist/mapbox-gl.css';
+maplibregl.accessToken = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN;
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -601,7 +602,7 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
 
     const map = new maplibregl.Map({
       container:          mapContainerRef.current,
-      style:              'https://tiles.stadiamaps.com/styles/alidade_smooth_dark.json',
+      style:              'mapbox://styles/mapbox/dark-v11',
       center:             NYC_CENTER,
       zoom:               13.5,
       pitch:              28,
@@ -616,21 +617,16 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
     map.on('load', () => {
       const layerIds = map.getStyle().layers.map((l) => l.id);
 
-      // Hide POI / label layers
-      layerIds.forEach((id) => {
-        const lower = id.toLowerCase();
-        if (POI_LAYER_PATTERNS.some((pat) => lower.includes(pat))) {
-          try { map.setLayoutProperty(id, 'visibility', 'none'); } catch { /* intentional — layer may not exist */ }
-        }
-      });
+      // Keep POI / label layers visible by NOT hiding them here
+      // (User wanted detailed map view preserved)
 
-      // Apply executive palette overrides
-      EXEC_STYLE_OVERRIDES.forEach(({ layer, paint }) => {
-        if (!layerIds.includes(layer)) return;
-        Object.entries(paint).forEach(([prop, value]) => {
-          try { map.setPaintProperty(layer, prop, value); } catch { /* intentional — layer may not exist */ }
-        });
-      });
+      // Apply executive palette overrides removed to increase map detail
+      // EXEC_STYLE_OVERRIDES.forEach(({ layer, paint }) => {
+      //   if (!layerIds.includes(layer)) return;
+      //   Object.entries(paint).forEach(([prop, value]) => {
+      //     try { map.setPaintProperty(layer, prop, value); } catch { /* intentional — layer may not exist */ }
+      //   });
+      // });
 
       // ── 3D Building Extrusions — Vantablack theme compliance ────────────
       try {

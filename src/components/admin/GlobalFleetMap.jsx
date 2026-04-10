@@ -19,8 +19,9 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { useEffect, useRef, useState } from 'react';
-import maplibregl from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
+import maplibregl from 'mapbox-gl';
+import 'mapbox-gl/dist/mapbox-gl.css';
+maplibregl.accessToken = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN;
 import {
   FLEET_ROSTER,
   ADMIN_CENTER_LOCATION,
@@ -168,7 +169,7 @@ export default function GlobalFleetMap({ selectedDriver, selectedTripIds = new S
 
     const map = new maplibregl.Map({
       container:    containerRef.current,
-      style:        'https://tiles.stadiamaps.com/styles/alidade_smooth_dark.json',
+      style:        'mapbox://styles/mapbox/dark-v11',
       center:       ADMIN_CENTER_LOCATION,
       zoom:         12.5,
       pitch:        0,
@@ -184,20 +185,21 @@ export default function GlobalFleetMap({ selectedDriver, selectedTripIds = new S
 
     map.on('load', () => {
       // — Style overrides: strip POIs, darken roads to machined-metal palette
-      STYLE_OVERRIDES.forEach(({ layer, paint }) => {
-        if (map.getLayer(layer)) {
-          Object.entries(paint).forEach(([prop, val]) =>
-            map.setPaintProperty(layer, prop, val)
-          );
-        }
-      });
+      // Disabled to increase map detailed view
+      // STYLE_OVERRIDES.forEach(({ layer, paint }) => {
+      //   if (map.getLayer(layer)) {
+      //     Object.entries(paint).forEach(([prop, val]) =>
+      //       map.setPaintProperty(layer, prop, val)
+      //     );
+      //   }
+      // });
 
       map.getStyle().layers.forEach((l) => {
         const id = l.id.toLowerCase();
         const shouldHide = HIDDEN_LAYER_PATTERNS.some(
           (p) => id.startsWith(p) || id.includes(p)
         );
-        if (shouldHide) map.setLayoutProperty(l.id, 'visibility', 'none');
+        // if (shouldHide) map.setLayoutProperty(l.id, 'visibility', 'none');
       });
 
       // — Place idle / offline fleet markers (on-trip drivers get sedan below)

@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
-import maplibregl from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
+import maplibregl from 'mapbox-gl';
+import 'mapbox-gl/dist/mapbox-gl.css';
+maplibregl.accessToken = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN;
 
 const STYLE_URL =
-  'https://tiles.stadiamaps.com/styles/alidade_smooth_dark.json';
+  'mapbox://styles/mapbox/dark-v11';
 
 const DEFAULT_CENTER = [77.209, 28.6139]; // New Delhi
 const DEFAULT_ZOOM = 13;
@@ -56,21 +57,15 @@ export default function DriverMap() {
     map.current.on('load', () => {
       const layerIds = map.current.getStyle().layers.map((l) => l.id);
 
-      // Hide POI / clutter layers
-      layerIds.forEach((id) => {
-        const lower = id.toLowerCase();
-        if (POI_LAYER_PATTERNS.some((pat) => lower.includes(pat))) {
-          try { map.current.setLayoutProperty(id, 'visibility', 'none'); } catch { /* layer may not exist */ }
-        }
-      });
+      // Keep POI / clutter layers visible for map detail
 
-      // Apply executive palette overrides
-      EXEC_STYLE_OVERRIDES.forEach(({ layer, paint }) => {
-        if (!layerIds.includes(layer)) return;
-        Object.entries(paint).forEach(([prop, value]) => {
-          try { map.current.setPaintProperty(layer, prop, value); } catch { /* layer may not exist */ }
-        });
-      });
+      // Apply executive palette overrides removed to increase map detail
+      // EXEC_STYLE_OVERRIDES.forEach(({ layer, paint }) => {
+      //   if (!layerIds.includes(layer)) return;
+      //   Object.entries(paint).forEach(([prop, value]) => {
+      //     try { map.current.setPaintProperty(layer, prop, value); } catch { /* layer may not exist */ }
+      //   });
+      // });
     });
 
     return () => {

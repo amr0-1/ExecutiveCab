@@ -344,7 +344,7 @@ function App() {
             transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
             style={{ position: 'absolute', inset: 0, zIndex: 10, pointerEvents: 'none' }}
           >
-            <div className="absolute inset-0 h-full w-full" style={{ pointerEvents: 'auto' }}>
+            <div className="absolute inset-0 h-full w-full" style={{ pointerEvents: 'none' }}>
 
             {/* ── Phase-specific booking UI ─────────────────────────────── */}
             {phase === 'discovery' && (
