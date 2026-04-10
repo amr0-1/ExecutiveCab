@@ -1,11 +1,13 @@
 // ═══════════════════════════════════════════════════════════════════════════
-//  ActiveTripsPanel.jsx — Phase 2 Admin · Collapsible Active-Trip Drawer
+//  ActiveTripsPanel.jsx — Admin · Collapsible Active-Trip Drawer
 //
-//  A smoked-glass panel docked to the right edge of the map canvas.
-//  Renders a live data-grid of all active rides with:
+//  Live data is now fetched from GET /api/admin/rides/active via adminApi.
+//  Mock ACTIVE_TRIPS / FLEET_ROSTER imports have been eradicated.
+//
+//  Renders a smoked-glass panel with:
 //    • Monospace trip IDs, blinking ETA, and live fare ticker
 //    • Per-row action buttons: Force Cancel · Message Driver · View Route
-//    • Click any row to toggle the glowing route thread on GlobalFleetMap
+//    • Loading skeleton, error card, and empty state (Smoked Glass)
 //
 //  Props:
 //    selectedTripIds  {Set<string>}        trip IDs currently highlighted on map
@@ -15,22 +17,17 @@
 //    onViewRoute      {(tripId)=>void}      ensure route is visible + fly-to
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import './ActiveTripsPanel.css';
-import { ACTIVE_TRIPS, FLEET_ROSTER } from '../../utils/mockAdminData';
-import { formatINR } from '../../utils/currency';
-
-// ─── Build a fast driver look-up from the roster ──────────────────────────
-const DRIVER_BY_ID = Object.fromEntries(FLEET_ROSTER.map((d) => [d.id, d]));
+import { getActiveRides } from '../../api/adminApi';
 
 // ─── Format trip ID into compact display form ─────────────────────────────
-//   'trip-alpha-001'  →  'TRP-Α-001'
-const GREEK = { alpha: 'Α', beta: 'Β', gamma: 'Γ', delta: 'Δ' };
+//   ObjectId '6610abc...'  →  '#TRP-ABC'
 function formatTripId(id) {
-  const parts = id.split('-');
-  const letter = GREEK[parts[1]] ?? parts[1].toUpperCase().slice(0, 1);
-  return `TRP-${letter}-${parts[2]}`;
+  if (!id) return '#TRP-???';
+  const short = String(id).slice(-6).toUpperCase();
+  return `#TRP-${short}`;
 }
 
 // ─── ETA badge with live blink ────────────────────────────────────────────
@@ -43,6 +40,24 @@ function EtaBadge({ minutes }) {
   );
 }
 
+// ─── Smoked Glass skeleton row ────────────────────────────────────────────
+function SkeletonRow() {
+  return (
+    <div className="atp__row atp__row--skeleton" role="listitem">
+      <span className="atp__active-bar" aria-hidden="true" />
+      <div className="atp__row-top">
+        <span className="atp__skeleton-block" style={{ width: 80 }} />
+        <span className="atp__skeleton-block" style={{ width: 48 }} />
+        <span className="atp__skeleton-block" style={{ width: 56 }} />
+      </div>
+      <div className="atp__row-mid">
+        <span className="atp__skeleton-block" style={{ width: 100 }} />
+        <span className="atp__skeleton-block" style={{ width: 90 }} />
+      </div>
+    </div>
+  );
+}
+
 // ─── Main component ───────────────────────────────────────────────────────
 export default function ActiveTripsPanel({
   selectedTripIds,
@@ -52,23 +67,56 @@ export default function ActiveTripsPanel({
   onViewRoute,
 }) {
   const [collapsed, setCollapsed] = useState(false);
+  const [trips, setTrips] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  // ── Live fare ticker & ETA countdown ─────────────────────────────────
-  const [liveData, setLiveData] = useState(() =>
-    Object.fromEntries(
-      ACTIVE_TRIPS.map((t) => [t.tripId, { eta: t.eta, fare: t.currentFare }])
-    )
-  );
+  // ── Fetch active rides from API ──────────────────────────────────────
+  const fetchTrips = useCallback(async () => {
+    try {
+      setError(null);
+      const data = await getActiveRides();
+      setTrips(data.rides ?? []);
+    } catch (err) {
+      setError(err.message || 'Failed to load active trips');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  // Fare increments every 6 s — small random ticks simulate meter running
   useEffect(() => {
+    fetchTrips();
+    // Poll every 15 seconds for live updates
+    const interval = setInterval(fetchTrips, 15000);
+    return () => clearInterval(interval);
+  }, [fetchTrips]);
+
+  // ── Live fare ticker & ETA countdown (simulated overlay) ─────────────
+  const [liveData, setLiveData] = useState({});
+
+  // Seed liveData when trips change
+  useEffect(() => {
+    const seeded = {};
+    trips.forEach((trip) => {
+      seeded[trip._id] = {
+        eta: trip.estimated_duration_mins ?? 10,
+        fare: trip.estimated_fare ?? 0,
+      };
+    });
+    setLiveData(seeded);
+  }, [trips]);
+
+  // Fare increments every 6s — small random ticks simulate meter running
+  useEffect(() => {
+    if (trips.length === 0) return;
     const id = setInterval(() => {
       setLiveData((prev) => {
         const next = {};
-        ACTIVE_TRIPS.forEach((trip) => {
-          const cur = prev[trip.tripId];
-          next[trip.tripId] = {
-            eta:  cur.eta,
+        trips.forEach((trip) => {
+          const cur = prev[trip._id];
+          if (!cur) return;
+          next[trip._id] = {
+            eta: cur.eta,
             fare: cur.fare + Math.floor(Math.random() * 3 + 1),
           };
         });
@@ -76,22 +124,24 @@ export default function ActiveTripsPanel({
       });
     }, 6000);
     return () => clearInterval(id);
-  }, []);
+  }, [trips]);
 
   // ETA counts down once per minute
   useEffect(() => {
+    if (trips.length === 0) return;
     const id = setInterval(() => {
       setLiveData((prev) => {
         const next = {};
-        ACTIVE_TRIPS.forEach((trip) => {
-          const cur = prev[trip.tripId];
-          next[trip.tripId] = { ...cur, eta: Math.max(0, cur.eta - 1) };
+        trips.forEach((trip) => {
+          const cur = prev[trip._id];
+          if (!cur) return;
+          next[trip._id] = { ...cur, eta: Math.max(0, cur.eta - 1) };
         });
         return next;
       });
     }, 60000);
     return () => clearInterval(id);
-  }, []);
+  }, [trips]);
 
   return (
     <aside
@@ -116,8 +166,8 @@ export default function ActiveTripsPanel({
         {!collapsed && (
           <>
             <span className="atp__title">ACTIVE TRIPS</span>
-            <span className="atp__count" aria-label={`${ACTIVE_TRIPS.length} active trips`}>
-              {ACTIVE_TRIPS.length}
+            <span className="atp__count" aria-label={`${trips.length} active trips`}>
+              {loading ? '…' : trips.length}
             </span>
           </>
         )}
@@ -126,25 +176,63 @@ export default function ActiveTripsPanel({
       {/* ── Trip data-grid ────────────────────────────────────────────── */}
       {!collapsed && (
         <div className="atp__grid" role="list" aria-label="Active trip list">
-          {ACTIVE_TRIPS.map((trip) => {
-            const driver    = DRIVER_BY_ID[trip.driverId];
-            const isActive  = selectedTripIds.has(trip.tripId);
-            const live      = liveData[trip.tripId] ?? { eta: trip.eta, fare: trip.currentFare };
+
+          {/* Loading skeleton */}
+          {loading && (
+            <>
+              <SkeletonRow />
+              <SkeletonRow />
+              <SkeletonRow />
+            </>
+          )}
+
+          {/* Error state */}
+          {!loading && error && (
+            <div className="atp__error-card" role="alert">
+              <span className="atp__error-icon">⚠</span>
+              <span className="atp__error-msg">{error}</span>
+              <motion.button
+                className="atp__btn atp__btn--route"
+                onClick={fetchTrips}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+              >
+                ↻ RETRY
+              </motion.button>
+            </div>
+          )}
+
+          {/* Empty state */}
+          {!loading && !error && trips.length === 0 && (
+            <div className="atp__empty-state">
+              <span className="atp__empty-icon" aria-hidden="true">◎</span>
+              <span className="atp__empty-text">No active trips</span>
+            </div>
+          )}
+
+          {/* Trip rows */}
+          {!loading && !error && trips.map((trip) => {
+            const isActive = selectedTripIds.has(trip._id);
+            const live = liveData[trip._id] ?? { eta: trip.estimated_duration_mins ?? 0, fare: trip.estimated_fare ?? 0 };
+            const driverName = trip.driver?.name ?? '—';
+            const passengerName = trip.passenger?.name ?? '—';
+            const vehicleModel = trip.driver?.driver_profile?.vehicle?.model ?? trip.tier ?? '—';
+            const licensePlate = trip.driver?.driver_profile?.vehicle?.license_plate ?? '';
 
             return (
               <div
-                key={trip.tripId}
+                key={trip._id}
                 className={`atp__row${isActive ? ' atp__row--active' : ''}`}
                 role="listitem"
-                onClick={() => onTripSelect(trip.tripId)}
+                onClick={() => onTripSelect(trip._id)}
                 tabIndex={0}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    onTripSelect(trip.tripId);
+                    onTripSelect(trip._id);
                   }
                 }}
-                aria-label={`${formatTripId(trip.tripId)} · ${driver?.name} · ${trip.passengerName}`}
+                aria-label={`${formatTripId(trip._id)} · ${driverName} · ${passengerName}`}
                 aria-pressed={isActive}
               >
                 {/* Route-active indicator bar */}
@@ -152,7 +240,7 @@ export default function ActiveTripsPanel({
 
                 {/* ── Top line: ID · ETA · Fare ─────────────────────── */}
                 <div className="atp__row-top">
-                  <span className="atp__trip-id">{formatTripId(trip.tripId)}</span>
+                  <span className="atp__trip-id">{formatTripId(trip._id)}</span>
                   <EtaBadge minutes={live.eta} />
                   <span className="atp__fare">
                     ₹{live.fare.toLocaleString('en-IN')}
@@ -161,24 +249,24 @@ export default function ActiveTripsPanel({
 
                 {/* ── Mid line: Driver → Passenger ──────────────────── */}
                 <div className="atp__row-mid">
-                  <span className="atp__driver">{driver?.name ?? '—'}</span>
+                  <span className="atp__driver">{driverName}</span>
                   <span className="atp__arrow" aria-hidden="true">→</span>
-                  <span className="atp__passenger">{trip.passengerName}</span>
+                  <span className="atp__passenger">{passengerName}</span>
                 </div>
 
                 {/* ── Sub line: Vehicle model ────────────────────────── */}
                 <div className="atp__row-vehicle">
-                  {driver?.vehicleModel ?? '—'}
-                  <span className="atp__plate">{driver?.licensePlate}</span>
+                  {vehicleModel}
+                  {licensePlate && <span className="atp__plate">{licensePlate}</span>}
                 </div>
 
                 {/* ── Action button row ──────────────────────────────── */}
                 <div className="atp__actions" role="group" aria-label="Trip actions">
                   <motion.button
                     className="atp__btn atp__btn--cancel"
-                    onClick={(e) => { e.stopPropagation(); onForceCancel(trip.tripId); }}
-                    title={`Force cancel trip ${formatTripId(trip.tripId)}`}
-                    aria-label={`Force cancel ${formatTripId(trip.tripId)}`}
+                    onClick={(e) => { e.stopPropagation(); onForceCancel(trip._id); }}
+                    title={`Force cancel trip ${formatTripId(trip._id)}`}
+                    aria-label={`Force cancel ${formatTripId(trip._id)}`}
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                     transition={{ type: 'spring', stiffness: 420, damping: 26 }}
@@ -187,9 +275,9 @@ export default function ActiveTripsPanel({
                   </motion.button>
                   <motion.button
                     className="atp__btn atp__btn--message"
-                    onClick={(e) => { e.stopPropagation(); onMessageDriver(trip.driverId); }}
-                    title={`Message ${driver?.name}`}
-                    aria-label={`Message driver ${driver?.name}`}
+                    onClick={(e) => { e.stopPropagation(); onMessageDriver(trip.driver?._id); }}
+                    title={`Message ${driverName}`}
+                    aria-label={`Message driver ${driverName}`}
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                     transition={{ type: 'spring', stiffness: 420, damping: 26 }}
@@ -198,9 +286,9 @@ export default function ActiveTripsPanel({
                   </motion.button>
                   <motion.button
                     className="atp__btn atp__btn--route"
-                    onClick={(e) => { e.stopPropagation(); onViewRoute(trip.tripId); }}
+                    onClick={(e) => { e.stopPropagation(); onViewRoute(trip._id); }}
                     title="View route on map"
-                    aria-label={`View route for ${formatTripId(trip.tripId)}`}
+                    aria-label={`View route for ${formatTripId(trip._id)}`}
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                     transition={{ type: 'spring', stiffness: 420, damping: 26 }}

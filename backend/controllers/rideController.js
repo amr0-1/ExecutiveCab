@@ -9,18 +9,18 @@ const FARE_CONFIG = {
 };
 
 /**
- * Calculate estimated fare based on distance and tier
- * @param {number} distanceMeters - Distance in meters
+ * Calculate estimated fare based on distance, duration, and tier
+ * @param {number} distanceMeters - Distance in meters (from Directions API or Haversine)
+ * @param {number} durationSeconds - Duration in seconds (from Directions API or estimated)
  * @param {string} tier - Vehicle tier
  * @returns {number} Estimated fare in INR
  */
-function calculateEstimatedFare(distanceMeters, tier) {
+function calculateEstimatedFare(distanceMeters, durationSeconds, tier) {
   const config = FARE_CONFIG[tier] || FARE_CONFIG.Economy;
   const distanceKm = distanceMeters / 1000;
-  // Assume average speed of 25 km/h for duration estimation
-  const estimatedMinutes = (distanceKm / 25) * 60;
+  const durationMins = durationSeconds / 60;
 
-  const fare = config.baseFare + (config.perKmRate * distanceKm) + (config.perMinRate * estimatedMinutes);
+  const fare = config.baseFare + (config.perKmRate * distanceKm) + (config.perMinRate * durationMins);
   return Math.ceil(fare);
 }
 
@@ -43,6 +43,50 @@ function calculateDistance(coord1, coord2) {
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 
   return R * c;
+}
+
+/**
+ * Fetch real road distance and duration from Mapbox Directions API.
+ * Falls back to Haversine-based estimation on failure.
+ *
+ * @param {Array} pickupCoords  - [longitude, latitude]
+ * @param {Array} dropoffCoords - [longitude, latitude]
+ * @returns {Promise<{ distanceMeters: number, durationSeconds: number, routeGeometry: object|null }>}
+ */
+async function fetchDirectionsDistance(pickupCoords, dropoffCoords) {
+  const token = process.env.MAPBOX_ACCESS_TOKEN;
+
+  // If no token available, fall back to Haversine
+  if (!token) {
+    const distanceMeters = calculateDistance(pickupCoords, dropoffCoords);
+    const estimatedSpeed = 25; // km/h assumed average city speed
+    const durationSeconds = (distanceMeters / 1000 / estimatedSpeed) * 3600;
+    return { distanceMeters, durationSeconds: Math.round(durationSeconds), routeGeometry: null };
+  }
+
+  try {
+    const url = `https://api.mapbox.com/directions/v5/mapbox/driving-traffic/${pickupCoords[0]},${pickupCoords[1]};${dropoffCoords[0]},${dropoffCoords[1]}?access_token=${token}&geometries=geojson&overview=full`;
+    const response = await fetch(url);
+    const data = await response.json();
+
+    if (data.routes && data.routes.length > 0) {
+      const route = data.routes[0];
+      return {
+        distanceMeters: Math.round(route.distance),       // meters
+        durationSeconds: Math.round(route.duration),       // seconds
+        routeGeometry: route.geometry || null,              // GeoJSON LineString
+      };
+    }
+
+    // API returned no routes — fall back
+    throw new Error('No routes returned');
+  } catch (err) {
+    console.warn('[rideController] Directions API fallback to Haversine:', err.message);
+    const distanceMeters = calculateDistance(pickupCoords, dropoffCoords);
+    const estimatedSpeed = 25;
+    const durationSeconds = (distanceMeters / 1000 / estimatedSpeed) * 3600;
+    return { distanceMeters, durationSeconds: Math.round(durationSeconds), routeGeometry: null };
+  }
 }
 
 // ─── POST /api/rides — Request a new ride ────────────────────────────────────
@@ -87,10 +131,10 @@ exports.requestRide = async (req, res) => {
       });
     }
 
-    // Calculate distance and estimated fare
-    const distanceMeters = calculateDistance(pickup.coordinates, dropoff.coordinates);
-    const estimatedFare = calculateEstimatedFare(distanceMeters, tier);
-    const estimatedDurationMins = Math.ceil((distanceMeters / 1000 / 25) * 60);
+    // Calculate distance and estimated fare via Mapbox Directions API
+    const directions = await fetchDirectionsDistance(pickup.coordinates, dropoff.coordinates);
+    const estimatedFare = calculateEstimatedFare(directions.distanceMeters, directions.durationSeconds, tier);
+    const estimatedDurationMins = Math.ceil(directions.durationSeconds / 60);
 
     // Create the ride
     const ride = await Ride.create({
@@ -106,9 +150,10 @@ exports.requestRide = async (req, res) => {
       pickup_address: pickup_address || '',
       dropoff_address: dropoff_address || '',
       tier,
-      distance_meters: Math.round(distanceMeters),
+      distance_meters: directions.distanceMeters,
       estimated_duration_mins: estimatedDurationMins,
       estimated_fare: estimatedFare,
+      route_geometry: directions.routeGeometry,
       status: 'pending',
     });
 
@@ -344,24 +389,25 @@ exports.getFareEstimate = async (req, res) => {
     const pickupCoords = [parseFloat(pickup_lng), parseFloat(pickup_lat)];
     const dropoffCoords = [parseFloat(dropoff_lng), parseFloat(dropoff_lat)];
 
-    const distanceMeters = calculateDistance(pickupCoords, dropoffCoords);
-    const distanceKm = distanceMeters / 1000;
-    const estimatedDurationMins = Math.ceil((distanceKm / 25) * 60);
+    // Use Mapbox Directions API for real road distance/duration
+    const directions = await fetchDirectionsDistance(pickupCoords, dropoffCoords);
+    const distanceKm = directions.distanceMeters / 1000;
+    const estimatedDurationMins = Math.ceil(directions.durationSeconds / 60);
 
     const estimates = {
       Economy: {
         tier: 'Economy',
-        fare: calculateEstimatedFare(distanceMeters, 'Economy'),
+        fare: calculateEstimatedFare(directions.distanceMeters, directions.durationSeconds, 'Economy'),
         eta_minutes: 3 + Math.floor(Math.random() * 3), // 3-5 mins pickup ETA
       },
       Executive: {
         tier: 'Executive',
-        fare: calculateEstimatedFare(distanceMeters, 'Executive'),
+        fare: calculateEstimatedFare(directions.distanceMeters, directions.durationSeconds, 'Executive'),
         eta_minutes: 4 + Math.floor(Math.random() * 4), // 4-7 mins pickup ETA
       },
       'Luxury SUV': {
         tier: 'Luxury SUV',
-        fare: calculateEstimatedFare(distanceMeters, 'Luxury SUV'),
+        fare: calculateEstimatedFare(directions.distanceMeters, directions.durationSeconds, 'Luxury SUV'),
         eta_minutes: 6 + Math.floor(Math.random() * 5), // 6-10 mins pickup ETA
       },
     };
@@ -370,6 +416,7 @@ exports.getFareEstimate = async (req, res) => {
       success: true,
       distance_km: parseFloat(distanceKm.toFixed(1)),
       estimated_duration_mins: estimatedDurationMins,
+      route_geometry: directions.routeGeometry,
       estimates: Object.values(estimates),
     });
   } catch (error) {

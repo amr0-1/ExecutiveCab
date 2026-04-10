@@ -1,27 +1,23 @@
 // ═══════════════════════════════════════════════════════════════════════════
-//  RevenueMetrics.jsx — Phase 3 · Admin Revenue & KPI Dashboard
+//  RevenueMetrics.jsx — Admin Revenue & KPI Dashboard
+//
+//  Now fetches from GET /api/admin/metrics/revenue (via adminApi).
+//  Mock GLOBAL_METRICS import has been eradicated.
 //
 //  Metrics displayed:
 //    • Total Daily Revenue   — Slot-machine rolling counter (₹)
 //    • Active Surge Zones    — Static count with colour accent
-//    • Completed Rides       — Rolling counter driven by mock interval
+//    • Completed Rides       — Rolling counter driven by API seed
 //
-//  The revenue counter and completed rides counter use the same vertical
-//  "Slot Machine" mechanical rolling digit from TopLiveBadge — each digit
-//  animates independently with physical weighted snap-in feel.
-//
-//  Revenue auto-increments on an interval whenever rides complete so the
-//  admin panel feels alive without any backend.
+//  Revenue auto-increments on an interval for visual polish,
+//  but initial values are seeded from the live database.
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { useReducer, useEffect, useRef, useState } from 'react';
-import { GLOBAL_METRICS } from '../../utils/mockAdminData';
-import { formatINR } from '../../utils/currency';
+import { useReducer, useEffect, useRef, useState, useCallback } from 'react';
+import { getRevenueMetrics } from '../../api/adminApi';
 import './RevenueMetrics.css';
 
 // ─── Slot-machine digit (adapted from TopLiveBadge) ───────────────────────
-//  Plays the "heavier" weighted entrance: incoming digit drops in from above
-//  with a slight overshoot (mechanical weight feel).
 
 function slotReducer(state, action) {
   switch (action.type) {
@@ -45,7 +41,6 @@ function SlotDigit({ digit, size = 'md' }) {
     if (digit === current) return;
     clearTimeout(timerRef.current);
     dispatch({ type: 'START', next: digit });
-    // Duration synced with CSS animation (380 ms for revenue, 300 for rides)
     timerRef.current = setTimeout(
       () => dispatch({ type: 'DONE' }),
       size === 'lg' ? 380 : 300,
@@ -101,13 +96,36 @@ function MetricCard({ label, badge, children, accent }) {
 
 // ─── Main component ───────────────────────────────────────────────────────
 export default function RevenueMetrics() {
-  // Seed from mock data
-  const [revenue,        setRevenue]        = useState(GLOBAL_METRICS.totalRevenue);
-  const [completedRides, setCompletedRides] = useState(312);  // today's total
-  const [surgeZones,     setSurgeZones]     = useState(3);
+  // State seeded from API
+  const [revenue,        setRevenue]        = useState(0);
+  const [completedRides, setCompletedRides] = useState(0);
+  const [surgeZones,     setSurgeZones]     = useState(1);
+  const [loading,        setLoading]        = useState(true);
+  const [error,          setError]          = useState(null);
+
+  // ── Fetch metrics from API ─────────────────────────────────────────────
+  const fetchMetrics = useCallback(async () => {
+    try {
+      setError(null);
+      const data = await getRevenueMetrics();
+      const m = data.metrics;
+      setRevenue(m.todayRevenue || m.totalRevenue || 0);
+      setCompletedRides(m.totalCompletedRides || 0);
+      setSurgeZones(Math.max(1, Math.ceil(m.currentSurgeMultiplier)));
+    } catch (err) {
+      setError(err.message || 'Failed to load metrics');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchMetrics();
+  }, [fetchMetrics]);
 
   // ── Live simulation: a ride completes every 8–14 s ────────────────────
   useEffect(() => {
+    if (loading) return;
     let timeoutId;
     function scheduleNextRide() {
       const delay = 8000 + Math.random() * 6000; // 8–14 s
@@ -127,11 +145,50 @@ export default function RevenueMetrics() {
     }
     scheduleNextRide();
     return () => clearTimeout(timeoutId);
-  }, []);
+  }, [loading]);
 
   // ── Format revenue with Indian locale thousands separator ─────────────
-  // We need to split the formatted string into individual chars for rolling
   const formattedRevenue = revenue.toLocaleString('en-IN');
+
+  // ── Loading state ─────────────────────────────────────────────────────
+  if (loading) {
+    return (
+      <section className="rm-panel" aria-label="Revenue metrics">
+        <header className="rm-header">
+          <span className="rm-header__eyebrow">TODAY · LIVE</span>
+          <h2 className="rm-header__title">REVENUE METRICS</h2>
+        </header>
+        <div className="rm-grid">
+          <MetricCard label="TOTAL DAILY REVENUE" badge="LOADING" accent="revenue">
+            <span className="rm-loading-text">Loading…</span>
+          </MetricCard>
+          <MetricCard label="SURGE ZONES" accent={null}>
+            <span className="rm-loading-text">—</span>
+          </MetricCard>
+          <MetricCard label="COMPLETED RIDES" badge="TODAY" accent="rides">
+            <span className="rm-loading-text">—</span>
+          </MetricCard>
+        </div>
+      </section>
+    );
+  }
+
+  // ── Error state ───────────────────────────────────────────────────────
+  if (error) {
+    return (
+      <section className="rm-panel" aria-label="Revenue metrics">
+        <header className="rm-header">
+          <span className="rm-header__eyebrow">TODAY · LIVE</span>
+          <h2 className="rm-header__title">REVENUE METRICS</h2>
+        </header>
+        <div className="rm-error-card" role="alert">
+          <span style={{ fontSize: 20 }}>⚠</span>
+          <span className="rm-error-text">{error}</span>
+          <button className="rm-error-retry" onClick={fetchMetrics}>↻ Retry</button>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="rm-panel" aria-label="Revenue metrics">
@@ -183,7 +240,6 @@ export default function RevenueMetrics() {
 }
 
 // ─── Spark bar: last 12 revenue tick heights ─────────────────────────────
-//  Appends a new bar each time revenue changes, keeps last 12.
 const MAX_BARS = 12;
 
 function RevenueSparkBar({ revenue }) {

@@ -81,7 +81,7 @@ export default function Dashboard() {
           </div>
           <div className="mt-3 flex">
             <button
-              onClick={() => logout(navigate)}
+              onClick={() => logout()}
               className="flex-1 font-sans text-xs font-medium tracking-[0.14em] uppercase px-6 py-3 rounded-full border border-white/10 text-white/40 hover:text-white/70 hover:border-white/25 transition-all duration-300"
             >
               Sign Out

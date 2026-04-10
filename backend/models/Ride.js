@@ -67,6 +67,12 @@ const rideSchema = new mongoose.Schema(
       default: null,
     },
 
+    // ─── Route Geometry (Mapbox Directions API LineString) ────────────
+    route_geometry: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+
     // ─── Status ──────────────────────────────────────────────────────
     status: {
       type: String,

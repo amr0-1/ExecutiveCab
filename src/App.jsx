@@ -15,6 +15,7 @@ import UserProfile           from './components/UserProfile';
 import DriverOnboarding      from './components/driver/auth/DriverOnboarding';
 import { normalizeRole, getUser } from './utils/devAuth';
 import useRideStore          from './store/useRideStore';
+import socketService         from './services/socketService';
 
 const DEV_SHOW = false;
 
@@ -55,6 +56,12 @@ function App() {
   // Ref to track if we're currently fetching estimates
   const fetchingEstimates = useRef(false);
 
+  // Map click → reverse geocoded location for CommandCenter
+  const [mapSelectedLocation, setMapSelectedLocation] = useState(null);
+
+  // Real route geometry from Directions API
+  const [routeGeoJSON, setRouteGeoJSON] = useState(null);
+
   // ── Check for active ride on mount (persist state across reloads) ──────────
   useEffect(() => {
     const user = getUser();
@@ -83,26 +90,50 @@ function App() {
   }, []);
 
   // ── discovery → estimation ────────────────────────────────────────────────
-  const handleRouteConfirmed = useCallback(async (pickup, dropoff, pickupCoords) => {
-    // Store route data
+  const handleRouteConfirmed = useCallback(async (pickup, dropoff, pickupCoords, dropoffCoords) => {
+    // Store route data with real coordinates
     setRouteData({
       pickupCoords: pickupCoords || null,
-      dropoffCoords: null, // Will be geocoded if needed
+      dropoffCoords: dropoffCoords || null,
       pickupAddress: pickup,
       dropoffAddress: dropoff,
     });
 
-    // If we have coordinates, fetch real estimates from API
-    if (pickupCoords && !fetchingEstimates.current) {
+    // Clear map click marker
+    setMapSelectedLocation(null);
+
+    // If we have both coordinates, fetch real estimates from API
+    if (pickupCoords && dropoffCoords && !fetchingEstimates.current) {
       fetchingEstimates.current = true;
 
-      // For now, use a mock dropoff coordinate offset from pickup
-      // In production, this would come from geocoding the dropoff address
+      try {
+        const estimatesData = await rideStore.getFareEstimate(pickupCoords, dropoffCoords);
+        setEstimate({
+          etaMinutes: estimatesData.estimated_duration_mins,
+          distanceKm: estimatesData.distance_km,
+        });
+
+        // Store Directions API route geometry for map rendering
+        if (estimatesData.route_geometry?.coordinates) {
+          setRouteGeoJSON(estimatesData.route_geometry.coordinates);
+        }
+      } catch {
+        // Fallback to simple estimate based on address length (legacy behavior)
+        const seed = ((pickup.length * 7) + (dropoff.length * 13)) % 10;
+        setEstimate({
+          etaMinutes: 4 + seed,
+          distanceKm: parseFloat((1.8 + seed * 0.3).toFixed(1)),
+        });
+      } finally {
+        fetchingEstimates.current = false;
+      }
+    } else if (pickupCoords && !dropoffCoords && !fetchingEstimates.current) {
+      // Have pickup but no dropoff — use a mock offset for now
+      fetchingEstimates.current = true;
       const mockDropoffCoords = [
         pickupCoords[0] + 0.02 + (Math.random() * 0.02),
         pickupCoords[1] - 0.01 + (Math.random() * 0.01),
       ];
-
       setRouteData((prev) => ({ ...prev, dropoffCoords: mockDropoffCoords }));
 
       try {
@@ -111,8 +142,10 @@ function App() {
           etaMinutes: estimatesData.estimated_duration_mins,
           distanceKm: estimatesData.distance_km,
         });
+        if (estimatesData.route_geometry?.coordinates) {
+          setRouteGeoJSON(estimatesData.route_geometry.coordinates);
+        }
       } catch {
-        // Fallback to simple estimate based on address length (legacy behavior)
         const seed = ((pickup.length * 7) + (dropoff.length * 13)) % 10;
         setEstimate({
           etaMinutes: 4 + seed,
@@ -189,8 +222,25 @@ function App() {
       pickupAddress: '',
       dropoffAddress: '',
     });
+    setRouteGeoJSON(null);
+    setMapSelectedLocation(null);
+    rideStore.clearBookingLocations?.();
     setPhase('discovery');
   }, [rideStore]);
+
+  // ── Handle map click → update CommandCenter input ──────────────────────────
+  const handleMapClick = useCallback((data) => {
+    setMapSelectedLocation(data);
+  }, []);
+
+  // ── Socket.io lifecycle — connect on auth, disconnect on logout ────────────
+  useEffect(() => {
+    const user = getUser();
+    if (user) {
+      socketService.connect();
+    }
+    return () => socketService.disconnect();
+  }, []);
 
   // ── Toggle driver info sheet from active ride UI ─────────────────────────
   const handleToggleDriverInfo = useCallback(() => {
@@ -243,6 +293,10 @@ function App() {
         activeDriver={activeDriver}
         onVehicleMove={setVehicleCoords}
         userLocation={userLocation}
+        onMapClick={handleMapClick}
+        routeCoords={routeGeoJSON}
+        pickupCoords={routeData.pickupCoords}
+        dropoffCoords={routeData.dropoffCoords}
       />
 
       {/* ── Cinematic page-transition layer ──────────────────────────────── */}
@@ -290,13 +344,14 @@ function App() {
             transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
             style={{ position: 'absolute', inset: 0, zIndex: 10, pointerEvents: 'none' }}
           >
-            <div className="absolute inset-0 pointer-events-none [&>*]:pointer-events-auto h-full w-full">
+            <div className="absolute inset-0 h-full w-full" style={{ pointerEvents: 'auto' }}>
 
             {/* ── Phase-specific booking UI ─────────────────────────────── */}
             {phase === 'discovery' && (
               <CommandCenter
                 onRouteConfirmed={handleRouteConfirmed}
                 onLocationUpdate={handleLocationUpdate}
+                mapSelectedLocation={mapSelectedLocation}
               />
             )}
 

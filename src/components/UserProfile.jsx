@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
 import {
   User, MapPin, Clock, CreditCard, ChevronRight, Shield,
   Plus, Star, X, Car, ArrowLeft, Pencil, Phone, Mail, Save,
@@ -406,6 +407,7 @@ const TABS = [
    ═══════════════════════════════════════════════════════════════════════════════ */
 export default function UserProfile({ onClose }) {
   const { profile, fetchProfile, updatePersonalInfo, addPaymentMethod } = useProfileStore();
+  const navigate = useNavigate();
 
   useEffect(() => {
     fetchProfile();
@@ -480,7 +482,7 @@ export default function UserProfile({ onClose }) {
           >
             <motion.button
               className="profile-topbar__back"
-              onClick={onClose}
+              onClick={() => (onClose ? onClose() : navigate('/app'))}
               whileHover={{ scale: 1.1 }}
               whileTap={{ scale: 0.9 }}
               transition={SPRING}

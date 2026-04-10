@@ -46,6 +46,10 @@ export const VEHICLE_TIERS = [
 let state = {
   activeRide: null,
   estimates: null,      // { distance_km, estimated_duration_mins, estimates: [] }
+  bookingLocations: {
+    pickup: null,
+    destination: null,
+  },
   rideHistory: [],
   pagination: null,
   loading: false,
@@ -81,6 +85,38 @@ function handle401(res) {
   if (res.status === 401) {
     clearUser();
   }
+}
+
+/**
+ * Store the latest map-selected booking location.
+ * @param {'pickup' | 'destination'} slot
+ * @param {{ address: string, coordinates: [number, number] }} location
+ */
+function setBookingLocation(slot, location) {
+  if (!slot || !location?.coordinates) return;
+
+  const key = slot === 'destination' ? 'destination' : 'pickup';
+  setState({
+    bookingLocations: {
+      ...state.bookingLocations,
+      [key]: {
+        address: location.address || '',
+        coordinates: [...location.coordinates],
+      },
+    },
+  });
+}
+
+/**
+ * Clear stored booking locations.
+ */
+function clearBookingLocations() {
+  setState({
+    bookingLocations: {
+      pickup: null,
+      destination: null,
+    },
+  });
 }
 
 // ─── Actions ───────────────────────────────────────────────────────────────
@@ -248,6 +284,10 @@ function clearRideState() {
   setState({
     activeRide: null,
     estimates: null,
+    bookingLocations: {
+      pickup: null,
+      destination: null,
+    },
     rideHistory: [],
     pagination: null,
     error: null,
@@ -262,6 +302,8 @@ export const rideActions = {
   cancelRide,
   fetchRideHistory,
   updateActiveRide,
+  setBookingLocation,
+  clearBookingLocations,
   clearRideState,
 };
 

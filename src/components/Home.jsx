@@ -4,7 +4,7 @@ import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion'
 import { Shield, Clock, Star, ChevronDown, Phone, Mail, MapPin, ArrowRight } from 'lucide-react';
 import AuthModal from './auth/AuthModal';
 import Footer from './Footer';
-import { getUser } from '../utils/devAuth';
+import { getUser, normalizeRole } from '../utils/devAuth';
 import { logout } from '../utils/logout';
 import './Home.css';
 
@@ -100,7 +100,7 @@ function LandingNav({ onAuthOpen }) {
       {/* Auth CTA */}
       {user ? (
         <motion.button
-          onClick={() => logout(navigate)}
+          onClick={() => logout()}
           className="font-sans text-xs font-medium tracking-[0.14em] uppercase px-6 py-2.5 rounded-full border border-white/15 text-white/50 hover:text-white/80 hover:border-white/30 transition-all duration-300"
           whileHover={{ scale: 1.03 }}
           whileTap={{ scale: 0.97 }}
@@ -391,7 +391,12 @@ function ServicesSection() {
                 alt={t.name}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-charcoal via-transparent to-transparent opacity-80" />
+              <div
+                className="absolute inset-0 opacity-80"
+                style={{
+                  background: 'linear-gradient(to top, var(--charcoal, #111111), transparent 72%)',
+                }}
+              />
             </div>
 
             <div className="p-6">
@@ -489,10 +494,11 @@ function ContactSection() {
 /* ═══════════════════════════════════════════════════════════════════════════════
    Home — Landing Page
    ═══════════════════════════════════════════════════════════════════════════ */
-export default function Home({ onEnter, onAuthSuccess, onLaunchDriverOnboarding }) {
-  const [authOpen, setAuthOpen] = useState(false);
+export default function Home({ onEnter, onAuthSuccess, onLaunchDriverOnboarding, initialAuthOpen = false, initialAuthMode = 'login' }) {
+  const [authOpen, setAuthOpen] = useState(initialAuthOpen);
   const [visible, setVisible]   = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const t = requestAnimationFrame(() => setVisible(true));
@@ -520,7 +526,27 @@ export default function Home({ onEnter, onAuthSuccess, onLaunchDriverOnboarding 
 
   function handleAuthSuccess(role) {
     setAuthOpen(false);
-    onAuthSuccess?.(role);
+    const normalizedRole = normalizeRole(role);
+
+    if (onAuthSuccess) {
+      onAuthSuccess(normalizedRole);
+      return;
+    }
+
+    const returnTo = location.state?.returnTo;
+    if (returnTo) {
+      navigate(returnTo, { replace: true });
+      return;
+    }
+
+    const ROLE_HOME = {
+      super_admin: '/admin',
+      admin: '/admin',
+      driver: '/driver',
+      user: '/app',
+    };
+
+    navigate(ROLE_HOME[normalizedRole] || '/app', { replace: true });
   }
 
   return (
@@ -556,6 +582,7 @@ export default function Home({ onEnter, onAuthSuccess, onLaunchDriverOnboarding 
           <AuthModal
             onClose={handleAuthClose}
             onSuccess={handleAuthSuccess}
+            initialMode={initialAuthMode}
           />
         )}
       </AnimatePresence>

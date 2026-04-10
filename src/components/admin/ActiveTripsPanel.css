@@ -294,3 +294,68 @@
   border-color: rgba(74, 222, 128, 0.42);
   box-shadow:   0 0 8px rgba(74, 222, 128, 0.18);
 }
+
+/* ─── Skeleton loading row ───────────────────────────────────────────────── */
+.atp__row--skeleton {
+  pointer-events: none;
+  cursor: default;
+}
+.atp__skeleton-block {
+  display:        inline-block;
+  height:         10px;
+  border-radius:  3px;
+  background:     linear-gradient(
+    90deg,
+    rgba(200, 191, 176, 0.06) 25%,
+    rgba(200, 191, 176, 0.12) 50%,
+    rgba(200, 191, 176, 0.06) 75%
+  );
+  background-size: 200% 100%;
+  animation:       atpShimmer 1.6s ease-in-out infinite;
+}
+@keyframes atpShimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ─── Error card ────────────────────────────────────────────────────────── */
+.atp__error-card {
+  display:        flex;
+  flex-direction: column;
+  align-items:    center;
+  gap:            10px;
+  padding:        28px 16px;
+  text-align:     center;
+}
+.atp__error-icon {
+  font-size:  22px;
+  color:      rgba(255, 100, 100, 0.7);
+}
+.atp__error-msg {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      10px;
+  letter-spacing: 0.03em;
+  color:          rgba(255, 100, 100, 0.65);
+  line-height:    1.6;
+}
+
+/* ─── Empty state ───────────────────────────────────────────────────────── */
+.atp__empty-state {
+  display:        flex;
+  flex-direction: column;
+  align-items:    center;
+  gap:            8px;
+  padding:        40px 16px;
+}
+.atp__empty-icon {
+  font-size:  28px;
+  color:      rgba(200, 191, 176, 0.18);
+}
+.atp__empty-text {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color:          rgba(200, 191, 176, 0.30);
+}
+

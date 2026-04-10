@@ -312,3 +312,45 @@
   min-height:      2px;
   transition:      height 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
+
+/* ─── Loading state ─────────────────────────────────────────────────────── */
+.rm-loading-text {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      10px;
+  letter-spacing: 0.08em;
+  color:          rgba(200, 191, 176, 0.25);
+}
+
+/* ─── Error card ────────────────────────────────────────────────────────── */
+.rm-error-card {
+  display:        flex;
+  flex-direction: column;
+  align-items:    center;
+  gap:            10px;
+  padding:        28px 20px;
+  text-align:     center;
+}
+.rm-error-text {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      10px;
+  letter-spacing: 0.03em;
+  color:          rgba(255, 100, 100, 0.65);
+  line-height:    1.6;
+}
+.rm-error-retry {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      9px;
+  font-weight:    600;
+  letter-spacing: 0.08em;
+  padding:        5px 14px;
+  border-radius:  3px;
+  border:         1px solid rgba(74, 222, 128, 0.3);
+  background:     rgba(74, 222, 128, 0.08);
+  color:          rgba(74, 222, 128, 0.8);
+  cursor:         pointer;
+  transition:     background 0.15s, border-color 0.15s;
+}
+.rm-error-retry:hover {
+  background:   rgba(74, 222, 128, 0.14);
+  border-color: rgba(74, 222, 128, 0.5);
+}

@@ -1,0 +1,208 @@
+// ═══════════════════════════════════════════════════════════════════════════
+//  socketService.js — Socket.io Client Singleton
+//
+//  Manages the real-time WebSocket connection to the ExecutiveCab backend.
+//  Handles JWT authentication, ride room management, driver location
+//  streaming, and ride status change events.
+//
+//  Usage:
+//    import socketService from '../services/socketService';
+//    socketService.connect();
+//    socketService.onDriverLocation((data) => { ... });
+//    socketService.joinRide(rideId);
+// ═══════════════════════════════════════════════════════════════════════════
+
+import { io } from 'socket.io-client';
+
+const TOKEN_KEY = 'executive_token';
+const SERVER_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
+
+// ─── Connection state ────────────────────────────────────────────────────────
+let socket = null;
+let isConnecting = false;
+let reconnectAttempts = 0;
+const MAX_RECONNECT_ATTEMPTS = 10;
+const listeners = new Set();
+
+function notifyListeners(event, data) {
+  listeners.forEach((l) => l(event, data));
+}
+
+// ─── Public API ──────────────────────────────────────────────────────────────
+
+const socketService = {
+  /**
+   * Establish Socket.io connection with JWT auth.
+   * No-ops if already connected or connecting.
+   */
+  connect() {
+    if (socket?.connected || isConnecting) return;
+
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (!token) {
+      console.warn('[socketService] No token found — skipping connection');
+      return;
+    }
+
+    isConnecting = true;
+
+    socket = io(SERVER_URL, {
+      auth: { token },
+      transports: ['websocket', 'polling'],
+      reconnection: true,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 10000,
+      reconnectionAttempts: MAX_RECONNECT_ATTEMPTS,
+    });
+
+    socket.on('connect', () => {
+      isConnecting = false;
+      reconnectAttempts = 0;
+      console.log('[socketService] Connected:', socket.id);
+      notifyListeners('connected', { id: socket.id });
+    });
+
+    socket.on('disconnect', (reason) => {
+      console.log('[socketService] Disconnected:', reason);
+      notifyListeners('disconnected', { reason });
+    });
+
+    socket.on('connect_error', (err) => {
+      isConnecting = false;
+      reconnectAttempts++;
+      console.warn('[socketService] Connection error:', err.message);
+      notifyListeners('error', { message: err.message });
+
+      if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+        console.error('[socketService] Max reconnect attempts reached');
+        socket.disconnect();
+      }
+    });
+  },
+
+  /**
+   * Disconnect and cleanup.
+   */
+  disconnect() {
+    if (socket) {
+      socket.disconnect();
+      socket = null;
+      isConnecting = false;
+      reconnectAttempts = 0;
+      console.log('[socketService] Disconnected (manual)');
+    }
+  },
+
+  /**
+   * Check if socket is currently connected.
+   */
+  get isConnected() {
+    return socket?.connected ?? false;
+  },
+
+  /**
+   * Get the raw socket instance (for advanced usage).
+   */
+  get socket() {
+    return socket;
+  },
+
+  // ── Ride Room Management ─────────────────────────────────────────────────
+
+  /**
+   * Join a ride-specific room to receive updates.
+   */
+  joinRide(rideId) {
+    if (!socket?.connected || !rideId) return;
+    socket.emit('ride:join', rideId);
+    console.log('[socketService] Joined ride room:', rideId);
+  },
+
+  /**
+   * Leave a ride-specific room.
+   */
+  leaveRide(rideId) {
+    if (!socket?.connected || !rideId) return;
+    socket.emit('ride:leave', rideId);
+    console.log('[socketService] Left ride room:', rideId);
+  },
+
+  // ── Driver Location ──────────────────────────────────────────────────────
+
+  /**
+   * Listen for driver location updates (passenger-side).
+   * Called when a driver's GPS position changes during an active ride.
+   *
+   * @param {(data: { driverId, coordinates, heading, timestamp }) => void} callback
+   * @returns {() => void} Unsubscribe function
+   */
+  onDriverLocation(callback) {
+    if (!socket) return () => {};
+    socket.on('driver:location', callback);
+    return () => socket?.off('driver:location', callback);
+  },
+
+  /**
+   * Emit driver location update (driver-side).
+   * Called from the driver module to broadcast GPS position.
+   *
+   * @param {{ coordinates: [lng, lat], heading: number, rideId?: string }} data
+   */
+  emitDriverLocation(data) {
+    if (!socket?.connected) return;
+    socket.emit('driver:location-update', data);
+  },
+
+  // ── Ride Status Changes ──────────────────────────────────────────────────
+
+  /**
+   * Listen for ride status changes.
+   *
+   * @param {(data: { rideId, status, ... }) => void} callback
+   * @returns {() => void} Unsubscribe function
+   */
+  onRideStatusChange(callback) {
+    if (!socket) return () => {};
+    socket.on('ride:status-change', callback);
+    return () => socket?.off('ride:status-change', callback);
+  },
+
+  /**
+   * Listen for new ride requests (driver-side).
+   *
+   * @param {(data: { rideId, pickup, tier, estimatedFare }) => void} callback
+   * @returns {() => void} Unsubscribe function
+   */
+  onNewRideRequest(callback) {
+    if (!socket) return () => {};
+    socket.on('ride:new-request', callback);
+    return () => socket?.off('ride:new-request', callback);
+  },
+
+  /**
+   * Listen for ride cancellation (driver-side).
+   *
+   * @param {(data: { rideId, reason }) => void} callback
+   * @returns {() => void} Unsubscribe function
+   */
+  onRideCancelled(callback) {
+    if (!socket) return () => {};
+    socket.on('ride:cancelled', callback);
+    return () => socket?.off('ride:cancelled', callback);
+  },
+
+  // ── Connection State Listener ────────────────────────────────────────────
+
+  /**
+   * Subscribe to connection state changes.
+   *
+   * @param {(event: string, data: any) => void} listener
+   * @returns {() => void} Unsubscribe function
+   */
+  onConnectionChange(listener) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  },
+};
+
+export default socketService;

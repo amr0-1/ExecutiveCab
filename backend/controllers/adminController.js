@@ -6,6 +6,8 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 const User = require('../models/User');
+const Ride = require('../models/Ride');
+const Transaction = require('../models/Transaction');
 const sendEmail = require('../utils/sendEmail');
 const emailTemplates = require('../utils/emailTemplates');
 
@@ -421,3 +423,189 @@ exports.getDriverById = async (req, res) => {
     res.status(500).json({ success: false, message: error.message });
   }
 };
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  RIDE & REVENUE ADMIN ENDPOINTS
+//  Equivalent to requireAdmin / requireSuperAdmin middleware protection.
+//  All routes use `protect + restrictTo('admin', 'super_admin')`.
+// ═══════════════════════════════════════════════════════════════════════════
+
+// ─── GET /api/admin/rides/active ───────────────────────────────────────────
+// Fetch all rides currently in a non-terminal state (fleet monitoring)
+exports.getActiveRides = async (req, res) => {
+  try {
+    const activeStatuses = ['pending', 'accepted', 'en_route_to_pickup', 'arrived', 'in_progress'];
+
+    const rides = await Ride.find({ status: { $in: activeStatuses } })
+      .populate('passenger', 'name phone profilePhoto')
+      .populate('driver', 'name phone profilePhoto driver_profile')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    res.status(200).json({
+      success: true,
+      count: rides.length,
+      rides,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// ─── GET /api/admin/rides/archive ──────────────────────────────────────────
+// Fetch terminal rides (completed, cancelled) with pagination & filters
+exports.getArchivedRides = async (req, res) => {
+  try {
+    const page = parseInt(req.query.page, 10) || 1;
+    const limit = Math.min(parseInt(req.query.limit, 10) || 20, 100);
+    const skip = (page - 1) * limit;
+
+    // Build filter
+    const filter = { status: { $in: ['completed', 'cancelled'] } };
+
+    // Optional filters
+    if (req.query.driverId) filter.driver = req.query.driverId;
+    if (req.query.passengerId) filter.passenger = req.query.passengerId;
+    if (req.query.status && ['completed', 'cancelled'].includes(req.query.status)) {
+      filter.status = req.query.status;
+    }
+
+    const [rides, total] = await Promise.all([
+      Ride.find(filter)
+        .populate('passenger', 'name phone profilePhoto')
+        .populate('driver', 'name phone profilePhoto driver_profile')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      Ride.countDocuments(filter),
+    ]);
+
+    res.status(200).json({
+      success: true,
+      count: rides.length,
+      rides,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit),
+        hasNext: page * limit < total,
+        hasPrev: page > 1,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// ─── GET /api/admin/metrics/revenue ────────────────────────────────────────
+// Aggregated revenue & ride metrics for the admin KPI strip
+exports.getRevenueMetrics = async (req, res) => {
+  try {
+    // Rolling 24-hour window (NOT midnight-based)
+    const last24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+    // Pipeline 1: Transaction-based revenue
+    const [txnStats] = await Transaction.aggregate([
+      { $match: { status: 'completed', type: 'ride_payment' } },
+      {
+        $group: {
+          _id: null,
+          totalRevenue: { $sum: '$amount' },
+          todayRevenue: {
+            $sum: {
+              $cond: [{ $gte: ['$createdAt', last24h] }, '$amount', 0],
+            },
+          },
+          totalTransactions: { $sum: 1 },
+        },
+      },
+    ]);
+
+    // Pipeline 2: Ride statistics (uses final_fare, falls back to estimated_fare)
+    const [rideStats] = await Ride.aggregate([
+      { $match: { status: 'completed' } },
+      {
+        $group: {
+          _id: null,
+          totalRides: { $sum: 1 },
+          avgFare: {
+            $avg: { $ifNull: ['$final_fare', '$estimated_fare'] },
+          },
+        },
+      },
+    ]);
+
+    // Pipeline 3: Currently active rides count
+    const activeRidesCount = await Ride.countDocuments({
+      status: { $in: ['pending', 'accepted', 'en_route_to_pickup', 'arrived', 'in_progress'] },
+    });
+
+    // Pipeline 4: Available drivers count
+    const availableDriversCount = await User.countDocuments({
+      role: 'driver',
+      'driver_profile.account_status': 'approved',
+      'driver_profile.is_online': true,
+      'driver_profile.is_available': true,
+    });
+
+    res.status(200).json({
+      success: true,
+      metrics: {
+        totalRevenue: txnStats?.totalRevenue ?? 0,
+        todayRevenue: txnStats?.todayRevenue ?? 0,
+        totalTransactions: txnStats?.totalTransactions ?? 0,
+        totalCompletedRides: rideStats?.totalRides ?? 0,
+        avgFare: Math.round(rideStats?.avgFare ?? 0),
+        activeRides: activeRidesCount,
+        availableDrivers: availableDriversCount,
+        currentSurgeMultiplier: 1.0, // Placeholder — no surge model yet
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// ─── GET /api/admin/transactions ───────────────────────────────────────────
+// Paginated transaction ledger with user & ride population
+exports.getTransactions = async (req, res) => {
+  try {
+    const page = parseInt(req.query.page, 10) || 1;
+    const limit = Math.min(parseInt(req.query.limit, 10) || 20, 100);
+    const skip = (page - 1) * limit;
+
+    const filter = {};
+    if (req.query.status) filter.status = req.query.status;
+    if (req.query.type) filter.type = req.query.type;
+
+    const [transactions, total] = await Promise.all([
+      Transaction.find(filter)
+        .populate('user', 'name email role')
+        .populate('ride', 'pickup_address dropoff_address tier status estimated_fare final_fare')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      Transaction.countDocuments(filter),
+    ]);
+
+    res.status(200).json({
+      success: true,
+      count: transactions.length,
+      transactions,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit),
+        hasNext: page * limit < total,
+        hasPrev: page > 1,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+

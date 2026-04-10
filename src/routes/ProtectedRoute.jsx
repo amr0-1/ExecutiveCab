@@ -20,18 +20,18 @@ const ROLE_HOME = {
   super_admin: '/admin',
   admin:       '/admin',
   driver:      '/driver',
-  user:        '/dashboard',
+  user:        '/app',
 };
 
 export default function ProtectedRoute({ role, children }) {
   const user = getUser();
   const location = useLocation();
 
-  // Not logged in → redirect to landing with auth modal + returnTo
+  // Not logged in → redirect to landing with auth modal auto-open + returnTo
   if (!user) {
     return (
       <Navigate
-        to="/"
+        to="/login"
         replace
         state={{ returnTo: location.pathname }}
       />

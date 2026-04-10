@@ -1,10 +1,3 @@
-// ═══════════════════════════════════════════════════════════════════════════
-//  adminRoutes.js — Routes for Admin operations
-//
-//  All routes require authentication + admin/super_admin role.
-//  Mounted at /api/admin in server.js.
-// ═══════════════════════════════════════════════════════════════════════════
-
 const express = require('express');
 const router = express.Router();
 const { protect, restrictTo } = require('../middleware/authMiddleware');
@@ -16,6 +9,10 @@ const {
   approveDriver,
   rejectDriver,
   requestReupload,
+  getActiveRides,
+  getArchivedRides,
+  getRevenueMetrics,
+  getTransactions,
 } = require('../controllers/adminController');
 
 // All routes below require admin or super_admin role
@@ -42,4 +39,18 @@ router.patch('/drivers/:id/reject', rejectDriver);
 // PATCH /api/admin/drivers/:id/reupload → request document reupload
 router.patch('/drivers/:id/reupload', requestReupload);
 
+// ── Ride & Revenue Endpoints ──────────────────────────────────────────────
+// GET  /api/admin/rides/active          → all non-terminal rides (fleet monitoring)
+router.get('/rides/active', getActiveRides);
+
+// GET  /api/admin/rides/archive         → terminal rides with pagination & filters
+router.get('/rides/archive', getArchivedRides);
+
+// GET  /api/admin/metrics/revenue       → aggregated revenue & ride metrics
+router.get('/metrics/revenue', getRevenueMetrics);
+
+// GET  /api/admin/transactions          → paginated transaction ledger
+router.get('/transactions', getTransactions);
+
 module.exports = router;
+

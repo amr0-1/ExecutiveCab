@@ -113,7 +113,7 @@ export default function GlobalNavigationBar({ phase, onNavigate }) {
             transition={{ type: 'spring', stiffness: 420, damping: 26 }}
             aria-label="Log in"
             type="button"
-            onClick={() => setSearchParams({ auth: 'true' })}
+            onClick={() => navigate('/login')}
           >
             Log In
           </motion.button>
@@ -131,7 +131,7 @@ export default function GlobalNavigationBar({ phase, onNavigate }) {
               transition={{ type: 'spring', stiffness: 420, damping: 26 }}
               aria-label="Log out"
               type="button"
-              onClick={() => logout(navigate)}
+              onClick={() => logout()}
               title="Log Out"
             >
               <LogOut size={14} />

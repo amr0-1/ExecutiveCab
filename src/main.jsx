@@ -3,10 +3,13 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import './index.css'
 import App from './App.jsx'
+import Home from './components/Home.jsx'
 import ToastProvider from './components/ToastSystem.jsx'
 import ProtectedRoute from './routes/ProtectedRoute.jsx'
+import AuthRoute from './routes/AuthRoute.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import AdminDashboard from './pages/AdminDashboard.jsx'
+import UserProfile from './components/UserProfile.jsx'
 import Support from './pages/Support.jsx'
 import Privacy from './pages/Privacy.jsx'
 import Terms from './pages/Terms.jsx'
@@ -24,6 +27,30 @@ createRoot(rootEl).render(
         <AuthGate />
         <Routes>
           <Route path="/" element={<App />} />
+          <Route
+            path="/app"
+            element={
+              <ProtectedRoute role="user">
+                <App />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/login"
+            element={
+              <AuthRoute>
+                <Home initialAuthOpen initialAuthMode="login" />
+              </AuthRoute>
+            }
+          />
+          <Route
+            path="/register"
+            element={
+              <AuthRoute>
+                <Home initialAuthOpen initialAuthMode="register" />
+              </AuthRoute>
+            }
+          />
           <Route path="/reset-password/:token" element={<ResetPassword />} />
           <Route path="/driver-activate/:token" element={<ActivateDriver />} />
           <Route path="/driver-reupload/:token" element={<DriverReupload />} />
@@ -35,6 +62,14 @@ createRoot(rootEl).render(
             element={
               <ProtectedRoute role="user">
                 <Dashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute role="user">
+                <UserProfile />
               </ProtectedRoute>
             }
           />

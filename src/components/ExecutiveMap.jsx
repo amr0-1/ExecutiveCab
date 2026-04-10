@@ -4,6 +4,8 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import * as turf from '@turf/turf';
+import socketService from '../services/socketService';
 import {
   DEFAULT_LOCATION,
   NEARBY_DRIVERS,
@@ -505,23 +507,93 @@ function createIdleDriversLayer(drivers) {
 //    • The SVG DOM marker is rendered at the vehicle position to provide the
 //      halo glow effect; it is visually superseded by the GLB once loaded.
 // ═══════════════════════════════════════════════════════════════════════════════
-export default function ExecutiveMap({ phase = 'discovery', onVehicleMove }) {
-  const mapContainerRef    = useRef(null);
-  const mapRef             = useRef(null);
-  const idleLayerRef       = useRef(null);       // createIdleDriversLayer() instance
-  const vehicleMarkerRef   = useRef(null);       // { marker, rotatorEl } — SVG halo
-  const vehicleLayerRef    = useRef(null);       // createVehicleLayer() instance
-  const animFrameRef       = useRef(null);
-  const animateVehicleRef  = useRef(null);       // stable ref for rAF self-recursion
-  const routeIndexRef      = useRef(0);
-  const interpRef          = useRef(0);
-  const lastTsRef          = useRef(null);
-  const prevPhaseRef       = useRef(null);
-  const lastMoveTsRef      = useRef(0);          // throttle onVehicleMove callback
-  const onVehicleMoveRef   = useRef(onVehicleMove);
+export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userLocation, onMapClick, routeCoords, pickupCoords, dropoffCoords }) {
+  const mapContainerRef       = useRef(null);
+  const mapRef                = useRef(null);
+  const idleLayerRef          = useRef(null);       // createIdleDriversLayer() instance
+  const vehicleMarkerRef      = useRef(null);       // { marker, rotatorEl } — SVG halo
+  const vehicleLayerRef       = useRef(null);       // createVehicleLayer() instance
+  const currentLocationMarker  = useRef(null);      // Premium GPS current-location marker
+  const clickMarkerRef        = useRef(null);       // Map click selection marker
+  const pickupMarkerRef       = useRef(null);       // Pickup pin marker
+  const dropoffMarkerRef      = useRef(null);       // Dropoff pin marker
+  const animFrameRef          = useRef(null);
+  const animateVehicleRef     = useRef(null);       // stable ref for rAF self-recursion
+  const routeIndexRef         = useRef(0);
+  const interpRef             = useRef(0);
+  const routeLineRef          = useRef(null);       // turf.lineString for along() calculation
+  const routeDistanceRef      = useRef(0);          // total route distance in km
+  const driverLocationRef     = useRef(null);       // live driver location from Socket.io
+  const lastTsRef             = useRef(null);
+  const prevPhaseRef          = useRef(null);
+  const lastMoveTsRef         = useRef(0);          // throttle onVehicleMove callback
+  const onVehicleMoveRef      = useRef(onVehicleMove);
 
-  // Keep callback ref in sync with latest prop
+  // Keep callback refs in sync with latest props
   useEffect(() => { onVehicleMoveRef.current = onVehicleMove; }, [onVehicleMove]);
+  const onMapClickRef = useRef(onMapClick);
+  useEffect(() => { onMapClickRef.current = onMapClick; }, [onMapClick]);
+  const phaseRef = useRef(phase);
+  useEffect(() => { phaseRef.current = phase; }, [phase]);
+
+  // ── GPS Current Location Handler (fly-to + premium marker) ────────────────
+  //   When user clicks "Locate Me" in CommandCenter, userLocation is set.
+  //   This effect: (1) creates a premium glowing marker, (2) flies to that location.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded() || !userLocation) return;
+
+    const [lng, lat] = userLocation;
+
+    // Remove old current-location marker if it exists
+    if (currentLocationMarker.current) {
+      currentLocationMarker.current.remove();
+    }
+
+    // Create premium current-location marker element (glowing blue/white dot)
+    const markerEl = document.createElement('div');
+    markerEl.style.cssText = `
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #ffffff 0%, #4ADE80 50%, #22c55e 100%);
+      border: 3px solid rgba(74, 222, 128, 0.8);
+      box-shadow: 0 0 16px rgba(74, 222, 128, 0.6), 0 0 32px rgba(74, 222, 128, 0.3), inset 0 0 8px rgba(255, 255, 255, 0.4);
+      cursor: pointer;
+      position: relative;
+      animation: pulse-glow 2s infinite;
+    `;
+
+    // Inject CSS animation for pulse glow
+    if (!document.getElementById('current-location-pulse-style')) {
+      const style = document.createElement('style');
+      style.id = 'current-location-pulse-style';
+      style.innerHTML = `
+        @keyframes pulse-glow {
+          0%, 100% { 
+            box-shadow: 0 0 16px rgba(74, 222, 128, 0.6), 0 0 32px rgba(74, 222, 128, 0.3), inset 0 0 8px rgba(255, 255, 255, 0.4);
+          }
+          50% { 
+            box-shadow: 0 0 24px rgba(74, 222, 128, 0.8), 0 0 48px rgba(74, 222, 128, 0.5), inset 0 0 12px rgba(255, 255, 255, 0.6);
+          }
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    // Create the marker using MapLibre's Marker API
+    currentLocationMarker.current = new maplibregl.Marker({ element: markerEl, anchor: 'center' })
+      .setLngLat([lng, lat])
+      .addTo(map);
+
+    // Fly to location with cinematic animation (discovery mode → show marker, don't override phase zoom)
+    map.flyTo({
+      center: [lng, lat],
+      zoom: phase === 'discovery' ? 16 : map.getZoom(),
+      duration: 1200,
+      easing: (t) => (t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t),
+    });
+  }, [userLocation, phase]);
 
   // ── One-time map init ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -559,6 +631,44 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove }) {
           try { map.setPaintProperty(layer, prop, value); } catch { /* intentional — layer may not exist */ }
         });
       });
+
+      // ── 3D Building Extrusions — Vantablack theme compliance ────────────
+      try {
+        // Try using the Stadia 'building' source-layer first
+        const styleLayers = map.getStyle().layers;
+        const buildingLayer = styleLayers.find((l) => l.id === 'building');
+        const buildingSource = buildingLayer ? buildingLayer.source : null;
+        const buildingSourceLayer = buildingLayer ? buildingLayer['source-layer'] : 'building';
+
+        if (buildingSource) {
+          // Remove the flat building layer and replace with 3D extrusion
+          try { map.removeLayer('building'); } catch { /* may not exist */ }
+
+          map.addLayer({
+            id: '3d-buildings',
+            source: buildingSource,
+            'source-layer': buildingSourceLayer,
+            type: 'fill-extrusion',
+            minzoom: 13,
+            paint: {
+              'fill-extrusion-color': '#0A0A0A',
+              'fill-extrusion-height': [
+                'interpolate', ['linear'], ['zoom'],
+                13, 0,
+                15.05, ['get', 'height'],
+              ],
+              'fill-extrusion-base': [
+                'interpolate', ['linear'], ['zoom'],
+                13, 0,
+                15.05, ['get', 'min_height'],
+              ],
+              'fill-extrusion-opacity': 0.6,
+            },
+          });
+        }
+      } catch (err) {
+        console.warn('[ExecutiveMap] 3D buildings not available for this tile source:', err.message);
+      }
 
       // Add idle 3D driver models — one cloned GLB per NEARBY_DRIVERS entry
       const idleLayer = createIdleDriversLayer(NEARBY_DRIVERS);
@@ -598,15 +708,88 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove }) {
           'line-opacity': 1,
         },
       });
+
+      // ── Map Click Handler — Interactive Point Selection (Discovery) ──────
+      map.on('click', async (e) => {
+        // Only respond to clicks during discovery phase
+        if (phaseRef.current !== 'discovery') return;
+
+        const { lng, lat } = e.lngLat;
+        const coords = [lng, lat];
+
+        // Place a premium gold pulsing marker at click location
+        if (clickMarkerRef.current) {
+          clickMarkerRef.current.remove();
+        }
+
+        const markerEl = document.createElement('div');
+        markerEl.style.cssText = `
+          width: 20px; height: 20px; border-radius: 50%;
+          background: radial-gradient(circle at 30% 30%, #fff5e0 0%, #C9A96E 60%, #a8893d 100%);
+          border: 2px solid rgba(201, 169, 110, 0.8);
+          box-shadow: 0 0 12px rgba(201, 169, 110, 0.5), 0 0 24px rgba(201, 169, 110, 0.2);
+          cursor: pointer;
+          animation: pulse-glow 2s infinite;
+        `;
+
+        clickMarkerRef.current = new maplibregl.Marker({ element: markerEl, anchor: 'center' })
+          .setLngLat(coords)
+          .addTo(map);
+
+        // Reverse geocode the clicked location
+        let address = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+        try {
+          const token = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN;
+          if (token) {
+            const res = await fetch(
+              `https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json?access_token=${token}`
+            );
+            const data = await res.json();
+            if (data.features?.length > 0) {
+              address = data.features[0].place_name;
+            }
+          }
+        } catch { /* fallback to raw coords */ }
+
+        // Notify parent (App.jsx → CommandCenter)
+        onMapClickRef.current?.({
+          lngLat: coords,
+          address,
+        });
+      });
+    });
+
+    // ── Socket.io: Listen for driver location during active rides ──────────
+    const unsubDriverLoc = socketService.onDriverLocation((data) => {
+      if (data?.coordinates) {
+        driverLocationRef.current = data.coordinates;
+      }
     });
 
     return () => {
       cancelAnimationFrame(animFrameRef.current);
       idleLayerRef.current = null;
+      unsubDriverLoc?.();
 
       if (vehicleMarkerRef.current) {
         vehicleMarkerRef.current.marker.remove();
         vehicleMarkerRef.current = null;
+      }
+      if (currentLocationMarker.current) {
+        currentLocationMarker.current.remove();
+        currentLocationMarker.current = null;
+      }
+      if (clickMarkerRef.current) {
+        clickMarkerRef.current.remove();
+        clickMarkerRef.current = null;
+      }
+      if (pickupMarkerRef.current) {
+        pickupMarkerRef.current.remove();
+        pickupMarkerRef.current = null;
+      }
+      if (dropoffMarkerRef.current) {
+        dropoffMarkerRef.current.remove();
+        dropoffMarkerRef.current = null;
       }
       // The Three.js custom layer's onRemove handles GPU cleanup
       vehicleLayerRef.current = null;
@@ -617,44 +800,75 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove }) {
   }, []);
 
   // ── rAF animation loop — drives both SVG halo marker and Three.js layer ────
+  //  Now uses Turf.js `along()` for smooth interpolation along the route
+  //  LineString, and `turf.bearing()` for proper forward-facing heading.
+  //  Falls back to simple lerp on mock route if no turf linestring available.
   const animateVehicle = useCallback((timestamp) => {
     const map = mapRef.current;
     if (!map) return;
+
+    // Resolve the active route coordinates (real API route or mock fallback)
+    const activeRoute = routeLineRef.current
+      ? null // using turf.along mode
+      : MOCK_ROUTE_COORDS;
 
     const dt = lastTsRef.current
       ? Math.min((timestamp - lastTsRef.current) / 1000, 0.1)
       : 0;
     lastTsRef.current = timestamp;
 
-    // Advance along the route (SPEED: segments per second)
-    const SPEED = 0.18;
-    interpRef.current += dt * SPEED;
+    let currentPos, bearing, bearingRad, nextPoint;
 
-    if (interpRef.current >= 1) {
-      interpRef.current -= 1;
-      routeIndexRef.current += 1;
+    if (routeLineRef.current && routeDistanceRef.current > 0) {
+      // ── Turf.js smooth interpolation along real Directions API route ────
+      const SPEED_KM_PER_SEC = 0.008; // ~29 km/h simulated speed
+      interpRef.current += dt * SPEED_KM_PER_SEC;
+
+      // Loop when distance is exhausted
+      if (interpRef.current >= routeDistanceRef.current) {
+        interpRef.current = 0;
+      }
+
+      const currentPoint = turf.along(routeLineRef.current, interpRef.current, { units: 'kilometers' });
+      const nextDist = Math.min(interpRef.current + 0.05, routeDistanceRef.current);
+      const nextPt = turf.along(routeLineRef.current, nextDist, { units: 'kilometers' });
+
+      currentPos = currentPoint.geometry.coordinates;
+      nextPoint = nextPt.geometry.coordinates;
+      bearing = turf.bearing(currentPoint, nextPt);
+      bearingRad = (bearing * Math.PI) / 180;
+
+    } else {
+      // ── Fallback: simple segment lerp on mock route ─────────────────────
+      const SPEED = 0.18;
+      interpRef.current += dt * SPEED;
+
+      if (interpRef.current >= 1) {
+        interpRef.current -= 1;
+        routeIndexRef.current += 1;
+      }
+
+      const idx  = routeIndexRef.current;
+      const from = activeRoute[idx];
+      const to   = activeRoute[idx + 1];
+
+      if (!from || !to) {
+        routeIndexRef.current = 0;
+        interpRef.current     = 0;
+        animFrameRef.current  = requestAnimationFrame(animateVehicleRef.current);
+        return;
+      }
+
+      currentPos = lerpCoord(from, to, interpRef.current);
+      nextPoint = to;
+      bearing = calcBearing(from, to);
+      bearingRad = bearing * (Math.PI / 180);
     }
-
-    const idx  = routeIndexRef.current;
-    const from = MOCK_ROUTE_COORDS[idx];
-    const to   = MOCK_ROUTE_COORDS[idx + 1];
-
-    // Loop back to start when route is exhausted
-    if (!from || !to) {
-      routeIndexRef.current = 0;
-      interpRef.current     = 0;
-      animFrameRef.current  = requestAnimationFrame(animateVehicleRef.current);
-      return;
-    }
-
-    const currentPos = lerpCoord(from, to, interpRef.current);
-    const bearing    = calcBearing(from, to);         // degrees → SVG rotation & camera
-    const bearingRad = bearing * (Math.PI / 180); // radians → Three.js Z-axis rotation
 
     // ── Throttled coordinate callback (once per second) ──────────────────
     if (onVehicleMoveRef.current && timestamp - lastMoveTsRef.current > 1000) {
       lastMoveTsRef.current = timestamp;
-      onVehicleMoveRef.current({ current: currentPos, next: to });
+      onVehicleMoveRef.current({ current: currentPos, next: nextPoint });
     }
 
     // ── Update Three.js custom layer (geo-anchored 3D model) ─────────────
@@ -665,11 +879,20 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove }) {
     }
 
     // ── Trim route display — show only remaining path ahead ───────────────
-    const remainingCoords = [currentPos, ...MOCK_ROUTE_COORDS.slice(idx + 1)];
-    map.getSource(ROUTE_SOURCE_ID)?.setData({
-      type: 'Feature',
-      geometry: { type: 'LineString', coordinates: remainingCoords },
-    });
+    if (routeLineRef.current) {
+      const sliced = turf.lineSlice(
+        turf.point(currentPos),
+        turf.point(routeLineRef.current.geometry.coordinates.slice(-1)[0]),
+        routeLineRef.current,
+      );
+      map.getSource(ROUTE_SOURCE_ID)?.setData(sliced);
+    } else {
+      const remainingCoords = [currentPos, ...MOCK_ROUTE_COORDS.slice(routeIndexRef.current + 1)];
+      map.getSource(ROUTE_SOURCE_ID)?.setData({
+        type: 'Feature',
+        geometry: { type: 'LineString', coordinates: remainingCoords },
+      });
+    }
 
     // ── Cinematic camera follow ───────────────────────────────────────────
     map.jumpTo({
@@ -704,12 +927,20 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove }) {
 
     disposeIdleLayer();
 
-    const startCoord = MOCK_ROUTE_COORDS[0];
+    // Resolve route: prefer real Directions API route, fall back to mock
+    const activeRouteCoords = routeCoords || MOCK_ROUTE_COORDS;
+    const startCoord = activeRouteCoords[0];
+
+    // Build turf linestring for along() calculations
+    if (activeRouteCoords.length >= 2) {
+      routeLineRef.current = turf.lineString(activeRouteCoords);
+      routeDistanceRef.current = turf.length(routeLineRef.current, { units: 'kilometers' });
+    }
 
     // Paint the full route as a Glowing Thread
     map.getSource(ROUTE_SOURCE_ID)?.setData({
       type: 'Feature',
-      geometry: { type: 'LineString', coordinates: MOCK_ROUTE_COORDS },
+      geometry: { type: 'LineString', coordinates: activeRouteCoords },
     });
 
     // Add the 3D vehicle layer in confirm scale if not present
@@ -720,11 +951,9 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove }) {
     }
 
     // Set initial bearing toward next route point
-    // Set initial bearing toward next route point
-    if (vehicleLayerRef.current) {
-      const bearingDeg = calcBearing(MOCK_ROUTE_COORDS[0], MOCK_ROUTE_COORDS[1]);
+    if (vehicleLayerRef.current && activeRouteCoords.length >= 2) {
+      const bearingDeg = calcBearing(activeRouteCoords[0], activeRouteCoords[1]);
       vehicleLayerRef.current.setCoords(startCoord);
-      // Convert degrees to radians here, matching the rAF loop behavior
       vehicleLayerRef.current.setBearing(bearingDeg * (Math.PI / 180)); 
     }
 
@@ -733,11 +962,11 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove }) {
       center:   startCoord,
       zoom:     15.5,
       pitch:    55,
-      bearing:  calcBearing(MOCK_ROUTE_COORDS[0], MOCK_ROUTE_COORDS[1]),
+      bearing:  activeRouteCoords.length >= 2 ? calcBearing(activeRouteCoords[0], activeRouteCoords[1]) : 0,
       duration: 1400,
       easing:   (t) => (t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t),
     });
-  }, [disposeIdleLayer]);
+  }, [disposeIdleLayer, routeCoords]);
 
   // ── Activate active-ride rendering ───────────────────────────────────────
   const startActiveRide = useCallback(() => {
@@ -747,13 +976,22 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove }) {
     // Dispose idle layer if still present
     disposeIdleLayer();
 
+    // Resolve route: prefer real Directions API route, fall back to mock
+    const activeRouteCoords = routeCoords || MOCK_ROUTE_COORDS;
+
+    // Build turf linestring for along() calculations
+    if (activeRouteCoords.length >= 2) {
+      routeLineRef.current = turf.lineString(activeRouteCoords);
+      routeDistanceRef.current = turf.length(routeLineRef.current, { units: 'kilometers' });
+    }
+
     // Paint the full route
     map.getSource(ROUTE_SOURCE_ID)?.setData({
       type: 'Feature',
-      geometry: { type: 'LineString', coordinates: MOCK_ROUTE_COORDS },
+      geometry: { type: 'LineString', coordinates: activeRouteCoords },
     });
 
-    const startCoord = MOCK_ROUTE_COORDS[0];
+    const startCoord = activeRouteCoords[0];
 
     // ── Ensure Three.js vehicle layer exists ──────────────────────────────
     if (!map.getLayer('3d-car-layer')) {
@@ -772,7 +1010,7 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove }) {
       center:   startCoord,
       zoom:     15.5,
       pitch:    55,
-      bearing:  calcBearing(MOCK_ROUTE_COORDS[0], MOCK_ROUTE_COORDS[1]),
+      bearing:  activeRouteCoords.length >= 2 ? calcBearing(activeRouteCoords[0], activeRouteCoords[1]) : 0,
       duration: 1800,
       easing:   (t) => (t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t),
     });
@@ -782,7 +1020,7 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove }) {
     interpRef.current     = 0;
     lastTsRef.current     = null;
     animFrameRef.current  = requestAnimationFrame(animateVehicle);
-  }, [animateVehicle, disposeIdleLayer]);
+  }, [animateVehicle, disposeIdleLayer, routeCoords]);
 
   // ── Phase transitions ─────────────────────────────────────────────────────
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useForm } from 'react-hook-form';
@@ -7,6 +7,7 @@ import { formatINR } from '../utils/currency';
 import { rideBookingSchema } from '../utils/validationSchemas';
 import { FieldError } from './FormComponents';
 import { getUser } from '../utils/devAuth';
+import { rideActions } from '../store/useRideStore';
 
 // ─── Design-system font stacks ───────────────────────────────────────────────
 const FONT_MONO = "'JetBrains Mono', 'SF Mono', 'Fira Code', monospace";
@@ -252,7 +253,7 @@ function LocateIcon({ isLocating }) {
 // Props:
 //   onRouteConfirmed  {(pickup: string, dropoff: string, pickupCoords?: [lng, lat], dropoffCoords?: [lng, lat]) => void}
 //   onLocationUpdate  {(coords: [lng, lat]) => void}  — notifies parent (map) of GPS location
-export default function CommandCenter({ onRouteConfirmed, onLocationUpdate }) {
+export default function CommandCenter({ onRouteConfirmed, onLocationUpdate, mapSelectedLocation }) {
   const [collapsed, setCollapsed] = useState(false);
   const [, setSearchParams] = useSearchParams();
 
@@ -260,6 +261,14 @@ export default function CommandCenter({ onRouteConfirmed, onLocationUpdate }) {
   const [isLocating, setIsLocating] = useState(false);
   const [locationError, setLocationError] = useState(null);
   const [pickupCoords, setPickupCoords] = useState(null); // [longitude, latitude]
+  const [dropoffCoords, setDropoffCoords] = useState(null); // [longitude, latitude]
+
+  // Track which input field was last focused for map click routing
+  const [activeInput, setActiveInput] = useState('pickup'); // 'pickup' | 'destination'
+
+  // Live fare estimate data (populated when both coords available)
+  const [liveEstimate, setLiveEstimate] = useState(null);
+  const estimateTimerRef = useRef(null);
 
   const {
     register,
@@ -275,6 +284,55 @@ export default function CommandCenter({ onRouteConfirmed, onLocationUpdate }) {
   const pickupValue      = watch('pickup');
   const destinationValue = watch('dropoff');
   const isAuthenticated  = !!getUser();
+
+  // ─── Map Click → Auto-fill Input ──────────────────────────────────────────
+  useEffect(() => {
+    if (!mapSelectedLocation) return;
+
+    const { lngLat, address } = mapSelectedLocation;
+    const slot = activeInput === 'pickup' ? 'pickup' : 'destination';
+
+    rideActions.setBookingLocation(slot, {
+      address,
+      coordinates: lngLat,
+    });
+
+    if (activeInput === 'pickup') {
+      setValue('pickup', address, { shouldValidate: true });
+      setPickupCoords(lngLat);
+      onLocationUpdate?.(lngLat);
+    } else {
+      setValue('dropoff', address, { shouldValidate: true });
+      setDropoffCoords(lngLat);
+    }
+  }, [mapSelectedLocation, activeInput, setValue, onLocationUpdate]);
+
+  // ─── Live fare estimation when both coords available ──────────────────────
+  useEffect(() => {
+    if (!pickupCoords || !dropoffCoords) {
+      setLiveEstimate(null);
+      return;
+    }
+
+    // Debounce API calls
+    clearTimeout(estimateTimerRef.current);
+    estimateTimerRef.current = setTimeout(async () => {
+      try {
+        const [pLng, pLat] = pickupCoords;
+        const [dLng, dLat] = dropoffCoords;
+        const res = await fetch(
+          `/api/rides/estimate?pickup_lng=${pLng}&pickup_lat=${pLat}&dropoff_lng=${dLng}&dropoff_lat=${dLat}`,
+          { headers: { Authorization: `Bearer ${localStorage.getItem('executive_token')}` } }
+        );
+        if (res.ok) {
+          const data = await res.json();
+          setLiveEstimate(data);
+        }
+      } catch { /* silent fail — metrics will show defaults */ }
+    }, 600);
+
+    return () => clearTimeout(estimateTimerRef.current);
+  }, [pickupCoords, dropoffCoords]);
 
   // ─── Locate Me Handler ─────────────────────────────────────────────────────
   const handleLocateMe = useCallback(() => {
@@ -292,6 +350,11 @@ export default function CommandCenter({ onRouteConfirmed, onLocationUpdate }) {
         const coords = [longitude, latitude]; // GeoJSON format: [lng, lat]
 
         setPickupCoords(coords);
+        setActiveInput('pickup');
+        rideActions.setBookingLocation('pickup', {
+          address: '',
+          coordinates: coords,
+        });
         setIsLocating(false);
 
         // Try reverse geocoding to get address
@@ -304,12 +367,24 @@ export default function CommandCenter({ onRouteConfirmed, onLocationUpdate }) {
           if (data.features && data.features.length > 0) {
             const address = data.features[0].place_name;
             setValue('pickup', address);
+            rideActions.setBookingLocation('pickup', {
+              address,
+              coordinates: coords,
+            });
           } else {
             setValue('pickup', `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`);
+            rideActions.setBookingLocation('pickup', {
+              address: `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`,
+              coordinates: coords,
+            });
           }
         } catch {
           // Fallback to coordinates if geocoding fails
           setValue('pickup', `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`);
+          rideActions.setBookingLocation('pickup', {
+            address: `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`,
+            coordinates: coords,
+          });
         }
 
         // Notify parent component (map) of new location
@@ -344,8 +419,8 @@ export default function CommandCenter({ onRouteConfirmed, onLocationUpdate }) {
       setSearchParams({ auth: 'true' });
       return;
     }
-    // Pass both address strings and coordinates (if available)
-    onRouteConfirmed?.(data.pickup, data.dropoff, pickupCoords);
+    // Pass both address strings and both coordinate sets
+    onRouteConfirmed?.(data.pickup, data.dropoff, pickupCoords, dropoffCoords);
   }
 
   return (
@@ -407,6 +482,7 @@ export default function CommandCenter({ onRouteConfirmed, onLocationUpdate }) {
                   aria-label="Pickup location"
                   autoComplete="off"
                   spellCheck={false}
+                  onFocus={() => setActiveInput('pickup')}
                   {...register('pickup')}
                 />
                 {/* ── Locate Me Button ─────────────────────────────────────── */}
@@ -475,17 +551,18 @@ export default function CommandCenter({ onRouteConfirmed, onLocationUpdate }) {
               {/* ── Destination ──────────────────────────────────────────────── */}
               <p style={S.sectionLabel}>Destination</p>
               <div style={S.inputRow}>
-                <span style={S.inputDot('rgba(120, 120, 120, 0.65)')} aria-hidden="true" />
+                <span style={S.inputDot(dropoffCoords ? '#C9A96E' : 'rgba(120, 120, 120, 0.65)')} aria-hidden="true" />
                 <input
                   style={{
                     ...S.input,
                     ...(errors.dropoff ? { caretColor: '#8B0000' } : {}),
                   }}
                   type="text"
-                  placeholder="Where to?"
+                  placeholder="Where to? (type or tap map)"
                   aria-label="Drop-off destination"
                   autoComplete="off"
                   spellCheck={false}
+                  onFocus={() => setActiveInput('destination')}
                   {...register('dropoff')}
                 />
               </div>
@@ -496,17 +573,17 @@ export default function CommandCenter({ onRouteConfirmed, onLocationUpdate }) {
               {/* ── Metrics row — 4 columns with vertical dividers ───────────── */}
               <div style={S.metaRow} aria-label="Journey estimates">
                 <div style={S.metaItem}>
-                  <span style={S.metaValue}>3 min</span>
+                  <span style={S.metaValue}>{liveEstimate ? `${liveEstimate.estimated_duration_mins} min` : '— min'}</span>
                   <span style={S.metaLabel}>ETA</span>
                 </div>
                 <div style={S.metaDivider} />
                 <div style={S.metaItem}>
-                  <span style={S.metaValue}>2.4 km</span>
+                  <span style={S.metaValue}>{liveEstimate ? `${liveEstimate.distance_km} km` : '— km'}</span>
                   <span style={S.metaLabel}>Distance</span>
                 </div>
                 <div style={S.metaDivider} />
                 <div style={S.metaItem}>
-                  <span style={S.metaValue}>{formatINR(180)}</span>
+                  <span style={S.metaValue}>{liveEstimate?.estimates?.[0] ? formatINR(liveEstimate.estimates[0].fare) : '—'}</span>
                   <span style={S.metaLabel}>Fare Est.</span>
                 </div>
                 <div style={S.metaDivider} />

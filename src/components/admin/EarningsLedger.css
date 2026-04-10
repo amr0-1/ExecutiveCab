@@ -623,3 +623,60 @@
 .eld__footer-net-value {
   color: rgba(74, 222, 128, 0.78);
 }
+
+/* ─── Pagination controls ───────────────────────────────────────────────── */
+.eld__page-btn {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      8.5px;
+  font-weight:    600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding:        5px 14px;
+  border-radius:  3px;
+  border:         1px solid rgba(200, 191, 176, 0.16);
+  background:     rgba(200, 191, 176, 0.04);
+  color:          rgba(200, 191, 176, 0.55);
+  cursor:         pointer;
+  transition:     background 0.15s, border-color 0.15s, color 0.15s;
+}
+.eld__page-btn:hover:not(:disabled) {
+  background:   rgba(200, 191, 176, 0.08);
+  border-color: rgba(200, 191, 176, 0.35);
+  color:        rgba(200, 191, 176, 0.78);
+}
+.eld__page-btn:disabled {
+  opacity: 0.3;
+  cursor:  not-allowed;
+}
+
+/* ─── Transaction status badges ─────────────────────────────────────────── */
+.eld__status {
+  font-family:    'JetBrains Mono', monospace;
+  font-size:      7.5px;
+  font-weight:    600;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  padding:        2px 7px;
+  border-radius:  2px;
+  display:        inline-block;
+}
+.eld__status--completed {
+  color:      rgba(74, 222, 128, 0.78);
+  border:     1px solid rgba(74, 222, 128, 0.18);
+  background: rgba(74, 222, 128, 0.06);
+}
+.eld__status--pending {
+  color:      rgba(255, 194, 100, 0.72);
+  border:     1px solid rgba(255, 194, 100, 0.18);
+  background: rgba(255, 194, 100, 0.06);
+}
+.eld__status--failed {
+  color:      rgba(255, 100, 100, 0.72);
+  border:     1px solid rgba(255, 100, 100, 0.18);
+  background: rgba(255, 100, 100, 0.06);
+}
+.eld__status--refunded {
+  color:      rgba(200, 191, 176, 0.55);
+  border:     1px solid rgba(200, 191, 176, 0.14);
+  background: rgba(200, 191, 176, 0.04);
+}

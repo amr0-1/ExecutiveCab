@@ -104,7 +104,7 @@ export default function DriverSidebar({ activeTab, onTabChange, isOnline, onTogg
       <motion.button
         className="ds__nav-btn"
         style={{ marginTop: 4, opacity: 0.6 }}
-        onClick={() => logout(navigate)}
+        onClick={() => logout()}
         whileHover={{ x: 2, opacity: 1 }}
         whileTap={{ scale: 0.97 }}
         transition={{ type: 'spring', damping: 28, stiffness: 220 }}

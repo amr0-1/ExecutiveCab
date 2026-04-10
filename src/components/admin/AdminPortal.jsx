@@ -25,7 +25,7 @@
 //    other tabs                       → KPI strip only (no roster)
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -48,7 +48,7 @@ import RiskFlagsPanel       from './RiskFlagsPanel';
 import QA_IncidentBoard     from './QA_IncidentBoard';
 import AdminActivityLog     from './AdminActivityLog';
 import EarningsLedger       from './EarningsLedger';
-import { GLOBAL_METRICS }   from '../../utils/mockAdminData';
+import { getRevenueMetrics } from '../../api/adminApi';
 import { logout }           from '../../utils/logout';
 
 // ─── KPI tile (keeps JSX compact) ─────────────────────────────────────────
@@ -149,6 +149,34 @@ export default function AdminPortal() {
   const [dossierDriver,   setDossierDriver]   = useState(null);
   const [pendingCount,    setPendingCount]    = useState(0);
 
+  // ── Live KPI metrics (replaces GLOBAL_METRICS mock) ────────────────────
+  const [metrics, setMetrics] = useState({
+    totalRevenue: 0,
+    activeRides: 0,
+    availableDrivers: 0,
+    currentSurgeMultiplier: 1.0,
+  });
+  const [metricsLoading, setMetricsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadMetrics() {
+      try {
+        const data = await getRevenueMetrics();
+        if (!cancelled) {
+          setMetrics(data.metrics);
+          setMetricsLoading(false);
+        }
+      } catch {
+        if (!cancelled) setMetricsLoading(false);
+      }
+    }
+    loadMetrics();
+    // Refresh KPIs every 30 seconds
+    const interval = setInterval(loadMetrics, 30000);
+    return () => { cancelled = true; clearInterval(interval); };
+  }, []);
+
   // ── Driver roster handlers ──────────────────────────────────────────────
   const handleDriverSelect = useCallback((driver) => {
     setSelectedDriver((prev) => (prev?.id === driver.id ? null : driver));
@@ -218,7 +246,7 @@ export default function AdminPortal() {
           <span className="admin-sidebar__rule" aria-hidden="true" />
         </header>
 
-        {/* ── KPI strip — 4 live counters ────────────────────────────── */}
+        {/* ── KPI strip — 4 live counters (seeded from API) ──────────── */}
         <div
           className="admin-kpi-strip"
           aria-label="Live platform metrics"
@@ -226,20 +254,20 @@ export default function AdminPortal() {
         >
           <KpiTile
             label="REVENUE"
-            value={`₹${GLOBAL_METRICS.totalRevenue.toLocaleString('en-IN')}`}
+            value={metricsLoading ? '…' : `₹${metrics.totalRevenue.toLocaleString('en-IN')}`}
           />
           <KpiTile
             label="ACTIVE RIDES"
-            value={GLOBAL_METRICS.activeRides}
+            value={metricsLoading ? '…' : metrics.activeRides}
           />
           <KpiTile
             label="AVAILABLE"
-            value={GLOBAL_METRICS.availableDrivers}
+            value={metricsLoading ? '…' : metrics.availableDrivers}
           />
           <KpiTile
             label="SURGE"
-            value={`${GLOBAL_METRICS.currentSurgeMultiplier.toFixed(1)}×`}
-            accent={GLOBAL_METRICS.currentSurgeMultiplier > 1.0}
+            value={metricsLoading ? '…' : `${metrics.currentSurgeMultiplier.toFixed(1)}×`}
+            accent={metrics.currentSurgeMultiplier > 1.0}
           />
         </div>
 
@@ -301,7 +329,7 @@ export default function AdminPortal() {
             className="admin-sidebar__logout-btn"
             type="button"
             aria-label="Log out"
-            onClick={() => logout(navigate)}
+            onClick={() => logout()}
             whileHover={{ scale: 1.12 }}
             whileTap={{ scale: 0.92 }}
             transition={{ type: 'spring', stiffness: 400, damping: 20 }}

@@ -47,8 +47,8 @@ const FIELD_VARIANTS = {
 /* ═══════════════════════════════════════════════════════════════════════════════
    AuthModal — Smoked-glass Login / Register overlay
    ═══════════════════════════════════════════════════════════════════════════ */
-export default function AuthModal({ onClose, onSuccess }) {
-  const [mode, setMode] = useState('login'); // 'login' | 'register' | 'forgot'
+export default function AuthModal({ onClose, onSuccess, initialMode = 'login' }) {
+  const [mode, setMode] = useState(initialMode); // 'login' | 'register' | 'forgot'
   const [resetSent, setResetSent] = useState(false);
 
   const schema = mode === 'login' ? loginSchema 
@@ -147,7 +147,7 @@ export default function AuthModal({ onClose, onSuccess }) {
 
   return createPortal(
     <motion.div
-      className="fixed inset-0 z-[9999] flex items-center justify-center px-4"
+      className="fixed inset-0 z-9999 flex items-center justify-center px-4"
       variants={BACKDROP_VARIANTS}
       initial="hidden"
       animate="visible"
@@ -374,11 +374,11 @@ export default function AuthModal({ onClose, onSuccess }) {
 
           {/* ── Divider ───────────────────────────────────────────────────── */}
           <div className="flex items-center gap-3 my-7">
-            <div className="flex-1 h-px bg-gradient-to-r from-transparent via-white/[0.08] to-transparent" />
+            <div className="flex-1 h-px bg-linear-to-r from-transparent via-white/8 to-transparent" />
             <span className="font-sans text-[9px] font-medium tracking-[0.25em] uppercase text-white/20">
               or
             </span>
-            <div className="flex-1 h-px bg-gradient-to-r from-transparent via-white/[0.08] to-transparent" />
+            <div className="flex-1 h-px bg-linear-to-r from-transparent via-white/8 to-transparent" />
           </div>
 
           {/* ── Toggle mode ───────────────────────────────────────────────── */}
