@@ -231,6 +231,47 @@ const socketService = {
     socket.on('message:received', callback);
     return () => socket?.off('message:received', callback);
   },
+
+  // ── Passenger Radar (Pre-Match Discovery) ─────────────────────────────────
+
+  /**
+   * Emit pickup location to trigger nearby driver radar.
+   * Server responds with a `drivers:nearby` event.
+   *
+   * @param {{ coordinates: [lng, lat], radius?: number }} data
+   */
+  emitPickupLocation(data) {
+    if (!socket?.connected) return;
+    socket.emit('passenger:set-pickup', data);
+  },
+
+  /**
+   * Listen for nearby driver updates (passenger-side).
+   * Triggered when the server finds drivers near the passenger's pickup.
+   *
+   * @param {(data: { drivers: Array, timestamp: number }) => void} callback
+   * @returns {() => void} Unsubscribe function
+   */
+  onNearbyDrivers(callback) {
+    if (!socket) return () => {};
+    socket.on('drivers:nearby', callback);
+    return () => socket?.off('drivers:nearby', callback);
+  },
+
+  // ── Admin Fleet Sync ──────────────────────────────────────────────────────
+
+  /**
+   * Listen for fleet sync events (admin-side).
+   * Includes initial fleet state + incremental status/location updates.
+   *
+   * @param {(data: { type, drivers?, driverId?, coordinates?, ... }) => void} callback
+   * @returns {() => void} Unsubscribe function
+   */
+  onFleetSync(callback) {
+    if (!socket) return () => {};
+    socket.on('fleet:sync', callback);
+    return () => socket?.off('fleet:sync', callback);
+  },
 };
 
 export default socketService;

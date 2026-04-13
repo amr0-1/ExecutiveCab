@@ -212,11 +212,15 @@ exports.requestRide = async (req, res) => {
       };
 
       if (nearbyDrivers.length > 0) {
-        // Emit to each candidate driver's personal room
+        // Emit to each candidate driver's personal room (deduplicated)
+        const notifiedDriverIds = new Set();
         nearbyDrivers.forEach((driver) => {
-          io.to(`driver:${driver._id}`).emit('ride:new-request', ridePayload);
+          const driverId = driver._id.toString();
+          if (notifiedDriverIds.has(driverId)) return;
+          notifiedDriverIds.add(driverId);
+          io.to(`driver:${driverId}`).emit('ride:new-request', ridePayload);
         });
-        console.log(`[rideController] Ride ${ride._id} sent to ${nearbyDrivers.length} nearby drivers`);
+        console.log(`[rideController] Ride ${ride._id} sent to ${notifiedDriverIds.size} nearby drivers`);
       } else {
         // Fallback: broadcast to all online drivers
         io.to('drivers').emit('ride:new-request', ridePayload);
@@ -315,6 +319,16 @@ exports.cancelRide = async (req, res) => {
 
     // Clear user's active_ride reference
     await User.findByIdAndUpdate(userId, { active_ride: null });
+
+    // If a driver was assigned, reset their availability
+    if (ride.driver) {
+      await User.findByIdAndUpdate(ride.driver, {
+        $set: {
+          'driver_profile.is_available': true,
+          active_ride: null,
+        },
+      });
+    }
 
     // Emit socket event
     const io = req.app.get('io');
@@ -642,6 +656,50 @@ exports.getPublicTracking = async (req, res) => {
       },
     });
   } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// ─── GET /api/rides/nearby-drivers — Passenger Radar (Pre-Match Discovery) ───
+//
+//  Returns online, available, approved drivers within a configurable radius
+//  of the given coordinates.  Used to render live 3D sedan models on the
+//  passenger's ExecutiveMap BEFORE they request a ride.
+//
+//  Query params:
+//    lng      — longitude (required, -180 .. 180)
+//    lat      — latitude  (required, -90 .. 90)
+//    radius   — search radius in metres (optional, 3000..5000, default 5000)
+// ─────────────────────────────────────────────────────────────────────────────
+exports.getNearbyDrivers = async (req, res) => {
+  try {
+    const { lng, lat, radius } = req.query;
+
+    // ── Coordinate validation ────────────────────────────────────────────
+    const lngF = parseFloat(lng);
+    const latF = parseFloat(lat);
+
+    if (isNaN(lngF) || isNaN(latF) || lngF < -180 || lngF > 180 || latF < -90 || latF > 90) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid coordinates required: lng ∈ [-180, 180], lat ∈ [-90, 90]',
+      });
+    }
+
+    // ── Dynamic radius (3–5 km) ──────────────────────────────────────────
+    const radiusM = Math.min(Math.max(parseInt(radius, 10) || 5000, 3000), 5000);
+    const radiusKm = radiusM / 1000;
+
+    // ── Query with full eligibility filters ───────────────────────────────
+    const drivers = await findNearestDrivers([lngF, latF], radiusKm, 10);
+
+    res.status(200).json({
+      success: true,
+      drivers,
+      radius_m: radiusM,
+    });
+  } catch (error) {
+    console.error('[rideController] getNearbyDrivers error:', error.message);
     res.status(500).json({ success: false, message: error.message });
   }
 };

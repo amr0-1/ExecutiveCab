@@ -1,17 +1,15 @@
 // ═══════════════════════════════════════════════════════════════════════════
-//  GlobalFleetMap.jsx — Phase 2 · Full-bleed MapLibre GL JS admin fleet map
+//  GlobalFleetMap.jsx — Live Socket.io-driven admin fleet map
 //
-//  Phase 1 (retained):
-//    • idle / offline fleet markers — Champagne/Platinum sonar dots
+//  Phase 1: Idle / offline fleet markers — Champagne/Platinum sonar dots
+//  Phase 2: 3D low-poly sedan SVG markers for online drivers
+//  Phase 3: Socket.io live sync — markers update in real-time
 //
-//  Phase 2 additions:
-//    • 3D low-poly executive sedan replaces radar dot for every on-trip driver
-//    • requestAnimationFrame loop simultaneously drives all 4 sedans along
-//      their routes using ADMIN_LIVE_GPS_STREAM speed config + sub-segment
-//      linear interpolation for glass-smooth movement
-//    • Two-layer glowing route threads for trips selected in ActiveTripsPanel:
-//        Layer 1 — Blurred champagne metallic aura  (width 11, blur 9)
-//        Layer 2 — Crisp white core spine           (width 1.8)
+//  Data Sources:
+//    - `fleet:sync` initial   → full driver list on admin connect
+//    - `fleet:sync` location  → driver moved → update marker position
+//    - `fleet:sync` status    → driver online/offline → add/remove marker
+//    - DEMAND_HEATMAP (mock)  → heatmap toggle (no API yet)
 //
 //  Props:
 //    selectedDriver   {object|null}   fleet driver — triggers map.flyTo()
@@ -22,11 +20,9 @@ import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 maplibregl.accessToken = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN;
+import socketService from '../../services/socketService';
 import {
-  FLEET_ROSTER,
   ADMIN_CENTER_LOCATION,
-  ACTIVE_TRIPS,
-  ADMIN_LIVE_GPS_STREAM,
   DEMAND_HEATMAP,
 } from '../../utils/mockAdminData';
 import './GlobalFleetMap.css';
@@ -58,10 +54,7 @@ const HIDDEN_LAYER_PATTERNS = [
   'ferry', 'national-park-label',
 ];
 
-// ─── Set of driver IDs currently assigned to an active trip ──────────────
-const ACTIVE_DRIVER_IDS = new Set(ACTIVE_TRIPS.map((t) => t.driverId));
-
-// ─── DOM marker factory — idle / offline sonar dots (Phase 1) ────────────
+// ─── DOM marker factory — idle / offline sonar dots ──────────────────────
 function createFleetMarkerEl(status) {
   const wrapper = document.createElement('div');
   wrapper.className = `fleet-marker fleet-marker--${status}`;
@@ -89,16 +82,7 @@ function createFleetMarkerEl(status) {
   return wrapper;
 }
 
-// ─── 3D low-poly executive sedan marker (Phase 2) ────────────────────────
-//
-//  A top-down angular SVG silhouette with multi-face body shading,
-//  lit headlights, tail-light bleed and wheel wells.
-//
-//  The inner div carries [data-sedan-rotate] so the RAF loop can update
-//  style.transform for smooth heading without touching the outer wrapper.
-//
-//  Flat polygon fills (no <linearGradient> with shared IDs) prevent visual
-//  corruption when multiple sedan markers exist simultaneously on the map.
+// ─── 3D low-poly executive sedan marker (SVG top-down silhouette) ────────
 function createSedanMarkerEl(initAngle) {
   const wrapper = document.createElement('div');
   wrapper.className = 'sedan-marker';
@@ -113,7 +97,6 @@ function createSedanMarkerEl(initAngle) {
     'filter:drop-shadow(0 0 6px rgba(200,191,176,0.72)) drop-shadow(0 0 2px rgba(255,255,255,0.42))',
   ].join(';');
 
-  // All SVG fills are inline — no shared gradient IDs = no multi-marker conflicts
   rotEl.innerHTML = `<svg width="28" height="44" viewBox="0 0 28 44" fill="none" xmlns="http://www.w3.org/2000/svg">
   <ellipse cx="15" cy="24" rx="11" ry="18" fill="rgba(0,0,0,0.36)"/>
   <polygon points="14,1 23,8 25,16 25,30 23,37 14,43 5,37 3,30 3,16 5,8" fill="#8a8480"/>
@@ -146,22 +129,20 @@ function createSedanMarkerEl(initAngle) {
   return wrapper;
 }
 
-// ─── Component ────────────────────────────────────────────────────────────
 // ─── Heatmap layer constants ─────────────────────────────────────────────
 const HEATMAP_SOURCE_ID = 'demand-heatmap-src';
 const HEATMAP_LAYER_ID  = 'demand-heatmap-layer';
 
+// ─── Component ────────────────────────────────────────────────────────────
 export default function GlobalFleetMap({ selectedDriver, selectedTripIds = new Set() }) {
   const containerRef    = useRef(null);
   const mapRef          = useRef(null);
-  const markersRef      = useRef({});       // idle + offline sonar markers
-  const tripMarkersRef  = useRef({});       // 3D sedan markers keyed by tripId
-  const prevSelectedRef = useRef(null);     // previously highlighted driver id
-  const animStateRef    = useRef({});       // { [tripId]: { posIndex, subT } }
-  const rafRef          = useRef(null);
-  const lastTimeRef     = useRef(null);
+  const markersRef      = useRef({});       // driverId → MapboxMarker (sonar dot or sedan)
+  const prevSelectedRef = useRef(null);
+  const fleetDataRef    = useRef({});       // driverId → { coordinates, name, isOnline, isAvailable }
   const [mapLoaded,    setMapLoaded]    = useState(false);
   const [showHeatmap,  setShowHeatmap]  = useState(false);
+  const [driverCount,  setDriverCount]  = useState(0);
 
   // ── Map initialisation (runs once on mount) ───────────────────────────
   useEffect(() => {
@@ -184,16 +165,6 @@ export default function GlobalFleetMap({ selectedDriver, selectedTripIds = new S
     mapRef.current = map;
 
     map.on('load', () => {
-      // — Style overrides: strip POIs, darken roads to machined-metal palette
-      // Disabled to increase map detailed view
-      // STYLE_OVERRIDES.forEach(({ layer, paint }) => {
-      //   if (map.getLayer(layer)) {
-      //     Object.entries(paint).forEach(([prop, val]) =>
-      //       map.setPaintProperty(layer, prop, val)
-      //     );
-      //   }
-      // });
-
       map.getStyle().layers.forEach((l) => {
         const id = l.id.toLowerCase();
         const shouldHide = HIDDEN_LAYER_PATTERNS.some(
@@ -202,100 +173,142 @@ export default function GlobalFleetMap({ selectedDriver, selectedTripIds = new S
         // if (shouldHide) map.setLayoutProperty(l.id, 'visibility', 'none');
       });
 
-      // — Place idle / offline fleet markers (on-trip drivers get sedan below)
-      FLEET_ROSTER.forEach((driver) => {
-        if (ACTIVE_DRIVER_IDS.has(driver.id)) return;
-        const el     = createFleetMarkerEl(driver.status);
-        const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
-          .setLngLat(driver.location)
-          .addTo(map);
-        markersRef.current[driver.id] = marker;
-      });
-
-      // — Place 3D sedan markers + seed animation state for each active trip
-      ACTIVE_TRIPS.forEach((trip) => {
-        const posIndex = trip.currentPositionIndex;
-        animStateRef.current[trip.tripId] = { posIndex, subT: 0 };
-
-        const from   = trip.route[posIndex];
-        const to     = trip.route[Math.min(posIndex + 1, trip.route.length - 1)];
-        const initAngle = Math.atan2(to[0] - from[0], to[1] - from[1]) * (180 / Math.PI);
-
-        const el     = createSedanMarkerEl(initAngle);
-        const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
-          .setLngLat(from)
-          .addTo(map);
-        tripMarkersRef.current[trip.tripId] = marker;
-      });
-
-      // ── requestAnimationFrame animation loop ───────────────────────────
-      //  Runs continuously; moves each sedan along its route via sub-segment
-      //  linear interpolation driven by ADMIN_LIVE_GPS_STREAM speed values.
-      function tick(timestamp) {
-        if (!lastTimeRef.current) lastTimeRef.current = timestamp;
-        // Cap dt to 100 ms to prevent large position jumps after tab switches
-        const dt = Math.min(timestamp - lastTimeRef.current, 100);
-        lastTimeRef.current = timestamp;
-
-        ACTIVE_TRIPS.forEach((trip) => {
-          const stream = ADMIN_LIVE_GPS_STREAM[trip.tripId];
-          const state  = animStateRef.current[trip.tripId];
-          if (!stream || !state) return;
-
-          const route    = trip.route;
-          const segCount = route.length - 1;
-          if (state.posIndex >= segCount) return; // sedan reached destination
-
-          // Advance fractional progress along current segment
-          state.subT += (stream.advancePerTick / 800) * dt;
-
-          // Roll over to next segment(s) when subT exceeds 1.0
-          while (state.subT >= 1.0 && state.posIndex < segCount - 1) {
-            state.subT   -= 1.0;
-            state.posIndex += 1;
-          }
-          if (state.posIndex >= segCount - 1) {
-            state.subT = Math.min(state.subT, 1.0);
-          }
-
-          const from = route[state.posIndex];
-          const to   = route[Math.min(state.posIndex + 1, segCount)];
-
-          // Linear interpolation between waypoints
-          const lng = from[0] + (to[0] - from[0]) * state.subT;
-          const lat = from[1] + (to[1] - from[1]) * state.subT;
-
-          // Heading: atan2(Δlng, Δlat) gives bearing from north in degrees
-          const angle = Math.atan2(to[0] - from[0], to[1] - from[1]) * (180 / Math.PI);
-
-          const marker = tripMarkersRef.current[trip.tripId];
-          if (marker) {
-            marker.setLngLat([lng, lat]);
-            const rotEl = marker.getElement().querySelector('[data-sedan-rotate]');
-            if (rotEl) rotEl.style.transform = `rotate(${angle}deg)`;
-          }
-        });
-
-        rafRef.current = requestAnimationFrame(tick);
-      }
-
-      rafRef.current = requestAnimationFrame(tick);
       setMapLoaded(true);
     });
 
     return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      rafRef.current      = null;
-      lastTimeRef.current = null;
       Object.values(markersRef.current).forEach((m) => m.remove());
-      Object.values(tripMarkersRef.current).forEach((m) => m.remove());
       markersRef.current    = {};
-      tripMarkersRef.current = {};
-      animStateRef.current  = {};
+      fleetDataRef.current  = {};
       map.remove();
       mapRef.current = null;
     };
-  }, []); // singleton — intentionally empty deps
+  }, []);
+
+  // ── Socket.io fleet sync — real-time driver state ─────────────────────
+  useEffect(() => {
+    if (!mapLoaded) return;
+
+    const map = mapRef.current;
+    if (!map) return;
+
+    // Connect socket if not already connected
+    socketService.connect();
+
+    const handleFleetSync = (data) => {
+      if (!data) return;
+
+      // ── Initial sync: full driver roster ────────────────────────────────
+      if (data.type === 'initial' && Array.isArray(data.drivers)) {
+        // Clear existing markers
+        Object.values(markersRef.current).forEach((m) => m.remove());
+        markersRef.current = {};
+        fleetDataRef.current = {};
+
+        data.drivers.forEach((driver) => {
+          const driverId = (driver._id || driver.id)?.toString();
+          if (!driverId) return;
+
+          const coords = driver.current_location?.coordinates;
+          if (!coords || coords.length < 2) return;
+
+          fleetDataRef.current[driverId] = {
+            coordinates: coords,
+            name: driver.name,
+            isOnline: driver.driver_profile?.is_online ?? true,
+            isAvailable: driver.driver_profile?.is_available ?? true,
+          };
+
+          // Create sedan marker for online drivers
+          const el = createSedanMarkerEl(0);
+          const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+            .setLngLat(coords)
+            .addTo(map);
+          markersRef.current[driverId] = marker;
+        });
+
+        setDriverCount(Object.keys(markersRef.current).length);
+        console.log(`[GlobalFleetMap] Initial fleet sync: ${data.drivers.length} online drivers`);
+      }
+
+      // ── Location update: driver moved ───────────────────────────────────
+      if (data.type === 'location' && data.driverId) {
+        const driverId = data.driverId.toString();
+        const coords = data.coordinates;
+
+        if (!coords || coords.length < 2) return;
+
+        // Update stored state
+        if (!fleetDataRef.current[driverId]) {
+          fleetDataRef.current[driverId] = {
+            coordinates: coords,
+            name: data.name || 'Driver',
+            isOnline: true,
+            isAvailable: data.isAvailable ?? true,
+          };
+        } else {
+          fleetDataRef.current[driverId].coordinates = coords;
+        }
+
+        // Update or create marker
+        const existingMarker = markersRef.current[driverId];
+        if (existingMarker) {
+          existingMarker.setLngLat(coords);
+
+          // Update heading rotation if available
+          if (data.heading !== undefined && data.heading !== null) {
+            const rotEl = existingMarker.getElement().querySelector('[data-sedan-rotate]');
+            if (rotEl) rotEl.style.transform = `rotate(${data.heading}deg)`;
+          }
+        } else {
+          // New driver appeared — create sedan marker
+          const el = createSedanMarkerEl(data.heading || 0);
+          const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+            .setLngLat(coords)
+            .addTo(map);
+          markersRef.current[driverId] = marker;
+          setDriverCount((c) => c + 1);
+        }
+      }
+
+      // ── Status update: driver online/offline ────────────────────────────
+      if (data.type === 'status' && data.driverId) {
+        const driverId = data.driverId.toString();
+
+        if (!data.isOnline) {
+          // Driver went offline — remove marker
+          const marker = markersRef.current[driverId];
+          if (marker) {
+            marker.remove();
+            delete markersRef.current[driverId];
+            delete fleetDataRef.current[driverId];
+            setDriverCount((c) => Math.max(0, c - 1));
+          }
+        } else {
+          // Driver came online — add marker if we have coordinates
+          if (data.coordinates && data.coordinates.length >= 2 && !markersRef.current[driverId]) {
+            fleetDataRef.current[driverId] = {
+              coordinates: data.coordinates,
+              name: data.name || 'Driver',
+              isOnline: true,
+              isAvailable: data.isAvailable ?? true,
+            };
+
+            const el = createSedanMarkerEl(0);
+            const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+              .setLngLat(data.coordinates)
+              .addTo(map);
+            markersRef.current[driverId] = marker;
+            setDriverCount((c) => c + 1);
+          }
+        }
+      }
+    };
+
+    const unsub = socketService.onFleetSync(handleFleetSync);
+
+    return () => unsub();
+  }, [mapLoaded]);
 
   // ── Fly to selected driver ────────────────────────────────────────────
   useEffect(() => {
@@ -304,102 +317,23 @@ export default function GlobalFleetMap({ selectedDriver, selectedTripIds = new S
 
     // Remove highlight from previously selected marker
     if (prevSelectedRef.current && prevSelectedRef.current !== selectedDriver.id) {
-      const prevFleet = markersRef.current[prevSelectedRef.current];
-      const prevTrip  = ACTIVE_TRIPS.find((t) => t.driverId === prevSelectedRef.current);
-      const prevSedan = prevTrip ? tripMarkersRef.current[prevTrip.tripId] : null;
-      prevFleet?.getElement().classList.remove('fleet-marker--selected');
-      prevSedan?.getElement().classList.remove('sedan-marker--selected');
+      const prevMarker = markersRef.current[prevSelectedRef.current];
+      prevMarker?.getElement().classList.remove('fleet-marker--selected', 'sedan-marker--selected');
     }
 
-    // Highlight new selection
-    const fleetMarker = markersRef.current[selectedDriver.id];
-    const activeTrip  = ACTIVE_TRIPS.find((t) => t.driverId === selectedDriver.id);
-    const sedanMarker = activeTrip ? tripMarkersRef.current[activeTrip.tripId] : null;
-    fleetMarker?.getElement().classList.add('fleet-marker--selected');
-    sedanMarker?.getElement().classList.add('sedan-marker--selected');
-    prevSelectedRef.current = selectedDriver.id;
+    const driverId = (selectedDriver._id || selectedDriver.id)?.toString();
+    const marker = markersRef.current[driverId];
+    marker?.getElement().classList.add('sedan-marker--selected');
+    prevSelectedRef.current = driverId;
 
-    // For on-trip drivers fly to their current animated position, not static roster location
-    let center = selectedDriver.location;
-    if (activeTrip) {
-      const state = animStateRef.current[activeTrip.tripId];
-      if (state) {
-        const route = activeTrip.route;
-        const from  = route[state.posIndex];
-        const to    = route[Math.min(state.posIndex + 1, route.length - 1)];
-        center = [
-          from[0] + (to[0] - from[0]) * state.subT,
-          from[1] + (to[1] - from[1]) * state.subT,
-        ];
-      }
-    }
+    // Fly to driver's current position
+    const driverData = fleetDataRef.current[driverId];
+    const center = driverData?.coordinates || selectedDriver.location || ADMIN_CENTER_LOCATION;
 
     map.flyTo({ center, zoom: 15.8, speed: 1.3, curve: 1.4, essential: true });
   }, [selectedDriver]);
 
-  // ── Render / remove glowing route threads for selected trips ──────────
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !mapLoaded) return;
-
-    // Tear down all existing route layers + sources cleanly
-    ACTIVE_TRIPS.forEach((trip) => {
-      const coreId = `route-core-${trip.tripId}`;
-      const auraId = `route-aura-${trip.tripId}`;
-      const srcId  = `route-src-${trip.tripId}`;
-      if (map.getLayer(coreId)) map.removeLayer(coreId);
-      if (map.getLayer(auraId)) map.removeLayer(auraId);
-      if (map.getSource(srcId)) map.removeSource(srcId);
-    });
-
-    // Re-add two-layer glowing thread for every currently selected trip
-    selectedTripIds.forEach((tripId) => {
-      const trip = ACTIVE_TRIPS.find((t) => t.tripId === tripId);
-      if (!trip) return;
-
-      const srcId  = `route-src-${tripId}`;
-      const auraId = `route-aura-${tripId}`;
-      const coreId = `route-core-${tripId}`;
-
-      map.addSource(srcId, {
-        type: 'geojson',
-        data: {
-          type:     'Feature',
-          geometry: { type: 'LineString', coordinates: trip.route },
-          properties: {},
-        },
-      });
-
-      // Layer 1 — Blurred champagne metallic aura
-      map.addLayer({
-        id:     auraId,
-        type:   'line',
-        source: srcId,
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: {
-          'line-color':   '#c8bfb0',
-          'line-width':   11,
-          'line-blur':    9,
-          'line-opacity': 0.38,
-        },
-      });
-
-      // Layer 2 — Crisp white core spine
-      map.addLayer({
-        id:     coreId,
-        type:   'line',
-        source: srcId,
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: {
-          'line-color':   '#ffffff',
-          'line-width':   1.8,
-          'line-opacity': 0.84,
-        },
-      });
-    });
-  }, [selectedTripIds, mapLoaded]);
-
-  // ── Add / remove demand heatmap layer ──────────────────────────────
+  // ── Add / remove demand heatmap layer (still mock data) ────────────────
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapLoaded) return;
@@ -421,20 +355,17 @@ export default function GlobalFleetMap({ selectedDriver, selectedTripIds = new S
             source: HEATMAP_SOURCE_ID,
             maxzoom: 16,
             paint: {
-              // Point weight from feature property (0–1)
               'heatmap-weight': [
                 'interpolate', ['linear'],
                 ['get', 'weight'],
                 0, 0,
                 1, 1,
               ],
-              // Intensity scales with zoom
               'heatmap-intensity': [
                 'interpolate', ['linear'], ['zoom'],
                 10, 0.8,
                 14, 2.2,
               ],
-              // Dark crimson → amber → bright gold gradient
               'heatmap-color': [
                 'interpolate', ['linear'],
                 ['heatmap-density'],
@@ -446,14 +377,12 @@ export default function GlobalFleetMap({ selectedDriver, selectedTripIds = new S
                 0.78, 'rgba(240,170,0,0.92)',
                 1.0,  'rgba(255,220,60,1.0)',
               ],
-              // Radius widens with zoom
               'heatmap-radius': [
                 'interpolate', ['linear'], ['zoom'],
                 10, 18,
                 13, 32,
                 15, 48,
               ],
-              // Fade out at high zoom — individual markers take over
               'heatmap-opacity': [
                 'interpolate', ['linear'], ['zoom'],
                 12, 0.82,
@@ -461,7 +390,6 @@ export default function GlobalFleetMap({ selectedDriver, selectedTripIds = new S
               ],
             },
           },
-          // Insert below sedan markers so sedans are always on top
           'gl-draw-polygon-fill-inactive.cold',
         );
       }
@@ -476,9 +404,29 @@ export default function GlobalFleetMap({ selectedDriver, selectedTripIds = new S
       <div
         ref={containerRef}
         className="fleet-map-canvas"
-        aria-label="Global fleet map — Rajkot operations"
+        aria-label="Global fleet map — live operations"
         style={{ width: '100%', height: '100%' }}
       />
+
+      {/* ── Live driver count badge ────────────────────────────────────── */}
+      <div className="fleet-map-live-badge" style={{
+        position: 'absolute', top: 12, left: 12,
+        padding: '6px 14px', borderRadius: 8,
+        background: 'rgba(20,20,20,0.85)', backdropFilter: 'blur(12px)',
+        border: '1px solid rgba(200,191,176,0.15)',
+        color: 'rgba(200,191,176,0.8)',
+        fontFamily: "'Inter', sans-serif", fontSize: 11,
+        fontWeight: 600, letterSpacing: '0.06em',
+        display: 'flex', alignItems: 'center', gap: 8,
+        zIndex: 10,
+      }}>
+        <span style={{
+          width: 7, height: 7, borderRadius: '50%',
+          background: driverCount > 0 ? '#4caf50' : '#888',
+          boxShadow: driverCount > 0 ? '0 0 8px rgba(76,175,80,0.6)' : 'none',
+        }} />
+        {driverCount} DRIVER{driverCount !== 1 ? 'S' : ''} LIVE
+      </div>
 
       {/* ── Demand Heatmap toggle — top-right HUD button ─────────────── */}
       <button

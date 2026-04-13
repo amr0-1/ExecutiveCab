@@ -9,7 +9,6 @@ import * as turf from '@turf/turf';
 import socketService from '../services/socketService';
 import {
   DEFAULT_LOCATION,
-  NEARBY_DRIVERS,
   TRIP_ROUTE,
 } from '../utils/mockData';
 
@@ -551,6 +550,8 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
   const lastTsRef             = useRef(null);
   const prevPhaseRef          = useRef(null);
   const lastMoveTsRef         = useRef(0);          // throttle onVehicleMove callback
+  const nearbyDriversRef      = useRef([]);         // live nearby drivers from Socket.io
+  const radarDebounceRef      = useRef(null);       // debounce timer for pickup radar
   const onVehicleMoveRef      = useRef(onVehicleMove);
 
   // Journey leg management for 2-leg ride flow
@@ -566,7 +567,71 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
   const phaseRef = useRef(phase);
   useEffect(() => { phaseRef.current = phase; }, [phase]);
 
-  // ── GPS Current Location Handler (fly-to + premium marker) ────────────────
+  // ── Nearby Drivers Radar (Socket.io + REST fallback) ──────────────────────
+  //   Subscribes to `drivers:nearby` events so idle driver 3D models reflect
+  //   actual online drivers near the pickup location.
+  useEffect(() => {
+    // Subscribe to live nearby driver updates from server
+    const unsub = socketService.onNearbyDrivers((data) => {
+      if (!data?.drivers) return;
+      // Transform to the shape createIdleDriversLayer expects: { id, location }
+      nearbyDriversRef.current = data.drivers.map((d) => ({
+        id: d._id || d.id,
+        location: d.current_location?.coordinates || [0, 0],
+      }));
+
+      // Rebuild idle drivers layer if map is loaded and in discovery phase
+      const map = mapRef.current;
+      if (map && map.isStyleLoaded() && phaseRef.current === 'discovery') {
+        // Remove old layer
+        if (map.getLayer('3d-idle-drivers-layer')) {
+          map.removeLayer('3d-idle-drivers-layer');
+          idleLayerRef.current = null;
+        }
+        // Add new layer with live data
+        if (nearbyDriversRef.current.length > 0) {
+          const idleLayer = createIdleDriversLayer(nearbyDriversRef.current);
+          idleLayerRef.current = idleLayer;
+          map.addLayer(idleLayer);
+        }
+      }
+    });
+
+    return () => unsub();
+  }, []);
+
+  // Emit pickup location to radar (debounced 500ms)
+  useEffect(() => {
+    const coords = pickupCoords || userLocation;
+    if (!coords || coords.length !== 2) return;
+
+    clearTimeout(radarDebounceRef.current);
+    radarDebounceRef.current = setTimeout(() => {
+      if (socketService.isConnected) {
+        socketService.emitPickupLocation({ coordinates: coords, radius: 5000 });
+      } else {
+        // REST fallback when socket is disconnected
+        const TOKEN_KEY = 'executive_token';
+        const token = localStorage.getItem(TOKEN_KEY);
+        fetch(`/api/rides/nearby-drivers?lng=${coords[0]}&lat=${coords[1]}&radius=5000`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        })
+          .then((r) => r.json())
+          .then((json) => {
+            if (json.success && json.drivers) {
+              nearbyDriversRef.current = json.drivers.map((d) => ({
+                id: d._id,
+                location: d.current_location?.coordinates || [0, 0],
+              }));
+            }
+          })
+          .catch(() => {}); // Silently fail — drivers just won't render
+      }
+    }, 500);
+
+    return () => clearTimeout(radarDebounceRef.current);
+  }, [pickupCoords, userLocation]);
+
   //   When user clicks "Locate Me" in CommandCenter, userLocation is set.
   //   This effect: (1) creates a premium glowing marker, (2) flies to that location.
   useEffect(() => {
@@ -695,8 +760,11 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
         console.warn('[ExecutiveMap] 3D buildings not available for this tile source:', err.message);
       }
 
-      // Add idle 3D driver models — one cloned GLB per NEARBY_DRIVERS entry
-      const idleLayer = createIdleDriversLayer(NEARBY_DRIVERS);
+      // Add idle 3D driver models — using live Socket.io-driven driver data
+      const driversToRender = nearbyDriversRef.current.length > 0
+        ? nearbyDriversRef.current
+        : []; // No mock fallback — empty until Socket delivers data
+      const idleLayer = createIdleDriversLayer(driversToRender);
       idleLayerRef.current = idleLayer;
       map.addLayer(idleLayer);
 
@@ -1216,7 +1284,10 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
     // ── discovery → restore idle driver models ───────────────────────────
     if (phase === 'discovery' && prev !== 'discovery' && map?.isStyleLoaded()) {
       if (!idleLayerRef.current && !map.getLayer('3d-idle-drivers-layer')) {
-        const idleLayer = createIdleDriversLayer(NEARBY_DRIVERS);
+        const driversToRender = nearbyDriversRef.current.length > 0
+          ? nearbyDriversRef.current
+          : [];
+        const idleLayer = createIdleDriversLayer(driversToRender);
         idleLayerRef.current = idleLayer;
         map.addLayer(idleLayer);
       }

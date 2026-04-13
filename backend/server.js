@@ -51,6 +51,14 @@ app.get("/", (_req, res) => {
   res.send("Executive Backend API is running.");
 });
 
+// ─── Per-socket location throttle tracking ───────────────────────────────────
+const driverThrottles = new Map();
+const LOCATION_THROTTLE_MS = 3000; // 3-second throttle
+
+// ─── Passenger radar cache (10s TTL per socket) ──────────────────────────────
+const passengerRadarCache = new Map();
+const RADAR_CACHE_TTL_MS = 10000;
+
 // ─── Socket.IO JWT Authentication Middleware ─────────────────────────────────
 io.use(async (socket, next) => {
   try {
@@ -84,8 +92,8 @@ io.use(async (socket, next) => {
 });
 
 // ─── Socket.IO Connection Handler ────────────────────────────────────────────
-io.on("connection", (socket) => {
-  console.log(`Client connected: ${socket.id} (User: ${socket.user?.name || 'Unknown'})`);
+io.on("connection", async (socket) => {
+  console.log(`[socket] Connected: ${socket.id} (User: ${socket.user?.name || 'Unknown'}, Role: ${socket.user?.role})`);
 
   // ── Join user-specific room for targeted events ────────────────────────────
   socket.join(`user:${socket.userId}`);
@@ -94,10 +102,28 @@ io.on("connection", (socket) => {
   if (socket.user?.role === 'driver') {
     socket.join('drivers');
     socket.join(`driver:${socket.userId}`);
+    console.log(`[socket] Driver ${socket.user.name} joined rooms: drivers, driver:${socket.userId}`);
   } else if (socket.user?.role === 'passenger') {
     socket.join('passengers');
   } else if (socket.user?.role === 'admin' || socket.user?.role === 'super_admin') {
     socket.join('admins');
+
+    // ── Initial fleet sync: send all online drivers to the admin ─────────────
+    try {
+      const onlineDrivers = await User.find({
+        role: 'driver',
+        'driver_profile.is_online': true,
+      }).select('_id name current_location driver_profile');
+
+      socket.emit('fleet:sync', {
+        type: 'initial',
+        drivers: onlineDrivers,
+        timestamp: Date.now(),
+      });
+      console.log(`[socket] Sent fleet:sync (${onlineDrivers.length} drivers) to admin ${socket.user.name}`);
+    } catch (err) {
+      console.error('[socket] fleet:sync initial load failed:', err.message);
+    }
   }
 
   // ── Join ride room when passenger/driver is tracking a ride ────────────────
@@ -111,13 +137,73 @@ io.on("connection", (socket) => {
     console.log(`${socket.user?.name} left ride room: ${rideId}`);
   });
 
+  // ── Passenger Radar: Set pickup location & receive nearby drivers ──────────
+  socket.on('passenger:set-pickup', async (data) => {
+    if (socket.user?.role !== 'passenger') return;
+
+    const { coordinates, radius } = data || {};
+    if (!coordinates || !Array.isArray(coordinates) || coordinates.length !== 2) return;
+
+    const [lng, lat] = coordinates;
+    // Coordinate validation
+    if (typeof lng !== 'number' || typeof lat !== 'number') return;
+    if (lng < -180 || lng > 180 || lat < -90 || lat > 90) return;
+
+    // Store pickup for re-query when drivers move
+    socket.pickupLocation = coordinates;
+    socket.radarRadius = Math.min(Math.max(parseInt(radius, 10) || 5000, 3000), 5000);
+
+    // Cache check — avoid DB spam
+    const cacheKey = socket.userId;
+    const cached = passengerRadarCache.get(cacheKey);
+    if (cached && Date.now() - cached.timestamp < RADAR_CACHE_TTL_MS) {
+      socket.emit('drivers:nearby', { drivers: cached.drivers, timestamp: cached.timestamp, cached: true });
+      return;
+    }
+
+    try {
+      const drivers = await User.find({
+        role: 'driver',
+        'driver_profile.is_online': true,
+        'driver_profile.is_available': true,
+        'driver_profile.account_status': 'approved',
+        current_location: {
+          $near: {
+            $geometry: { type: 'Point', coordinates },
+            $maxDistance: socket.radarRadius,
+          },
+        },
+      }).select('_id name current_location driver_profile.vehicle').limit(10);
+
+      const result = { drivers, timestamp: Date.now() };
+      passengerRadarCache.set(cacheKey, result);
+
+      // Emit to THIS passenger only
+      socket.emit('drivers:nearby', result);
+    } catch (err) {
+      console.error('[socket] passenger:set-pickup query failed:', err.message);
+    }
+  });
+
   // ── Driver location updates ────────────────────────────────────────────────
   socket.on('driver:location-update', async (data) => {
     if (socket.user?.role !== 'driver') return;
 
     const { coordinates, heading } = data;
 
-    // Update driver's location in database
+    // Coordinate validation
+    if (!coordinates || !Array.isArray(coordinates) || coordinates.length !== 2) return;
+    const [lng, lat] = coordinates;
+    if (typeof lng !== 'number' || typeof lat !== 'number') return;
+    if (lng < -180 || lng > 180 || lat < -90 || lat > 90) return;
+
+    // ── Throttle: 3-second minimum interval ──────────────────────────────────
+    const now = Date.now();
+    const lastUpdate = driverThrottles.get(socket.userId) || 0;
+    if (now - lastUpdate < LOCATION_THROTTLE_MS) return;
+    driverThrottles.set(socket.userId, now);
+
+    // ── DB write FIRST, then emit (guarantee persistence before broadcast) ───
     try {
       await User.findByIdAndUpdate(socket.userId, {
         current_location: {
@@ -126,38 +212,141 @@ io.on("connection", (socket) => {
         },
       });
 
-      // Broadcast to relevant ride rooms and admin
+      // Broadcast to relevant ride rooms
       if (data.rideId) {
         io.to(`ride:${data.rideId}`).emit('driver:location', {
           driverId: socket.userId,
           coordinates,
           heading,
-          timestamp: Date.now(),
+          timestamp: now,
         });
       }
 
-      // Broadcast to admin fleet map
-      io.to('admins').emit('fleet:driver-location', {
+      // Unified fleet:sync to admin fleet map
+      io.to('admins').emit('fleet:sync', {
+        type: 'location',
         driverId: socket.userId,
+        name: socket.user.name,
         coordinates,
         heading,
-        isOnline: socket.user.driver_profile?.is_online,
-        isAvailable: socket.user.driver_profile?.is_available,
-        timestamp: Date.now(),
+        isOnline: true,       // if broadcasting location, must be online
+        isAvailable: true,    // fallback or assume true
+        timestamp: now,
       });
+
+      // ── Re-emit nearby drivers to passengers with active pickup in range ───
+      const sockets = await io.in('passengers').fetchSockets();
+      for (const pSocket of sockets) {
+        if (!pSocket.pickupLocation) continue;
+
+        // Simple distance check (cache TTL)
+        const cached = passengerRadarCache.get(pSocket.userId);
+        if (cached && now - cached.timestamp < RADAR_CACHE_TTL_MS) continue;
+
+        // Actively re-query and emit
+        try {
+          const drivers = await User.find({
+            role: 'driver',
+            'driver_profile.is_online': true,
+            'driver_profile.is_available': true,
+            'driver_profile.account_status': 'approved',
+            current_location: {
+              $near: {
+                $geometry: { type: 'Point', coordinates: pSocket.pickupLocation },
+                $maxDistance: pSocket.radarRadius || 5000,
+              },
+            },
+          }).select('_id name current_location driver_profile.vehicle').limit(10);
+
+          const result = { drivers, timestamp: now };
+          passengerRadarCache.set(pSocket.userId, result);
+          pSocket.emit('drivers:nearby', result);
+        } catch (err) {
+          console.error('[socket] passenger re-query failed:', err.message);
+        }
+      }
     } catch (error) {
-      console.error('Error updating driver location:', error.message);
+      // No emit on DB failure — Gap #9
+      console.error('[socket] Error updating driver location:', error.message);
     }
   });
 
   // ── Disconnect handler ─────────────────────────────────────────────────────
-  socket.on("disconnect", () => {
-    console.log(`Client disconnected: ${socket.id} (User: ${socket.user?.name || 'Unknown'})`);
+  socket.on("disconnect", async () => {
+    console.log(`[socket] Disconnected: ${socket.id} (User: ${socket.user?.name || 'Unknown'})`);
+
+    // Clean up throttle tracking
+    driverThrottles.delete(socket.userId);
+
+    // Clean up radar cache for passengers
+    passengerRadarCache.delete(socket.userId);
+
+    // ── Driver disconnect: mark offline + notify admins ───────────────────────
+    if (socket.user?.role === 'driver') {
+      try {
+        await User.findByIdAndUpdate(socket.userId, {
+          $set: {
+            'driver_profile.is_online': false,
+            // is_available stays unchanged so active rides aren't disrupted
+          },
+          current_location: null,
+        });
+
+        // Notify admins of driver going offline
+        io.to('admins').emit('fleet:sync', {
+          type: 'status',
+          driverId: socket.userId,
+          name: socket.user.name,
+          isOnline: false,
+          isAvailable: false,
+          timestamp: Date.now(),
+        });
+
+        console.log(`[socket] Driver ${socket.user.name} marked offline on disconnect`);
+      } catch (err) {
+        console.error('[socket] Driver disconnect cleanup failed:', err.message);
+      }
+    }
   });
 });
 
 // Make io accessible to route handlers
 app.set("io", io);
+
+// ─── Heartbeat: Remove stale drivers (no update in 60s) ─────────────────────
+setInterval(async () => {
+  const staleThreshold = new Date(Date.now() - 60000);
+  try {
+    const staleDrivers = await User.find({
+      role: 'driver',
+      'driver_profile.is_online': true,
+      updatedAt: { $lt: staleThreshold },
+    }).select('_id name');
+
+    for (const driver of staleDrivers) {
+      await User.findByIdAndUpdate(driver._id, {
+        $set: {
+          'driver_profile.is_online': false,
+          'driver_profile.is_available': false,
+        },
+        current_location: null,
+      });
+
+      io.to('admins').emit('fleet:sync', {
+        type: 'status',
+        driverId: driver._id.toString(),
+        name: driver.name,
+        isOnline: false,
+        isAvailable: false,
+        timestamp: Date.now(),
+      });
+
+      console.log(`[heartbeat] Stale driver ${driver.name} (${driver._id}) marked offline`);
+    }
+  } catch (err) {
+    console.error('[heartbeat] Stale driver cleanup failed:', err.message);
+  }
+}, 30000); // Check every 30 seconds
 
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {

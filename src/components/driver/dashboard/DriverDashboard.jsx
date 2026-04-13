@@ -225,7 +225,15 @@ export default function DriverDashboard() {
       return undefined;
     }
 
+    // Client-side throttle: emit at most once every 3 seconds
+    const EMIT_INTERVAL_MS = 3000;
+    let lastEmitTs = 0;
+
     const pushLocation = (position) => {
+      const now = Date.now();
+      if (now - lastEmitTs < EMIT_INTERVAL_MS) return; // throttled
+      lastEmitTs = now;
+
       const coords = [position.coords.longitude, position.coords.latitude];
       const heading = previousCoordsRef.current
         ? bearingBetween(previousCoordsRef.current, coords)
@@ -236,7 +244,7 @@ export default function DriverDashboard() {
         coordinates: coords,
         heading,
         rideId: activeRide?._id || undefined,
-        timestamp: Date.now(),
+        timestamp: now,
       });
     };
 

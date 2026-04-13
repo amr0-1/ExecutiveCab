@@ -10,8 +10,9 @@ const {
   submitRating,
   generateTrackingToken,
   getPublicTracking,
+  getNearbyDrivers,
 } = require('../controllers/rideController');
-const { protect } = require('../middleware/authMiddleware');
+const { protect, restrictTo } = require('../middleware/authMiddleware');
 
 // ─── Public Route (NO authentication required) ──────────────────────────────
 
@@ -25,6 +26,9 @@ router.use(protect);
 
 // Get fare estimates (no booking)
 router.get('/estimate', getFareEstimate);
+
+// Get nearby drivers for passenger radar (pre-match discovery)
+router.get('/nearby-drivers', restrictTo('passenger'), getNearbyDrivers);
 
 // Request a new ride
 router.post('/', requestRide);

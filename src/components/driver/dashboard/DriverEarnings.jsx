@@ -1,27 +1,18 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatINR } from '../../../utils/currency';
 import './DriverEarnings.css';
 
 const HEAVY_SPRING = { damping: 24, stiffness: 130, mass: 1.2 };
+const TOKEN_KEY = 'executive_token';
 
-const MOCK_DAILY = {
-  gross: 4280,
-  commission: 856,
-  net: 3424,
-  incentive: 200,
-  trips: 12,
-  peakBonus: 320,
-};
-
-const MOCK_WEEKLY = {
-  gross: 24750,
-  commission: 4950,
-  net: 19800,
-  incentive: 1400,
-  trips: 74,
-  peakBonus: 1800,
-};
+function authHeaders() {
+  const token = localStorage.getItem(TOKEN_KEY);
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
 
 function EarningsRow({ label, value, highlight, mono = true }) {
   return (
@@ -37,8 +28,57 @@ function EarningsRow({ label, value, highlight, mono = true }) {
 export default function DriverEarnings() {
   const [period, setPeriod] = useState('daily');
   const [payoutRequested, setPayoutRequested] = useState(false);
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  const data = period === 'daily' ? MOCK_DAILY : MOCK_WEEKLY;
+  // ── Fetch earnings from live API ───────────────────────────────────────
+  useEffect(() => {
+    setLoading(true);
+    const endpoint = period === 'daily' ? '/api/driver/stats' : '/api/driver/stats/weekly';
+
+    fetch(endpoint, { headers: authHeaders() })
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.success) {
+          const earnings = period === 'daily'
+            ? (json.stats.todayEarnings ?? 0)
+            : (json.stats.weeklyEarnings ?? 0);
+          const trips = period === 'daily'
+            ? (json.stats.todayRides ?? 0)
+            : (json.stats.weeklyRides ?? 0);
+
+          const commission = Math.round(earnings * 0.20);
+          const net = earnings - commission;
+
+          setData({
+            gross: earnings,
+            commission,
+            net,
+            incentive: 0,    // No incentive system implemented yet
+            trips,
+            peakBonus: 0,    // No surge pricing system implemented yet
+          });
+        }
+      })
+      .catch((err) => {
+        console.error('[DriverEarnings] Fetch failed:', err.message);
+        // Graceful fallback: show zero values, NOT mock data
+        setData({
+          gross: 0,
+          commission: 0,
+          net: 0,
+          incentive: 0,
+          trips: 0,
+          peakBonus: 0,
+        });
+      })
+      .finally(() => setLoading(false));
+  }, [period]);
+
+  // Fallback while loading
+  const display = data || {
+    gross: 0, commission: 0, net: 0, incentive: 0, trips: 0, peakBonus: 0,
+  };
 
   return (
     <motion.section
@@ -87,12 +127,12 @@ export default function DriverEarnings() {
               <span className="de__hero-currency">₹</span>
               <motion.span
                 className="de__hero-amount"
-                key={data.net}
+                key={display.net}
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ type: 'spring', ...HEAVY_SPRING }}
               >
-                {formatINR(data.net).replace('₹', '')}
+                {loading ? '—' : formatINR(display.net).replace('₹', '')}
               </motion.span>
               <span className="de__hero-label">Net Earnings</span>
             </div>
@@ -101,15 +141,15 @@ export default function DriverEarnings() {
 
             {/* Breakdown */}
             <div className="de__breakdown">
-              <EarningsRow label="Gross Fare" value={formatINR(data.gross)} />
+              <EarningsRow label="Gross Fare" value={loading ? '—' : formatINR(display.gross)} />
               <EarningsRow
                 label="Commission (20%)"
-                value={`−${formatINR(data.commission)}`}
+                value={loading ? '—' : `−${formatINR(display.commission)}`}
                 highlight
               />
-              <EarningsRow label="Peak Bonus" value={`+${formatINR(data.peakBonus)}`} />
-              <EarningsRow label="Incentive" value={`+${formatINR(data.incentive)}`} />
-              <EarningsRow label="Total Trips" value={data.trips} />
+              <EarningsRow label="Peak Bonus" value={loading ? '—' : `+${formatINR(display.peakBonus)}`} />
+              <EarningsRow label="Incentive" value={loading ? '—' : `+${formatINR(display.incentive)}`} />
+              <EarningsRow label="Total Trips" value={loading ? '—' : display.trips} />
             </div>
           </motion.div>
         </AnimatePresence>
@@ -125,7 +165,7 @@ export default function DriverEarnings() {
 
           <div className="de__payout-balance">
             <span className="de__payout-balance-label">Available Balance</span>
-            <span className="de__payout-balance-amount">{formatINR(data.net)}</span>
+            <span className="de__payout-balance-amount">{loading ? '—' : formatINR(display.net)}</span>
           </div>
 
           <div className="de__divider" />
@@ -135,7 +175,7 @@ export default function DriverEarnings() {
             whileHover={{ scale: 1.02, boxShadow: '0 0 24px rgba(200,191,176,0.25)' }}
             whileTap={{ scale: 0.96 }}
             onClick={() => setPayoutRequested(true)}
-            disabled={payoutRequested}
+            disabled={payoutRequested || display.net <= 0}
           >
             {payoutRequested ? (
               <span className="de__payout-confirmed">Payout Requested ✓</span>

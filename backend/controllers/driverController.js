@@ -424,3 +424,118 @@ exports.getDriverStats = async (req, res) => {
   }
 };
 
+// ─── GET /api/driver/stats/weekly — 7-day earnings & performance ─────────────
+exports.getDriverStatsWeekly = async (req, res) => {
+  try {
+    const driverId = req.user._id;
+
+    // Start of 7 days ago (midnight)
+    const weekStart = new Date();
+    weekStart.setDate(weekStart.getDate() - 7);
+    weekStart.setHours(0, 0, 0, 0);
+
+    // Pipeline: Ride-based stats for the last 7 days
+    const [rideStats] = await Ride.aggregate([
+      { $match: { driver: driverId, status: 'completed', updatedAt: { $gte: weekStart } } },
+      {
+        $group: {
+          _id: null,
+          totalRides: { $sum: 1 },
+          totalEarnings: { $sum: { $ifNull: ['$final_fare', '$estimated_fare'] } },
+        },
+      },
+    ]);
+
+    res.status(200).json({
+      success: true,
+      stats: {
+        weeklyEarnings: rideStats?.totalEarnings ?? 0,
+        weeklyRides: rideStats?.totalRides ?? 0,
+        period: '7d',
+        from: weekStart.toISOString(),
+      },
+    });
+  } catch (error) {
+    console.error('[driverController] getDriverStatsWeekly error:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// ─── GET /api/driver/documents — View uploaded driver documents ──────────────
+exports.getDocuments = async (req, res) => {
+  try {
+    const driver = await User.findById(req.user._id).select('driver_profile.documents driver_profile.account_status');
+
+    if (!driver || !driver.driver_profile) {
+      return res.status(404).json({
+        success: false,
+        message: 'Driver profile not found. Please complete driver onboarding first.',
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      documents: driver.driver_profile.documents || {},
+      account_status: driver.driver_profile.account_status,
+    });
+  } catch (error) {
+    console.error('[driverController] getDocuments error:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// ─── PATCH /api/driver/documents — Update driver documents (multipart) ───────
+//
+//  Accepts multipart file uploads for: license, registration, insurance.
+//  Only updates fields that have new files — existing documents are preserved.
+// ─────────────────────────────────────────────────────────────────────────────
+exports.updateDocuments = async (req, res) => {
+  try {
+    const driver = await User.findById(req.user._id);
+
+    if (!driver || !driver.driver_profile) {
+      return res.status(404).json({
+        success: false,
+        message: 'Driver profile not found. Please complete driver onboarding first.',
+      });
+    }
+
+    const docs = { ...(driver.driver_profile.documents || {}) };
+
+    // Process uploaded files — only update fields with new uploads
+    if (req.files) {
+      if (req.files.license && req.files.license[0]) {
+        docs.license = `/uploads/documents/${req.files.license[0].filename}`;
+      }
+      if (req.files.registration && req.files.registration[0]) {
+        docs.registration = `/uploads/documents/${req.files.registration[0].filename}`;
+      }
+      if (req.files.insurance && req.files.insurance[0]) {
+        docs.insurance = `/uploads/documents/${req.files.insurance[0].filename}`;
+      }
+    }
+
+    // Check that at least one file was uploaded
+    const hasNewFiles = req.files && (req.files.license || req.files.registration || req.files.insurance);
+    if (!hasNewFiles) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please upload at least one document (license, registration, or insurance)',
+      });
+    }
+
+    // Update driver profile
+    driver.driver_profile.documents = docs;
+    await driver.save({ validateBeforeSave: false });
+
+    res.status(200).json({
+      success: true,
+      message: 'Documents updated successfully',
+      documents: docs,
+    });
+  } catch (error) {
+    console.error('[driverController] updateDocuments error:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
