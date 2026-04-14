@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import './MatchingOverlay.css';
 import socketService from '../services/socketService';
+import { rideActions } from '../store/useRideStore';
 
 // ─── Framer presets — cinematic + heavy spring ────────────────────────────────
 const CINEMATIC_FADE = {
@@ -97,8 +98,8 @@ function DriverCard({ driver, tier, onCancel }) {
       {/* ── Vehicle details ───────────────────────────────────────────────── */}
       <div className="driver-card__vehicle-row">
         <div className="driver-card__vehicle-info">
-          <span className="driver-card__vehicle-name">{vehicleName}</span>
-          <span className="driver-card__plate">{plate}</span>
+          <span className="driver-card__vehicle-name" style={{ fontFamily: "'JetBrains Mono', monospace" }}>{vehicleName}</span>
+          <span className="driver-card__plate" style={{ fontFamily: "'JetBrains Mono', monospace" }}>{plate}</span>
         </div>
         <div className="driver-card__tier-badge" aria-label={`Tier: ${tier?.label ?? 'Executive'}`}>
           {tier?.label ?? 'EXECUTIVE'}
@@ -154,6 +155,10 @@ export default function MatchingOverlay({ tier, rideId, onCancel, onDriverMatche
       if (rideId && data.rideId !== rideId) return;
 
       setDriver(data.driver);
+      
+      // HYDRATE GLOBAL STORE
+      rideActions.setActiveRide({ ...data.ride, driver: data.driver });
+      
       setPhase('revealing');
 
       // Brief reveal window before the spring-snap card settles

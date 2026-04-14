@@ -19,51 +19,29 @@ import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import './SystemHealthPanel.css';
 
-// ─── Mock health metrics ─────────────────────────────────────────────────
-const MOCK_METRICS = [
-  {
-    id: 'online-drivers',
-    label: 'Online Drivers',
-    value: '42',
-    sub: 'of 52 registered',
-    status: 'healthy',
-    icon: (
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-        <circle cx="9" cy="7" r="4" />
-        <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-      </svg>
-    ),
-  },
-  {
-    id: 'avg-response',
-    label: 'Avg Response Time',
-    value: '3.2s',
-    sub: 'target < 5.0s',
-    status: 'healthy',
-    icon: (
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="10" />
-        <polyline points="12 6 12 12 16 14" />
-      </svg>
-    ),
-  },
-  {
-    id: 'failed-assignments',
-    label: 'Failed Assignments',
-    value: '7',
-    sub: 'last 60 min window',
-    status: 'degraded',
-    icon: (
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-        <line x1="12" y1="9" x2="12" y2="13" />
-        <line x1="12" y1="17" x2="12.01" y2="17" />
-      </svg>
-    ),
-  },
-];
+const baseIcons = {
+  sockets: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </svg>
+  ),
+  latency: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" />
+      <polyline points="12 6 12 12 16 14" />
+    </svg>
+  ),
+  uptime: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+      <line x1="12" y1="9" x2="12" y2="13" />
+      <line x1="12" y1="17" x2="12.01" y2="17" />
+    </svg>
+  )
+};
 
 // ─── Clock hook ──────────────────────────────────────────────────────────
 function useTimeLabel() {
@@ -105,12 +83,58 @@ function MetricCard({ metric, delay }) {
   );
 }
 
-// ─── Main export ─────────────────────────────────────────────────────────
 export default function SystemHealthPanel() {
   const time = useTimeLabel();
+  const [metrics, setMetrics] = useState([]);
+  const [hasDegraded, setHasDegraded] = useState(false);
 
-  // Derive overall status from individual metrics
-  const hasDegraded = MOCK_METRICS.some((m) => m.status === 'degraded');
+  useEffect(() => {
+    let active = true;
+    const fetchHealth = async () => {
+      try {
+        const token = localStorage.getItem('executive_token');
+        const res = await fetch('/api/admin/health', {
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        });
+        const data = await res.json();
+        if (active && data.success) {
+           const { activeSockets, dbLatencyMs, uptime } = data.health;
+           setMetrics([
+             {
+               id: 'sockets',
+               label: 'Active Socket Clients',
+               value: (activeSockets || 0).toString(),
+               sub: 'live real-time links',
+               status: 'healthy',
+               icon: baseIcons.sockets
+             },
+             {
+               id: 'latency',
+               label: 'DB Response Time',
+               value: `${dbLatencyMs}ms`,
+               sub: 'MongoDB ping',
+               status: dbLatencyMs < 200 ? 'healthy' : 'degraded',
+               icon: baseIcons.latency
+             },
+             {
+               id: 'uptime',
+               label: 'Server Uptime',
+               value: `${Math.floor(uptime/3600)}h`,
+               sub: 'process uptime',
+               status: 'healthy',
+               icon: baseIcons.uptime
+             }
+           ]);
+           setHasDegraded(dbLatencyMs >= 200);
+        }
+      } catch (err) {}
+    };
+
+    fetchHealth();
+    const interval = setInterval(fetchHealth, 15000);
+    return () => { active = false; clearInterval(interval); };
+  }, []);
+
   const overallStatus = hasDegraded ? 'degraded' : 'ok';
 
   return (
@@ -131,7 +155,7 @@ export default function SystemHealthPanel() {
 
       {/* Metric cards */}
       <div className="shp__grid">
-        {MOCK_METRICS.map((metric, i) => (
+        {metrics.map((metric, i) => (
           <MetricCard key={metric.id} metric={metric} delay={0.1 + i * 0.1} />
         ))}
       </div>

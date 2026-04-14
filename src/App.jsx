@@ -396,6 +396,7 @@ function App() {
                   onDriverTap={handleToggleDriverInfo}
                   currentCoord={vehicleCoords.current}
                   nextCoord={vehicleCoords.next}
+                  remainingEtaSec={vehicleCoords.remainingEtaSec}
                   journeyLeg={journeyLeg}
                 />
               )}
@@ -405,7 +406,6 @@ function App() {
             <AnimatePresence>
               {phase === 'active' && showDriverInfo && activeDriver && (
                 <DriverInfoSheet
-                  driver={activeDriver}
                   onClose={() => setShowDriverInfo(false)}
                 />
               )}

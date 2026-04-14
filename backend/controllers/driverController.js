@@ -59,14 +59,19 @@ exports.updateDriverStatus = async (req, res) => {
       { new: true }
     ).select('-password');
 
-    // Emit socket event to admin fleet map
+    if (!updatedDriver) {
+      throw new Error('Driver update failed');
+    }
+
+    // Emit standard fleet:sync event to admin fleet map
     const io = req.app.get('io');
     if (io) {
-      io.to('admins').emit('fleet:driver-status', {
+      io.to('admins').emit('fleet:sync', {
+        type: 'status',
         driverId: driverId.toString(),
-        is_online,
-        is_available: is_online,
         name: updatedDriver.name,
+        isOnline: is_online,
+        isAvailable: updatedDriver.driver_profile.is_available,
         timestamp: Date.now(),
       });
     }
@@ -535,6 +540,70 @@ exports.updateDocuments = async (req, res) => {
     });
   } catch (error) {
     console.error('[driverController] updateDocuments error:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// ─── POST /api/driver/sos — Emergency SOS alert ─────────────────────────────
+//
+//  Flags the driver's active ride and emits an emergency:alert event
+//  to the admin room via Socket.io.
+// ─────────────────────────────────────────────────────────────────────────────
+exports.emergencySOS = async (req, res) => {
+  try {
+    const driverId = req.user._id;
+    const { message } = req.body;
+
+    // Find the driver's active ride
+    const activeRide = await Ride.findOne({
+      driver: driverId,
+      status: { $nin: ['completed', 'cancelled'] },
+    }).populate('passenger', 'name phone');
+
+    const driver = await User.findById(driverId).select('name phone current_location');
+
+    // Emit emergency alert to admins regardless of active ride
+    const io = req.app.get('io');
+    if (io) {
+      io.to('admins').emit('emergency:alert', {
+        driverId: driverId.toString(),
+        driverName: driver?.name || 'Unknown',
+        driverPhone: driver?.phone || '',
+        location: driver?.current_location?.coordinates || null,
+        rideId: activeRide?._id?.toString() || null,
+        passengerName: activeRide?.passenger?.name || null,
+        passengerPhone: activeRide?.passenger?.phone || null,
+        message: message || 'Emergency SOS triggered',
+        timestamp: Date.now(),
+      });
+    }
+
+    // Create notification record for audit trail
+    const Notification = require('../models/Notification');
+
+    // Find admin users to notify
+    const admins = await User.find({
+      role: { $in: ['admin', 'super_admin'] },
+    }).select('_id');
+
+    if (admins.length > 0) {
+      const notifications = admins.map((admin) => ({
+        user: admin._id,
+        type: 'emergency',
+        title: '🚨 Emergency SOS',
+        message: `Driver ${driver?.name || 'Unknown'} triggered SOS${activeRide ? ` during ride #${activeRide._id.toString().slice(-6)}` : ''}. ${message || ''}`,
+        related_ride: activeRide?._id || null,
+        read: false,
+      }));
+      await Notification.insertMany(notifications);
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Emergency SOS alert sent to command centre',
+    });
+  } catch (error) {
+    console.error('[driverController] emergencySOS error:', error.message);
     res.status(500).json({ success: false, message: error.message });
   }
 };

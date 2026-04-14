@@ -3,22 +3,42 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 
 import { motion, AnimatePresence } from 'framer-motion';
-import { CornerUpRight, Phone, MessageSquare, Navigation } from 'lucide-react';
+import {
+  CornerUpRight, CornerUpLeft, ArrowUp, ArrowRight, ArrowLeft,
+  RotateCcw, Phone, MessageSquare, Navigation,
+} from 'lucide-react';
 import './ActiveNavigationUI.css';
 
 const SPRING = { type: 'spring', damping: 26, stiffness: 140, mass: 1.2 };
+
+// Map Mapbox Directions step modifier → Lucide icon
+const TURN_ICONS = {
+  left:          CornerUpLeft,
+  'sharp left':  CornerUpLeft,
+  'slight left': CornerUpLeft,
+  right:         CornerUpRight,
+  'sharp right': CornerUpRight,
+  'slight right':CornerUpRight,
+  straight:      ArrowUp,
+  uturn:         RotateCcw,
+};
 
 export default function ActiveNavigationUI({
   visible = false,
   eta = '-- min',
   distance = '-- km',
   instruction = 'Calculating route…',
+  turnModifier = '',
   passengerName = 'Passenger',
   dropoff = '—',
   onCall = () => {},
   onChat = () => {},
 }) {
   const initial = passengerName.charAt(0).toUpperCase();
+  const TurnIcon = TURN_ICONS[turnModifier] || CornerUpRight;
+
+  // Monospace style for live data values
+  const monoStyle = { fontFamily: "'JetBrains Mono', monospace" };
 
   return (
     <AnimatePresence>
@@ -34,7 +54,7 @@ export default function ActiveNavigationUI({
           >
             <div className="anu-top__row">
               <div className="anu-top__turn-icon">
-                <CornerUpRight size={20} strokeWidth={2.2} />
+                <TurnIcon size={20} strokeWidth={2.2} />
               </div>
               <div className="anu-top__details">
                 <motion.div
@@ -55,6 +75,7 @@ export default function ActiveNavigationUI({
                       initial={{ y: -10, opacity: 0 }}
                       animate={{ y: 0, opacity: 1 }}
                       transition={{ duration: 0.3 }}
+                      style={monoStyle}
                     >
                       {eta}
                     </motion.span>
@@ -67,6 +88,7 @@ export default function ActiveNavigationUI({
                       initial={{ y: -10, opacity: 0 }}
                       animate={{ y: 0, opacity: 1 }}
                       transition={{ duration: 0.3 }}
+                      style={monoStyle}
                     >
                       {distance}
                     </motion.span>

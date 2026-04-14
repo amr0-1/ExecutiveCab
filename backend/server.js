@@ -29,6 +29,8 @@ const adminRoutes = require('./routes/adminRoutes');
 const rideRoutes = require('./routes/rideRoutes');
 const driverRoutes = require('./routes/driverRoutes');
 const chatRoutes = require('./routes/chatRoutes');
+const ratingRoutes = require('./routes/ratingRoutes');
+const notificationRoutes = require('./routes/notificationRoutes');
 
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
@@ -36,6 +38,8 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/rides', rideRoutes);
 app.use('/api/driver', driverRoutes);
 app.use('/api/chat', chatRoutes);
+app.use('/api/ratings', ratingRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // HTTP server + Socket.IO
 const server = http.createServer(app);

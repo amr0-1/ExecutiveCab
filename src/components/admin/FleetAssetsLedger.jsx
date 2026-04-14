@@ -9,10 +9,21 @@
 //  Export toggle switch.
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import './FleetAssetsLedger.css';
-import { FLEET_ASSETS } from '../../utils/mockAdminData';
+
+const TOKEN_KEY = 'executive_token';
+const API_BASE = import.meta.env.VITE_API_URL || '';
+const MONO = { fontFamily: "'JetBrains Mono', monospace" };
+
+function authHeaders() {
+  const token = localStorage.getItem(TOKEN_KEY);
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
 
 // ─── Status badge component ──────────────────────────────────────────────
 const STATUS_CONFIG = {
@@ -64,9 +75,32 @@ const TOOLBAR_VARIANTS = {
 // ─── Main component ───────────────────────────────────────────────────────
 export default function FleetAssetsLedger({ onRowClick }) {
   const [selectedIds, setSelectedIds] = useState(new Set());
+  const [assets, setAssets] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const allIds = useMemo(() => FLEET_ASSETS.map((a) => a.id), []);
-  const allSelected = selectedIds.size === FLEET_ASSETS.length && FLEET_ASSETS.length > 0;
+  // Fetch fleet assets from API
+  useEffect(() => {
+    async function fetchAssets() {
+      setLoading(true);
+      try {
+        const res = await fetch(`${API_BASE}/api/admin/fleet-assets`, {
+          headers: authHeaders(),
+        });
+        const json = await res.json();
+        if (res.ok && json.success) {
+          setAssets(json.assets || []);
+        }
+      } catch (err) {
+        console.error('[FleetAssetsLedger] Fetch error:', err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchAssets();
+  }, []);
+
+  const allIds = useMemo(() => assets.map((a) => a.id), [assets]);
+  const allSelected = selectedIds.size === assets.length && assets.length > 0;
   const someSelected = selectedIds.size > 0;
 
   // ── Toggle a single row ────────────────────────────────────────────────
@@ -82,9 +116,9 @@ export default function FleetAssetsLedger({ onRowClick }) {
   // ── Toggle all ─────────────────────────────────────────────────────────
   const toggleAll = useCallback(() => {
     setSelectedIds((prev) =>
-      prev.size === FLEET_ASSETS.length ? new Set() : new Set(allIds),
+      prev.size === assets.length ? new Set() : new Set(allIds),
     );
-  }, [allIds]);
+  }, [allIds, assets.length]);
 
   // ── Bulk operations (purely visual — logs to console) ──────────────────
   const handleBulkSuspend = useCallback(() => {
@@ -108,7 +142,7 @@ export default function FleetAssetsLedger({ onRowClick }) {
           <span className="fal__eyebrow">FLEET · ASSETS</span>
           <h2 className="fal__title">Asset Ledger</h2>
         </div>
-        <span className="fal__count">{FLEET_ASSETS.length} assets</span>
+        <span className="fal__count" style={MONO}>{assets.length} assets</span>
       </div>
 
       {/* ── Bulk Action Toolbar (animated) ──────────────────────────────── */}
@@ -200,12 +234,12 @@ export default function FleetAssetsLedger({ onRowClick }) {
           </thead>
 
           <tbody>
-            {FLEET_ASSETS.length === 0 && (
+            {assets.length === 0 && (
               <tr>
-                <td colSpan={5} className="fal__empty">No fleet assets found</td>
+                <td colSpan={5} className="fal__empty">{loading ? 'Loading fleet assets…' : 'No fleet assets found'}</td>
               </tr>
             )}
-            {FLEET_ASSETS.map((asset) => {
+            {assets.map((asset) => {
               const checked = selectedIds.has(asset.id);
               return (
                 <tr

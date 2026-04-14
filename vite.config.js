@@ -6,6 +6,10 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   plugins: [tailwindcss(), react()],
   server: {
+    host: true,
+    allowedHosts: [
+      ".trycloudflare.com"
+    ],
     proxy: {
       '/api': 'http://localhost:5000',
       '/uploads': 'http://localhost:5000',

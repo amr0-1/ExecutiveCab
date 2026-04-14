@@ -1,75 +1,7 @@
 import { useState, useCallback } from 'react';
 import './QA_IncidentBoard.css';
 
-/* ── Mock Incident Data ──────────────────────────── */
-const INCIDENTS = [
-  {
-    id: 'INC-20260308-0041',
-    tripRef: 'TRP-7A2F91',
-    complaint: 'Driver took an unnecessarily long route through downtown, adding 18 minutes and ₹240 to the fare. GPS log confirms deviation from optimal path.',
-    severity: 'high',
-    category: 'Route Manipulation',
-    reporter: 'Ananya Deshmukh',
-    driverName: 'Rajesh Mehta',
-    timestamp: '2026-03-08 21:34',
-    rating: 1.5,
-  },
-  {
-    id: 'INC-20260307-0038',
-    tripRef: 'TRP-5C8E12',
-    complaint: 'Vehicle interior was unclean with stains on the rear seat. Air conditioning was not functioning despite premium fare charged.',
-    severity: 'medium',
-    category: 'Vehicle Condition',
-    reporter: 'Vikram Patel',
-    driverName: 'Suresh Yadav',
-    timestamp: '2026-03-07 14:12',
-    rating: 2.0,
-  },
-  {
-    id: 'INC-20260307-0036',
-    tripRef: 'TRP-9D4B67',
-    complaint: 'Driver was on a phone call for the entire duration of the ride, driving erratically. Passenger felt unsafe.',
-    severity: 'high',
-    category: 'Safety Concern',
-    reporter: 'Priya Nair',
-    driverName: 'Anil Kumar',
-    timestamp: '2026-03-07 09:48',
-    rating: 1.0,
-  },
-  {
-    id: 'INC-20260306-0033',
-    tripRef: 'TRP-3F1A84',
-    complaint: 'Fare was ₹80 higher than the estimated amount. No surge pricing was active at the time of booking.',
-    severity: 'medium',
-    category: 'Fare Dispute',
-    reporter: 'Deepak Sharma',
-    driverName: 'Mohammed Irfan',
-    timestamp: '2026-03-06 18:55',
-    rating: 2.5,
-  },
-  {
-    id: 'INC-20260305-0029',
-    tripRef: 'TRP-8E7C35',
-    complaint: 'Driver cancelled after accepting ride and making passenger wait 12 minutes. Rebooked at surge pricing.',
-    severity: 'high',
-    category: 'Cancellation Abuse',
-    reporter: 'Kavita Reddy',
-    driverName: 'Prakash Joshi',
-    timestamp: '2026-03-05 08:22',
-    rating: 1.0,
-  },
-  {
-    id: 'INC-20260304-0025',
-    tripRef: 'TRP-2B9D46',
-    complaint: 'Minor delay in pickup — arrived 5 minutes after estimated time. Passenger had alternate transport options.',
-    severity: 'low',
-    category: 'Late Pickup',
-    reporter: 'Arjun Menon',
-    driverName: 'Ganesh Pillai',
-    timestamp: '2026-03-04 16:30',
-    rating: 3.5,
-  },
-];
+/* ── Removed Mock Incident Data ──────────────────────────── */
 
 const SEVERITY_ORDER = { high: 0, medium: 1, low: 2 };
 const FILTERS = ['all', 'high', 'medium', 'low'];
@@ -116,22 +48,14 @@ function ComplaintCard({ incident, onInvestigate }) {
       <p className="qib__complaint">{incident.complaint}</p>
 
       <div className="qib__meta">
-        <span className="qib__meta-item">
-          <UserIcon />
-          {incident.driverName}
-        </span>
-        <span className="qib__meta-item">
-          <StarIcon />
-          {incident.rating.toFixed(1)}
-        </span>
-        <span className="qib__category-tag">{incident.category}</span>
+        <span className="qib__category-tag">{incident.title || 'Unknown Issue'}</span>
       </div>
 
       <div className="qib__card-top">
-        <span className="qib__timestamp">{incident.id} &middot; {incident.timestamp}</span>
+        <span className="qib__timestamp">{incident._id?.slice(-6).toUpperCase()} &middot; {new Date(incident.createdAt).toLocaleString()}</span>
         <button
           className="qib__investigate-btn"
-          onClick={() => onInvestigate(incident.id)}
+          onClick={() => onInvestigate(incident._id)}
         >
           Investigate
         </button>
@@ -145,12 +69,36 @@ function ComplaintCard({ incident, onInvestigate }) {
    ════════════════════════════════════════════════════ */
 export default function QA_IncidentBoard() {
   const [filter, setFilter] = useState('all');
+  const [incidents, setIncidents] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  import('react').then(({ useEffect }) => {
+     useEffect(() => {
+       const fetchIncidents = async () => {
+         try {
+           const token = localStorage.getItem('executive_token');
+           const res = await fetch('/api/admin/incidents', {
+             headers: token ? { Authorization: `Bearer ${token}` } : {}
+           });
+           const data = await res.json();
+           if (data.success) {
+             setIncidents(data.incidents || []);
+           }
+         } catch(err) {
+            console.error('Failed to fetch incidents', err);
+         } finally {
+            setLoading(false);
+         }
+       };
+       fetchIncidents();
+     }, []);
+  });
 
   const filtered = filter === 'all'
-    ? [...INCIDENTS].sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity])
-    : INCIDENTS.filter(i => i.severity === filter);
+    ? [...incidents].sort((a, b) => (SEVERITY_ORDER[a.severity] ?? 99) - (SEVERITY_ORDER[b.severity] ?? 99))
+    : incidents.filter(i => i.severity === filter);
 
-  const highCount = INCIDENTS.filter(i => i.severity === 'high').length;
+  const highCount = incidents.filter(i => i.severity === 'high').length;
 
   const handleInvestigate = useCallback((incidentId) => {
     // Placeholder — would open a detail modal / drawer
@@ -183,12 +131,18 @@ export default function QA_IncidentBoard() {
       </div>
 
       {/* Card Grid */}
-      {filtered.length > 0 ? (
+      {loading ? (
+         <div className="qib__empty">LOADING INCIDENTS...</div>
+      ) : filtered.length > 0 ? (
         <div className="qib__grid">
           {filtered.map(incident => (
             <ComplaintCard
-              key={incident.id}
-              incident={incident}
+              key={incident._id}
+              incident={{
+                 ...incident,
+                 tripRef: incident.rideId?.slice(-6).toUpperCase() || 'N/A',
+                 complaint: incident.description,
+              }}
               onInvestigate={handleInvestigate}
             />
           ))}

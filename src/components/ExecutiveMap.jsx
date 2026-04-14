@@ -21,12 +21,30 @@ async function fetchDirectionsRoute(fromCoords, toCoords) {
   if (!token || !fromCoords || !toCoords) return null;
 
   try {
-    const url = `https://api.mapbox.com/directions/v5/mapbox/driving-traffic/${fromCoords[0]},${fromCoords[1]};${toCoords[0]},${toCoords[1]}?access_token=${token}&geometries=geojson&overview=full`;
+    const url = `https://api.mapbox.com/directions/v5/mapbox/driving-traffic/${fromCoords[0]},${fromCoords[1]};${toCoords[0]},${toCoords[1]}?access_token=${token}&geometries=geojson&overview=full&steps=true`;
     const response = await fetch(url);
     const data = await response.json();
 
     if (data.routes && data.routes.length > 0) {
-      return data.routes[0].geometry.coordinates;
+      const route = data.routes[0];
+      // Extract turn-by-turn steps from all legs
+      const steps = route.legs?.flatMap((leg) =>
+        (leg.steps || []).map((s) => ({
+          instruction: s.maneuver?.instruction || '',
+          modifier: s.maneuver?.modifier || '',
+          type: s.maneuver?.type || '',
+          distance: s.distance || 0,
+          duration: s.duration || 0,
+          name: s.name || '',
+          location: s.maneuver?.location || null,
+        }))
+      ) || [];
+      return {
+        coordinates: route.geometry.coordinates,
+        steps,
+        duration: route.duration || 0,  // total seconds
+        distance: route.distance || 0,  // total metres
+      };
     }
     return null;
   } catch (err) {
@@ -546,6 +564,8 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
   const interpRef             = useRef(0);
   const routeLineRef          = useRef(null);       // turf.lineString for along() calculation
   const routeDistanceRef      = useRef(0);          // total route distance in km
+  const routeDurationRef      = useRef(0);          // total route duration in seconds
+  const routeStepsRef         = useRef([]);         // turn-by-turn steps from Directions API
   const driverLocationRef     = useRef(null);       // live driver location from Socket.io
   const lastTsRef             = useRef(null);
   const prevPhaseRef          = useRef(null);
@@ -613,7 +633,7 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
         // REST fallback when socket is disconnected
         const TOKEN_KEY = 'executive_token';
         const token = localStorage.getItem(TOKEN_KEY);
-        fetch(`/api/rides/nearby-drivers?lng=${coords[0]}&lat=${coords[1]}&radius=5000`, {
+        fetch(`/api/rides/nearby-drivers?lng=${coords[0]}&lat=${coords[1]}&radius=3000`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         })
           .then((r) => r.json())
@@ -914,16 +934,32 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
 
     if (routeLineRef.current && routeDistanceRef.current > 0) {
       // ── Turf.js smooth interpolation along real Directions API route ────
-      const SPEED_KM_PER_SEC = 0.008; // ~29 km/h simulated speed
-      interpRef.current += dt * SPEED_KM_PER_SEC;
+      let targetDist = interpRef.current;
+      const liveLoc = driverLocationRef.current;
 
-      // Loop when distance is exhausted
-      if (interpRef.current >= routeDistanceRef.current) {
-        interpRef.current = 0;
+      if (liveLoc) {
+        // Snap the live driver ping to the active route line to find their true distance progress
+        const snapped = turf.nearestPointOnLine(routeLineRef.current, turf.point(liveLoc));
+        targetDist = snapped.properties.location || interpRef.current;
+      } else {
+        // Mock fallback movement if no socket data yet
+        targetDist += dt * 0.008;
+      }
+
+      // Prevent backwards jitter — only advance forward
+      if (targetDist < interpRef.current) targetDist = interpRef.current;
+
+      // Smoothly interpolate current rendered position towards the true target distance
+      const distDiff = targetDist - interpRef.current;
+      if (distDiff > 0.0005) {
+        // dynamic speed to catch up if lagging
+        const speed = distDiff > 0.05 ? 0.03 : 0.012; 
+        const step = dt * speed;
+        interpRef.current = Math.min(targetDist, interpRef.current + step);
       }
 
       const currentPoint = turf.along(routeLineRef.current, interpRef.current, { units: 'kilometers' });
-      const nextDist = Math.min(interpRef.current + 0.05, routeDistanceRef.current);
+      const nextDist = Math.min(interpRef.current + 0.02, routeDistanceRef.current);
       const nextPt = turf.along(routeLineRef.current, nextDist, { units: 'kilometers' });
 
       currentPos = currentPoint.geometry.coordinates;
@@ -985,7 +1021,12 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
           const dCoords = dropoffCoords;
 
           if (pCoords && dCoords) {
-            leg2Coords = await fetchDirectionsRoute(pCoords, dCoords);
+            const result = await fetchDirectionsRoute(pCoords, dCoords);
+            if (result) {
+              leg2Coords = result.coordinates;
+              routeStepsRef.current = result.steps;
+              routeDurationRef.current = result.duration;
+            }
           }
 
           // Fallback to routeCoords (the original estimation route) or mock
@@ -1032,7 +1073,44 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
     // ── Throttled coordinate callback (once per second) ──────────────────
     if (onVehicleMoveRef.current && timestamp - lastMoveTsRef.current > 1000) {
       lastMoveTsRef.current = timestamp;
-      onVehicleMoveRef.current({ current: currentPos, next: nextPoint });
+
+      // Compute remaining distance & ETA from current position
+      let remainingKm = 0;
+      let remainingEtaSec = 0;
+      let currentInstruction = 'Calculating route…';
+      let currentStepModifier = '';
+
+      if (routeLineRef.current && routeDistanceRef.current > 0) {
+        remainingKm = Math.max(0, routeDistanceRef.current - interpRef.current);
+        const fraction = routeDistanceRef.current > 0
+          ? interpRef.current / routeDistanceRef.current
+          : 0;
+        remainingEtaSec = Math.max(0, routeDurationRef.current * (1 - fraction));
+
+        // Find the active turn-by-turn step based on current position
+        const steps = routeStepsRef.current;
+        if (steps.length > 0) {
+          let accDist = 0;
+          const travelledM = interpRef.current * 1000;
+          for (let i = 0; i < steps.length; i++) {
+            accDist += steps[i].distance;
+            if (accDist >= travelledM) {
+              currentInstruction = steps[i].instruction || `Continue on ${steps[i].name}`;
+              currentStepModifier = steps[i].modifier || '';
+              break;
+            }
+          }
+        }
+      }
+
+      onVehicleMoveRef.current({
+        current: currentPos,
+        next: nextPoint,
+        remainingKm,
+        remainingEtaSec,
+        currentInstruction,
+        currentStepModifier,
+      });
     }
 
     // ── Update Three.js custom layer (geo-anchored 3D model) ─────────────
@@ -1095,7 +1173,12 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
     // If no routeCoords from backend, try client-side Directions API
     let activeRouteCoords = routeCoords;
     if (!activeRouteCoords && pickupCoords && dropoffCoords) {
-      activeRouteCoords = await fetchDirectionsRoute(pickupCoords, dropoffCoords);
+      const result = await fetchDirectionsRoute(pickupCoords, dropoffCoords);
+      if (result) {
+        activeRouteCoords = result.coordinates;
+        routeStepsRef.current = result.steps;
+        routeDurationRef.current = result.duration;
+      }
     }
     // Final fallback to mock
     activeRouteCoords = activeRouteCoords || MOCK_ROUTE_COORDS;
@@ -1167,7 +1250,12 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
     let leg1Coords = null;
     if (driverStartCoords && pickupCoords) {
       // Fetch real street-snapped route: Driver → Pickup
-      leg1Coords = await fetchDirectionsRoute(driverStartCoords, pickupCoords);
+      const result = await fetchDirectionsRoute(driverStartCoords, pickupCoords);
+      if (result) {
+        leg1Coords = result.coordinates;
+        routeStepsRef.current = result.steps;
+        routeDurationRef.current = result.duration;
+      }
     }
 
     // Fallback chain: API route → routeCoords prop → mock route

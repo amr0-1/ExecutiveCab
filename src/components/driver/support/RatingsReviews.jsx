@@ -3,32 +3,22 @@
    Champagne-star average + recent passenger feedback
    Premium Executive Ride-Booking · Vantablack / Metal
    ───────────────────────────────────────────────────── */
+import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Star, MessageSquare } from 'lucide-react';
+import { X, Star, MessageSquare, Loader } from 'lucide-react';
 import './RatingsReviews.css';
 
 const HEAVY_SPRING = { damping: 24, stiffness: 130, mass: 1.2 };
+const TOKEN_KEY = 'executive_token';
+const API_BASE = import.meta.env.VITE_API_URL || '';
 
-/* ── sample data (replace with API) ── */
-const MOCK_STATS = {
-  average: 4.82,
-  total: 1247,
-  breakdown: [
-    { star: 5, count: 986 },
-    { star: 4, count: 178 },
-    { star: 3, count: 52 },
-    { star: 2, count: 19 },
-    { star: 1, count: 12 },
-  ],
-};
-
-const MOCK_REVIEWS = [
-  { id: 1, name: 'Arjun M.', rating: 5, body: 'Extremely professional. Car was spotless and the ride was very smooth.', date: '2 days ago' },
-  { id: 2, name: 'Priya S.', rating: 5, body: 'Best executive ride experience. Driver was punctual and courteous.', date: '4 days ago' },
-  { id: 3, name: 'Rahul K.', rating: 4, body: 'Great ride overall. Minor delay at pickup but communication was good.', date: '1 week ago' },
-  { id: 4, name: 'Sneha D.', rating: 5, body: 'Premium service all the way. Will definitely book again.', date: '1 week ago' },
-  { id: 5, name: 'Vikram T.', rating: 3, body: 'Decent ride. Route could have been more optimal.', date: '2 weeks ago' },
-];
+function authHeaders() {
+  const token = localStorage.getItem(TOKEN_KEY);
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
 
 function StarRow({ rating, size = 14 }) {
   return (
@@ -51,10 +41,62 @@ function StarRow({ rating, size = 14 }) {
   );
 }
 
+function formatRelativeTime(dateStr) {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 60) return `${mins} min ago`;
+  const hrs = Math.floor(diff / 3600000);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(diff / 86400000);
+  if (days < 7) return `${days}d ago`;
+  return new Date(dateStr).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
+
 export default function RatingsReviews({ open, onClose }) {
-  const stats = MOCK_STATS;
-  const reviews = MOCK_REVIEWS;
-  const maxCount = Math.max(...stats.breakdown.map((b) => b.count), 1);
+  const [stats, setStats] = useState(null);
+  const [reviews, setReviews] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const fetchRatings = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      // Get user ID from stored profile
+      const profileRes = await fetch(`${API_BASE}/api/profile`, {
+        headers: authHeaders(),
+      });
+      const profileJson = await profileRes.json();
+      if (!profileRes.ok) throw new Error(profileJson.message || 'Failed to fetch profile');
+      const userId = profileJson.user?._id || profileJson._id;
+
+      const res = await fetch(`${API_BASE}/api/ratings/${userId}`, {
+        headers: authHeaders(),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message || 'Failed to fetch ratings');
+
+      setStats(json.stats);
+      setReviews(json.reviews || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (open) fetchRatings();
+  }, [open, fetchRatings]);
+
+  // Build breakdown array for the bar chart
+  const breakdown = stats
+    ? [5, 4, 3, 2, 1].map((star) => ({
+        star,
+        count: stats.breakdown?.[star] ?? 0,
+      }))
+    : [];
+  const maxCount = Math.max(...breakdown.map((b) => b.count), 1);
 
   return (
     <AnimatePresence>
@@ -86,82 +128,110 @@ export default function RatingsReviews({ open, onClose }) {
               </button>
             </div>
 
-            {/* hero score */}
-            <div className="rr__hero">
-              <motion.span
-                className="rr__score"
-                initial={{ scale: 0.6, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ type: 'spring', damping: 18, stiffness: 160, delay: 0.1 }}
-              >
-                {stats.average.toFixed(2)}
-              </motion.span>
-              <StarRow rating={stats.average} size={22} />
-              <span className="rr__total">
-                {stats.total.toLocaleString()} ratings
-              </span>
-            </div>
+            {/* Loading state */}
+            {loading && (
+              <div className="rr__loading">
+                <Loader size={24} className="rr__spinner" />
+                <span>Loading ratings…</span>
+              </div>
+            )}
 
-            {/* bar breakdown */}
-            <div className="rr__bars">
-              {stats.breakdown.map((b) => (
-                <div key={b.star} className="rr__bar-row">
-                  <span className="rr__bar-label">{b.star}</span>
-                  <div className="rr__bar-track">
-                    <motion.div
-                      className="rr__bar-fill"
-                      initial={{ width: 0 }}
-                      animate={{ width: `${(b.count / maxCount) * 100}%` }}
-                      transition={{ type: 'spring', damping: 22, stiffness: 100, delay: 0.15 + (5 - b.star) * 0.05 }}
-                    />
-                  </div>
-                  <span className="rr__bar-count">{b.count}</span>
+            {/* Error state */}
+            {error && !loading && (
+              <div className="rr__error">
+                <span>{error}</span>
+                <button className="rr__retry-btn" onClick={fetchRatings}>Retry</button>
+              </div>
+            )}
+
+            {/* Content */}
+            {!loading && !error && (
+              <>
+                {/* hero score */}
+                <div className="rr__hero">
+                  <motion.span
+                    className="rr__score"
+                    initial={{ scale: 0.6, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ type: 'spring', damping: 18, stiffness: 160, delay: 0.1 }}
+                    style={{ fontFamily: "'JetBrains Mono', monospace" }}
+                  >
+                    {(stats?.averageRating ?? 5.0).toFixed(2)}
+                  </motion.span>
+                  <StarRow rating={stats?.averageRating ?? 5} size={22} />
+                  <span className="rr__total" style={{ fontFamily: "'JetBrains Mono', monospace" }}>
+                    {(stats?.totalRatings ?? 0).toLocaleString()} ratings
+                  </span>
                 </div>
-              ))}
-            </div>
 
-            <div className="rr__divider" />
-
-            {/* reviews */}
-            <div className="rr__reviews-header">
-              <span className="rr__reviews-title">Recent Feedback</span>
-              <MessageSquare size={14} style={{ color: 'rgba(255,255,255,0.3)' }} />
-            </div>
-
-            <div className="rr__reviews-list">
-              <AnimatePresence>
-                {reviews.length === 0 ? (
-                  <div className="rr__empty">
-                    <Star size={28} />
-                    <span className="rr__empty-text">No reviews yet</span>
-                  </div>
-                ) : (
-                  reviews.map((r, idx) => (
-                    <motion.div
-                      key={r.id}
-                      className="rr__review"
-                      initial={{ opacity: 0, y: 12 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ type: 'spring', damping: 26, stiffness: 180, delay: idx * 0.05 }}
-                    >
-                      <div className="rr__review-top">
-                        <div className="rr__reviewer">
-                          <div className="rr__reviewer-avatar">
-                            {r.name.charAt(0)}
-                          </div>
-                          <span className="rr__reviewer-name">{r.name}</span>
-                        </div>
-                        <div className="rr__review-stars">
-                          <StarRow rating={r.rating} size={11} />
-                        </div>
+                {/* bar breakdown */}
+                <div className="rr__bars">
+                  {breakdown.map((b) => (
+                    <div key={b.star} className="rr__bar-row">
+                      <span className="rr__bar-label">{b.star}</span>
+                      <div className="rr__bar-track">
+                        <motion.div
+                          className="rr__bar-fill"
+                          initial={{ width: 0 }}
+                          animate={{ width: `${(b.count / maxCount) * 100}%` }}
+                          transition={{ type: 'spring', damping: 22, stiffness: 100, delay: 0.15 + (5 - b.star) * 0.05 }}
+                        />
                       </div>
-                      <div className="rr__review-body">{r.body}</div>
-                      <div className="rr__review-date">{r.date}</div>
-                    </motion.div>
-                  ))
-                )}
-              </AnimatePresence>
-            </div>
+                      <span className="rr__bar-count" style={{ fontFamily: "'JetBrains Mono', monospace" }}>
+                        {b.count}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="rr__divider" />
+
+                {/* reviews */}
+                <div className="rr__reviews-header">
+                  <span className="rr__reviews-title">Recent Feedback</span>
+                  <MessageSquare size={14} style={{ color: 'rgba(255,255,255,0.3)' }} />
+                </div>
+
+                <div className="rr__reviews-list">
+                  <AnimatePresence>
+                    {reviews.length === 0 ? (
+                      <div className="rr__empty">
+                        <Star size={28} />
+                        <span className="rr__empty-text">No reviews yet</span>
+                      </div>
+                    ) : (
+                      reviews.map((r, idx) => (
+                        <motion.div
+                          key={r._id || idx}
+                          className="rr__review"
+                          initial={{ opacity: 0, y: 12 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ type: 'spring', damping: 26, stiffness: 180, delay: idx * 0.05 }}
+                        >
+                          <div className="rr__review-top">
+                            <div className="rr__reviewer">
+                              <div className="rr__reviewer-avatar">
+                                {(r.reviewer?.name || 'P').charAt(0)}
+                              </div>
+                              <span className="rr__reviewer-name">
+                                {r.reviewer?.name || 'Passenger'}
+                              </span>
+                            </div>
+                            <div className="rr__review-stars">
+                              <StarRow rating={r.score || 5} size={11} />
+                            </div>
+                          </div>
+                          <div className="rr__review-body">{r.comment || 'No comment'}</div>
+                          <div className="rr__review-date">
+                            {r.createdAt ? formatRelativeTime(r.createdAt) : ''}
+                          </div>
+                        </motion.div>
+                      ))
+                    )}
+                  </AnimatePresence>
+                </div>
+              </>
+            )}
           </motion.div>
         </>
       )}

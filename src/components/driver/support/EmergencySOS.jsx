@@ -12,6 +12,16 @@ import {
 import './EmergencySOS.css';
 
 const HEAVY_SPRING = { damping: 24, stiffness: 130, mass: 1.2 };
+const TOKEN_KEY = 'executive_token';
+const API_BASE = import.meta.env.VITE_API_URL || '';
+
+function authHeaders() {
+  const token = localStorage.getItem(TOKEN_KEY);
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
 
 const SOS_OPTIONS = [
   { key: 'police', Icon: Phone, title: 'Call Emergency (112)', sub: 'Connect to police control room' },
@@ -75,8 +85,27 @@ function SlideToConfirm({ onConfirm }) {
 export default function EmergencySOS() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [activated, setActivated] = useState(false);
+  const [sosLoading, setSosLoading] = useState(false);
 
-  const handleConfirm = () => setActivated(true);
+  const handleConfirm = async () => {
+    setSosLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/driver/sos`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ message: 'Emergency SOS triggered by driver' }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        console.error('[EmergencySOS] API error:', json.message);
+      }
+    } catch (err) {
+      console.error('[EmergencySOS] Network error:', err.message);
+    } finally {
+      setSosLoading(false);
+    }
+    setActivated(true);
+  };
 
   const handleCancel = () => {
     setActivated(false);

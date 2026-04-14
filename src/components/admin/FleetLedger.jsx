@@ -15,19 +15,38 @@ import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import LiveStatusPill from './LiveStatusPills';
 import './FleetLedger.css';
-import { FLEET_ROSTER } from '../../utils/mockAdminData';
 
-// ─── Synthetic "totalRides" seeded from driver id for deterministic data ──
-function seedRides(id) {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
-  return 120 + Math.abs(h % 880);
+const TOKEN_KEY = 'executive_token';
+const API_BASE = import.meta.env.VITE_API_URL || '';
+
+function authHeaders() {
+  const token = localStorage.getItem(TOKEN_KEY);
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
 }
 
-const FLEET_DATA = FLEET_ROSTER.map((d) => ({
-  ...d,
-  totalRides: seedRides(d.id),
-}));
+function mapDriverToFleet(driver) {
+  const veh = driver.driver_profile?.vehicle || {};
+  const isOnline = driver.driver_profile?.is_online || false;
+  const isAvailable = driver.driver_profile?.is_available || false;
+  const hasActiveRide = driver.active_ride != null;
+
+  let status = 'offline';
+  if (isOnline && hasActiveRide) status = 'on-trip';
+  else if (isOnline && isAvailable) status = 'idle';
+  else if (isOnline) status = 'busy';
+
+  return {
+    id: driver._id,
+    name: driver.name,
+    vehicleModel: veh.make && veh.model ? `${veh.make} ${veh.model}` : veh.model || 'Vehicle Pending',
+    licensePlate: veh.license_plate || 'N/A',
+    status,
+    totalRides: driver.driver_profile?.total_trips ?? 0,
+  };
+}
 
 // ─── Filter options ──────────────────────────────────────────────────────
 const FILTER_OPTIONS = [
@@ -103,7 +122,30 @@ export default function FleetLedger({ onDriverSelect }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('all');
   const [filterOpen, setFilterOpen] = useState(false);
+  const [fleetData, setFleetData] = useState([]);
+  const [loading, setLoading] = useState(true);
   const filterRef = useRef(null);
+
+  // Fetch drivers from API
+  useEffect(() => {
+    async function fetchDrivers() {
+      setLoading(true);
+      try {
+        const res = await fetch(`${API_BASE}/api/admin/drivers`, {
+          headers: authHeaders(),
+        });
+        const json = await res.json();
+        if (res.ok && json.success) {
+          setFleetData((json.drivers || []).map(mapDriverToFleet));
+        }
+      } catch (err) {
+        console.error('[FleetLedger] Fetch error:', err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchDrivers();
+  }, []);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -118,7 +160,7 @@ export default function FleetLedger({ onDriverSelect }) {
 
   // ── Filtered + searched data ───────────────────────────────────────────
   const filteredData = useMemo(() => {
-    let data = FLEET_DATA;
+    let data = fleetData;
 
     // Status filter
     if (activeFilter !== 'all') {
@@ -137,16 +179,16 @@ export default function FleetLedger({ onDriverSelect }) {
     }
 
     return data;
-  }, [activeFilter, searchQuery]);
+  }, [activeFilter, searchQuery, fleetData]);
 
   // ── Status counts for footer ───────────────────────────────────────────
   const statusCounts = useMemo(() => {
     const counts = { idle: 0, 'on-trip': 0, offline: 0, suspended: 0 };
-    FLEET_DATA.forEach((d) => {
+    fleetData.forEach((d) => {
       if (counts[d.status] !== undefined) counts[d.status]++;
     });
     return counts;
-  }, []);
+  }, [fleetData]);
 
   // ── Handlers ───────────────────────────────────────────────────────────
   const handleSearch = useCallback((e) => setSearchQuery(e.target.value), []);
@@ -179,7 +221,7 @@ export default function FleetLedger({ onDriverSelect }) {
           <span className="fld__eyebrow">FLEET · OVERVIEW</span>
           <h2 className="fld__title">Fleet Ledger</h2>
         </div>
-        <span className="fld__count">{FLEET_DATA.length} drivers</span>
+        <span className="fld__count">{fleetData.length} drivers</span>
       </div>
 
       {/* ── Toolbar: Search + Filter ────────────────────────────────────── */}
@@ -336,7 +378,7 @@ export default function FleetLedger({ onDriverSelect }) {
       {/* ── Footer Stats ────────────────────────────────────────────────── */}
       <div className="fld__footer">
         <span className="fld__footer-stat">
-          Showing <strong>{filteredData.length}</strong> of {FLEET_DATA.length}
+          Showing <strong>{filteredData.length}</strong> of {fleetData.length}
         </span>
         <span className="fld__footer-stat">
           <strong>{statusCounts.idle}</strong> Online &nbsp;·&nbsp;

@@ -10,13 +10,31 @@
 //  Aesthetic: Matte-Platinum machined metal · Dark back-drop · Rigid UI
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { broadcastSchema } from '../../utils/validationSchemas';
 import { FieldError } from '../FormComponents';
 import './BroadcastConsole.css';
+
+const TOKEN_KEY = 'executive_token';
+const API_BASE = import.meta.env.VITE_API_URL || '';
+
+function authHeaders() {
+  const token = localStorage.getItem(TOKEN_KEY);
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
+// Map UI target IDs → API audience values
+const AUDIENCE_MAP = {
+  'all-drivers': 'drivers',
+  'surge-zone':  'drivers',
+  'clients':     'passengers',
+};
 
 const TARGETS = [
   { id: 'all-drivers',  label: 'ALL DRIVERS',  icon: '📡' },
@@ -39,6 +57,8 @@ const modalVariants = {
 
 // ═══════════════════════════════════════════════════════════════════════════
 export default function BroadcastConsole({ open, onClose, onSend }) {
+  const [apiError, setApiError] = useState(null);
+  const [successMsg, setSuccessMsg] = useState(null);
   const {
     register,
     handleSubmit,
@@ -56,13 +76,44 @@ export default function BroadcastConsole({ open, onClose, onSend }) {
 
   // Reset form when modal reopens
   useEffect(() => {
-    if (open) reset({ target: 'all-drivers', message: '' });
+    if (open) {
+      reset({ target: 'all-drivers', message: '' });
+      setApiError(null);
+      setSuccessMsg(null);
+    }
   }, [open, reset]);
 
-  const onValid = useCallback((data) => {
-    onSend?.({ target: data.target, message: data.message });
-    reset();
-    onClose?.();
+  const onValid = useCallback(async (data) => {
+    setApiError(null);
+    setSuccessMsg(null);
+    try {
+      const audience = AUDIENCE_MAP[data.target] || 'all';
+      const res = await fetch(`${API_BASE}/api/admin/broadcast`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          title: 'Broadcast Message',
+          message: data.message,
+          audience,
+          priority: 'normal',
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setApiError(json.message || 'Broadcast failed');
+        return;
+      }
+      setSuccessMsg(`Sent to ${json.recipientCount} user(s)`);
+      onSend?.({ target: data.target, message: data.message });
+
+      // Auto-close after success
+      setTimeout(() => {
+        reset();
+        onClose?.();
+      }, 1200);
+    } catch (err) {
+      setApiError(err.message || 'Network error');
+    }
   }, [onSend, onClose, reset]);
 
   const handleBackdropClick = useCallback((e) => {
@@ -155,9 +206,21 @@ export default function BroadcastConsole({ open, onClose, onSend }) {
                   aria-label="Broadcast message"
                   {...register('message')}
                 />
-                <span className="bc-charcount">{message.length} / 500</span>
+                <span className="bc-charcount" style={{ fontFamily: "'JetBrains Mono', monospace" }}>{message.length} / 500</span>
                 <FieldError message={errors.message?.message} />
               </div>
+
+              {/* API status messages */}
+              {apiError && (
+                <div className="bc-section" style={{ color: '#a03a3a', fontFamily: "'JetBrains Mono', monospace", fontSize: 11 }}>
+                  ⚠ {apiError}
+                </div>
+              )}
+              {successMsg && (
+                <div className="bc-section" style={{ color: '#8a9a6e', fontFamily: "'JetBrains Mono', monospace", fontSize: 11 }}>
+                  ✓ {successMsg}
+                </div>
+              )}
             </div>
 
             {/* ── Footer actions ──────────────────────────────────── */}

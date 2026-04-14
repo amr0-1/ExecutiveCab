@@ -272,6 +272,36 @@ const socketService = {
     socket.on('fleet:sync', callback);
     return () => socket?.off('fleet:sync', callback);
   },
+
+  // ── Notification Broadcast ──────────────────────────────────────────────
+
+  /**
+   * Listen for broadcast notifications (all roles).
+   * Fired when admin sends a broadcast via POST /api/admin/broadcast.
+   *
+   * @param {(data: { type, title, message, priority, timestamp, sentBy }) => void} callback
+   * @returns {() => void} Unsubscribe function
+   */
+  onNotificationBroadcast(callback) {
+    if (!socket) return () => {};
+    socket.on('notification:broadcast', callback);
+    return () => socket?.off('notification:broadcast', callback);
+  },
+
+  // ── Emergency Alert ─────────────────────────────────────────────────────
+
+  /**
+   * Listen for SOS emergency alerts (admin-side).
+   * Fired when a driver triggers POST /api/driver/sos.
+   *
+   * @param {(data: { driverId, driverName, location, rideId, ... }) => void} callback
+   * @returns {() => void} Unsubscribe function
+   */
+  onEmergencyAlert(callback) {
+    if (!socket) return () => {};
+    socket.on('emergency:alert', callback);
+    return () => socket?.off('emergency:alert', callback);
+  },
 };
 
 export default socketService;

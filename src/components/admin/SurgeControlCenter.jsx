@@ -19,6 +19,7 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { surgeControlSchema } from '../../utils/validationSchemas';
 import { FieldError, SubmitButton } from '../FormComponents';
+import { useToast } from '../useToast';
 import './SurgeControlCenter.css';
 
 // ─── Platinum gradient track glow helper ─────────────────────────────────
@@ -151,6 +152,8 @@ function FarePreview({ baseFare, perKm, surge }) {
 
 // ─── Main component ───────────────────────────────────────────────────────
 export default function SurgeControlCenter() {
+  const { showToast } = useToast();
+
   const DEFAULTS = {
     baseFare: 80,
     perKm: 18,
@@ -176,10 +179,32 @@ export default function SurgeControlCenter() {
   const peakHours       = watch('peakHours');
   const dynamicPricing  = watch('dynamicPricing');
 
-  const onApply = useCallback((data) => {
-    // In production: POST to pricing API
-    console.info('[SURGE-CTRL] Apply —', data);
-  }, []);
+  const onApply = useCallback(async (data) => {
+    try {
+      const token = localStorage.getItem('executive_token');
+      const res = await fetch('/api/admin/surge', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({
+          name: 'Global Parameters',
+          multiplier: data.surgeMultiplier,
+          geometry: { type: 'Polygon', coordinates: [[[0, 0], [0, 1], [1, 1], [1, 0], [0, 0]]] },
+          active: data.dynamicPricing
+        })
+      });
+      if (res.ok) {
+        showToast({ message: 'Pricing algorithm updated', type: 'success' });
+      } else {
+        const errData = await res.json();
+        showToast({ message: errData.message || 'Error updating surge', type: 'error' });
+      }
+    } catch (err) {
+      showToast({ message: 'Network error updating pricing', type: 'error' });
+    }
+  }, [showToast]);
 
   const handleReset = useCallback(() => {
     reset(DEFAULTS);

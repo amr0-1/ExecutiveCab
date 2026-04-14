@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { motion, useMotionValue, useTransform, useDragControls } from 'framer-motion';
+import useRideStore from '../store/useRideStore';
 import './DriverInfoSheet.css';
 
 // ─── Framer presets — heavy spring for weighted, metallic bottom-sheet snap ──
@@ -22,7 +23,7 @@ function ChampagneStar({ rating }) {
       >
         <path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 22 12 18.27 5.82 22 7 14.14 2 9.27l7.1-1.01L12 2z" />
       </svg>
-      <span className="dis-star__value">{rating.toFixed(1)}</span>
+      <span className="dis-star__value font-mono">{Number(rating).toFixed(1)}</span>
     </span>
   );
 }
@@ -31,14 +32,40 @@ function ChampagneStar({ rating }) {
 function LicensePlate({ plate }) {
   return (
     <div className="dis-plate" aria-label={`License plate ${plate}`}>
-      <span className="dis-plate__text">{plate}</span>
+      <span className="dis-plate__text font-mono">{plate}</span>
+    </div>
+  );
+}
+
+// ─── Loading Skeleton ──────────────────────────────────────────────────────
+function DriverInfoSkeleton() {
+  return (
+    <div className="dis-wrapper" role="dialog" aria-modal="true" aria-label="Loading driver information">
+      <motion.div
+        className="dis-sheet"
+        initial={{ y: '100%' }}
+        animate={{ y: SNAP_OPEN }}
+        transition={SPRING_HEAVY}
+      >
+        <div className="dis-handle"><span className="dis-handle__bar" /></div>
+        <div className="dis-header" style={{ opacity: 0.5 }}>
+          <div className="dis-avatar" style={{ backgroundColor: 'rgba(255,255,255,0.05)' }} />
+          <div className="dis-identity">
+            <div style={{ width: '120px', height: '24px', backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: '4px', marginBottom: '8px' }} />
+            <div style={{ width: '80px', height: '14px', backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: '2px' }} />
+          </div>
+        </div>
+      </motion.div>
     </div>
   );
 }
 
 // ─── Main Driver Info Sheet ────────────────────────────────────────────────
-export default function DriverInfoSheet({ driver, onClose }) {
+export default function DriverInfoSheet({ onClose }) {
   const [expanded, setExpanded] = useState(true);
+
+  const { activeRide } = useRideStore();
+  const driver = activeRide?.driver;
 
   const dragY       = useMotionValue(0);
   const dragControls = useDragControls();
@@ -57,7 +84,18 @@ export default function DriverInfoSheet({ driver, onClose }) {
     }
   }
 
-  if (!driver) return null;
+  if (!driver) return <DriverInfoSkeleton />;
+
+  // Normalize data structure for live DB record
+  const dp = driver.driver_profile || {};
+  const vehicle = dp.vehicle || {};
+  
+  const avatarInitials = driver.name ? `${driver.name[0]}${(driver.surname || '')[0] || ''}`.toUpperCase() : 'DR';
+  const fullName = `${driver.name || 'Driver'} ${driver.surname || ''}`.trim();
+  const rating = dp.rating?.average || 5.0;
+  const trips = dp.totalTrips || 0;
+  const vModel = vehicle.model && vehicle.make ? `${vehicle.make} ${vehicle.model}` : (vehicle.model || 'Executive Sedan');
+  const licensePlate = vehicle.license_plate || '—';
 
   return (
     <div className="dis-wrapper" role="dialog" aria-modal="true" aria-label="Driver information">
@@ -99,26 +137,26 @@ export default function DriverInfoSheet({ driver, onClose }) {
 
           {/* Avatar — desaturated to match dark aesthetic */}
           <div className="dis-avatar">
-            {driver.avatarUrl ? (
+            {driver.profilePhoto ? (
               <img
                 className="dis-avatar__img"
-                src={driver.avatarUrl}
-                alt={`${driver.name} ${driver.surname}`}
+                src={driver.profilePhoto}
+                alt={fullName}
                 loading="eager"
               />
             ) : (
-              <span className="dis-avatar__initials">{driver.avatarInitials}</span>
+              <span className="dis-avatar__initials">{avatarInitials}</span>
             )}
           </div>
 
           {/* Name + rating */}
           <div className="dis-identity">
             <h2 className="dis-identity__name">
-              {driver.name} {driver.surname}
+              {fullName}
             </h2>
             <div className="dis-identity__meta">
-              <ChampagneStar rating={driver.rating} />
-              <span className="dis-identity__trips">{driver.trips.toLocaleString()} trips</span>
+              <ChampagneStar rating={rating} />
+              <span className="dis-identity__trips font-mono">{trips.toLocaleString()}</span><span> trips</span>
             </div>
           </div>
         </div>
@@ -129,14 +167,14 @@ export default function DriverInfoSheet({ driver, onClose }) {
         {/* ── Vehicle section ───────────────────────────────────────────── */}
         <div className="dis-vehicle">
           <span className="dis-vehicle__label">VEHICLE</span>
-          <p className="dis-vehicle__model">{driver.vehicleModel || driver.vehicle}</p>
-          <LicensePlate plate={driver.licensePlate || driver.plate} />
+          <p className="dis-vehicle__model font-mono">{vModel}</p>
+          <LicensePlate plate={licensePlate} />
         </div>
 
         {/* ── ETA badge ─────────────────────────────────────────────────── */}
         <div className="dis-eta">
           <span className="dis-eta__label">ARRIVING IN</span>
-          <span className="dis-eta__value">{driver.eta} min</span>
+          <span className="dis-eta__value font-mono">{driver.eta || 5} min</span>
         </div>
 
       </motion.div>

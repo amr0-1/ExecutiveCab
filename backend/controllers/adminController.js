@@ -609,3 +609,213 @@ exports.getTransactions = async (req, res) => {
   }
 };
 
+// ─── GET /api/admin/fleet-assets ───────────────────────────────────────────
+// Fetch all drivers with vehicle details projected as fleet assets
+exports.getFleetAssets = async (req, res) => {
+  try {
+    const drivers = await User.find({ role: 'driver' })
+      .select('name driver_profile current_location active_ride')
+      .lean();
+
+    const assets = drivers.map((d) => {
+      const veh = d.driver_profile?.vehicle || {};
+      const isOnline = d.driver_profile?.is_online || false;
+      const isAvailable = d.driver_profile?.is_available || false;
+      const hasActiveRide = d.active_ride != null;
+
+      let fleetStatus = 'offline';
+      if (isOnline && hasActiveRide) fleetStatus = 'on-trip';
+      else if (isOnline && isAvailable) fleetStatus = 'idle';
+      else if (isOnline) fleetStatus = 'busy';
+
+      // Compute asset status from account_status
+      const accountStatus = d.driver_profile?.account_status || 'pending';
+      let assetStatus = 'active';
+      if (accountStatus === 'suspended') assetStatus = 'suspended';
+      else if (accountStatus === 'rejected') assetStatus = 'expired';
+      else if (accountStatus === 'reupload_required') assetStatus = 'expiring';
+      else if (accountStatus === 'pending') assetStatus = 'pending';
+
+      return {
+        id: d._id,
+        driverName: d.name,
+        vehicleModel: veh.make && veh.model ? `${veh.make} ${veh.model}` : veh.model || 'Vehicle Pending',
+        licensePlate: veh.license_plate || 'N/A',
+        tier: veh.tier || 'Economy',
+        fleetStatus,
+        assetStatus,
+        acceptanceRate: 0, // would need ride stats aggregation
+        totalTrips: d.driver_profile?.total_trips ?? 0,
+        averageRating: d.driver_profile?.average_rating ?? 5.0,
+      };
+    });
+
+    res.status(200).json({
+      success: true,
+      count: assets.length,
+      assets,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// ─── POST /api/admin/broadcast ─────────────────────────────────────────────
+// Send a broadcast notification to a target audience
+exports.broadcastNotification = async (req, res) => {
+  try {
+    const { title, message, audience, priority } = req.body;
+
+    if (!title || !message) {
+      return res.status(400).json({
+        success: false,
+        message: 'title and message are required',
+      });
+    }
+
+    const Notification = require('../models/Notification');
+
+    // Build audience filter
+    const validAudiences = ['all', 'drivers', 'passengers'];
+    const targetAudience = validAudiences.includes(audience) ? audience : 'all';
+
+    let roleFilter = {};
+    if (targetAudience === 'drivers') roleFilter = { role: 'driver' };
+    else if (targetAudience === 'passengers') roleFilter = { role: 'passenger' };
+
+    const targetUsers = await User.find(roleFilter).select('_id');
+
+    if (targetUsers.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'No users found for the target audience',
+      });
+    }
+
+    // Bulk-create notification records
+    const notifications = targetUsers.map((u) => ({
+      user: u._id,
+      type: 'broadcast',
+      title,
+      message,
+      read: false,
+    }));
+
+    await Notification.insertMany(notifications);
+
+    // Emit to Socket.io rooms
+    const io = req.app.get('io');
+    if (io) {
+      const broadcastPayload = {
+        type: 'broadcast',
+        title,
+        message,
+        priority: priority || 'normal',
+        timestamp: Date.now(),
+        sentBy: req.user?.name || 'Admin',
+      };
+
+      if (targetAudience === 'drivers') {
+        io.to('drivers').emit('notification:broadcast', broadcastPayload);
+      } else if (targetAudience === 'passengers') {
+        io.to('passengers').emit('notification:broadcast', broadcastPayload);
+      } else {
+        io.emit('notification:broadcast', broadcastPayload);
+      }
+    }
+
+    console.log(`[ADMIN_ACTION] Broadcast sent by ${req.user?.email}: "${title}" → ${targetAudience} (${targetUsers.length} users)`);
+
+    res.status(201).json({
+      success: true,
+      message: `Broadcast sent to ${targetUsers.length} ${targetAudience} user(s)`,
+      recipientCount: targetUsers.length,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// ─── GET & POST /api/admin/surge ──────────────────────────────────────────
+const SurgeZone = require('../models/SurgeZone');
+
+exports.getSurgeZones = async (req, res) => {
+  try {
+    const zones = await SurgeZone.find({ active: true });
+    res.status(200).json({ success: true, count: zones.length, zones });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+exports.createSurgeZone = async (req, res) => {
+  try {
+    const zone = await SurgeZone.create(req.body);
+    res.status(201).json({ success: true, zone });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// ─── GET & POST /api/admin/incidents ──────────────────────────────────────────
+const Incident = require('../models/Incident');
+
+exports.getIncidents = async (req, res) => {
+  try {
+    const incidents = await Incident.find().sort({ createdAt: -1 });
+    res.status(200).json({ success: true, count: incidents.length, incidents });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+exports.createIncident = async (req, res) => {
+  try {
+    const incident = await Incident.create(req.body);
+    res.status(201).json({ success: true, incident });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// ─── GET /api/admin/logs ──────────────────────────────────────────
+const AuditLog = require('../models/AuditLog');
+
+exports.getAuditLogs = async (req, res) => {
+  try {
+    const logs = await AuditLog.find().sort({ createdAt: -1 }).limit(100);
+    res.status(200).json({ success: true, count: logs.length, logs });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// ─── GET /api/admin/health ──────────────────────────────────────────
+const mongoose = require('mongoose');
+
+exports.getSystemHealth = async (req, res) => {
+  try {
+    const io = req.app.get('io');
+    const clientsCount = io ? io.engine.clientsCount : 0;
+    const isDbConnected = mongoose.connection.readyState === 1;
+    
+    // Simulate ping latency test
+    const startPing = Date.now();
+    if (isDbConnected) {
+       await mongoose.connection.db.admin().ping();
+    }
+    const dbPingLatency = Date.now() - startPing;
+
+    res.status(200).json({
+      success: true,
+      health: {
+        uptime: process.uptime(),
+        activeSockets: clientsCount,
+        dbLatencyMs: dbPingLatency,
+        isDbConnected
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};

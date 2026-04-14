@@ -130,18 +130,12 @@ function DriverIdentity({ driver, onTap }) {
   );
 }
 
-// ─── Mock ETA countdown ───────────────────────────────────────────────────────
-function useCountdown(initialMinutes) {
-  const [seconds, setSeconds] = useState(initialMinutes * 60);
-
-  useEffect(() => {
-    if (seconds <= 0) return;
-    const t = setInterval(() => setSeconds((s) => Math.max(0, s - 1)), 1000);
-    return () => clearInterval(t);
-  }, [seconds]);
-
-  const displayMinutes = Math.ceil(seconds / 60);
-  return seconds <= 0 ? 0 : displayMinutes;
+// ─── Live ETA calculation ───────────────────────────────────────────────────────
+function calculateEtaMinutes(seconds, fallbackMinutes) {
+  if (typeof seconds === 'number' && seconds >= 0) {
+    return Math.max(0, Math.ceil(seconds / 60));
+  }
+  return fallbackMinutes;
 }
 
 // ─── Public component ─────────────────────────────────────────────────────────
@@ -150,7 +144,7 @@ function useCountdown(initialMinutes) {
 //   tier          { label, basePrice }
 //   onCancel      () => void
 //   onShareETA    () => void  (optional)
-export default function ActiveJourneyTracker({ driver, tier, onCancel, onDriverTap, onShareETA, currentCoord, nextCoord, journeyLeg }) {
+export default function ActiveJourneyTracker({ driver, tier, onCancel, onDriverTap, onShareETA, currentCoord, nextCoord, remainingEtaSec, journeyLeg }) {
   // journeyPhase derives from journeyLeg prop (2-leg system) or falls back to countdown
   const [localPhase, setLocalPhase] = useState('arriving');
   // collapsed = true → panel slides to a 60px peek strip so the map is visible
@@ -161,8 +155,8 @@ export default function ActiveJourneyTracker({ driver, tier, onCancel, onDriverT
 
   const { showToast } = useToast();
 
-  // Countdown from driver ETA
-  const etaMinutes = useCountdown(driver?.eta ?? 5);
+  // Live countdown from ride tracking
+  const etaMinutes = calculateEtaMinutes(remainingEtaSec, driver?.eta ?? 5);
 
   // Sync localPhase with journeyLeg prop from the 2-leg map system
   useEffect(() => {

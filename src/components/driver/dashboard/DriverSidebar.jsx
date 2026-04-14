@@ -12,7 +12,6 @@ const NAV_ITEMS = [
   { id: 'request',  icon: '⟁', label: 'Ride Request' },
   { id: 'earnings', icon: '₹', label: 'Earnings' },
   { id: 'rides',    icon: '⟐', label: 'Ride History' },
-  { id: 'profile',  icon: '◉', label: 'Profile' },
 ];
 
 function getTimeGreeting() {
@@ -89,9 +88,9 @@ export default function DriverSidebar({ activeTab, onTabChange, isOnline, onTogg
 
       {/* Profile & Settings */}
       <motion.button
-        className="ds__nav-btn"
-        style={{ opacity: 0.6 }}
-        onClick={() => navigate('/profile')}
+        className={`ds__nav-btn ${activeTab === 'profile' ? 'ds__nav-btn--active' : ''}`}
+        style={{ opacity: activeTab === 'profile' ? 1 : 0.6 }}
+        onClick={() => onTabChange('profile')}
         whileHover={{ x: 2, opacity: 1 }}
         whileTap={{ scale: 0.97 }}
         transition={{ type: 'spring', damping: 28, stiffness: 220 }}

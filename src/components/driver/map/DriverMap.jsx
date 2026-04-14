@@ -35,9 +35,10 @@ const EXEC_STYLE_OVERRIDES = [
   { layer: 'building',                paint: { 'fill-color': '#0d0d0d', 'fill-opacity': 0.8 } },
 ];
 
-export default function DriverMap() {
+export default function DriverMap({ driverLocation }) {
   const mapContainer = useRef(null);
   const map = useRef(null);
+  const marker = useRef(null);
 
   useEffect(() => {
     if (map.current) return; // Prevent double-init in React 18 Strict Mode
@@ -71,8 +72,47 @@ export default function DriverMap() {
     return () => {
       map.current?.remove();
       map.current = null;
+      marker.current?.remove();
+      marker.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (!map.current || !driverLocation) return;
+
+    if (!marker.current) {
+      // Create custom marker element
+      const el = document.createElement('div');
+      el.className = 'driver-marker';
+      el.style.width = '32px';
+      el.style.height = '32px';
+      el.style.backgroundImage = 'url(/images/driver-car-icon.png)'; // Replace with actual driver icon path if needed, or use CSS styling
+      el.style.backgroundSize = 'contain';
+      el.style.backgroundRepeat = 'no-repeat';
+      el.style.backgroundPosition = 'center';
+      
+      // Fallback styling in case image doesn't exist
+      el.style.backgroundColor = '#c8bfb0';
+      el.style.borderRadius = '50%';
+      el.style.border = '3px solid #000';
+      el.style.boxShadow = '0 0 10px rgba(200,191,176,0.6)';
+
+      marker.current = new maplibregl.Marker(el)
+        .setLngLat(driverLocation)
+        .addTo(map.current);
+
+      map.current.flyTo({
+        center: driverLocation,
+        zoom: 16,
+        essential: true,
+        duration: 2000,
+      });
+    } else {
+      marker.current.setLngLat(driverLocation);
+      // Optional: keep map centered if tracking continuously
+      // map.current.panTo(driverLocation);
+    }
+  }, [driverLocation]);
 
   return (
     <div

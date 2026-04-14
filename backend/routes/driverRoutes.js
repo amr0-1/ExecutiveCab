@@ -9,6 +9,7 @@ const {
   getDriverStatsWeekly,
   getDocuments,
   updateDocuments,
+  emergencySOS,
 } = require('../controllers/driverController');
 const { protect, restrictTo } = require('../middleware/authMiddleware');
 const { uploadDriverDocuments } = require('../middleware/uploadMiddleware');
@@ -47,5 +48,10 @@ router.get('/documents', restrictTo('driver'), getDocuments);
 
 // Update/re-upload documents (multipart)
 router.patch('/documents', restrictTo('driver'), uploadDriverDocuments, updateDocuments);
+
+// ─── Emergency SOS ───────────────────────────────────────────────────────────
+
+// Trigger emergency SOS alert to admin command centre
+router.post('/sos', restrictTo('driver'), emergencySOS);
 
 module.exports = router;

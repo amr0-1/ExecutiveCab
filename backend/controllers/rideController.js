@@ -101,8 +101,8 @@ async function fetchDirectionsDistance(pickupCoords, dropoffCoords) {
  * @param {number} limit - Max candidates to return (default 5)
  * @returns {Promise<Array>} Array of driver user documents
  */
-async function findNearestDrivers(pickupCoords, radiusKm = 5, limit = 5) {
-  return User.find({
+async function findNearestDrivers(pickupCoords, radiusKm = 3, limit = 5, tier = null) {
+  const query = {
     role: 'driver',
     'driver_profile.is_online': true,
     'driver_profile.is_available': true,
@@ -113,7 +113,13 @@ async function findNearestDrivers(pickupCoords, radiusKm = 5, limit = 5) {
         $maxDistance: radiusKm * 1000, // metres
       },
     },
-  })
+  };
+
+  if (tier) {
+    query['driver_profile.vehicle.tier'] = tier;
+  }
+
+  return User.find(query)
     .select('_id name driver_profile current_location')
     .limit(limit);
 }
@@ -192,12 +198,12 @@ exports.requestRide = async (req, res) => {
     // ── Nearest-driver matching ─────────────────────────────────────────
     const io = req.app.get('io');
     if (io) {
-      // Try to find nearby drivers via geospatial query
+      // Try to find nearby drivers via geospatial query within 5 km
       let nearbyDrivers = [];
       try {
-        nearbyDrivers = await findNearestDrivers(pickup.coordinates);
+        nearbyDrivers = await findNearestDrivers(pickup.coordinates, 5, 10, ride.tier);
       } catch (geoErr) {
-        console.warn('[rideController] Geo query failed, falling back to broadcast:', geoErr.message);
+        console.warn('[rideController] Geo query failed:', geoErr.message);
       }
 
       const ridePayload = {
@@ -220,11 +226,9 @@ exports.requestRide = async (req, res) => {
           notifiedDriverIds.add(driverId);
           io.to(`driver:${driverId}`).emit('ride:new-request', ridePayload);
         });
-        console.log(`[rideController] Ride ${ride._id} sent to ${notifiedDriverIds.size} nearby drivers`);
+        console.log(`[rideController] Ride ${ride._id} sent to ${notifiedDriverIds.size} nearby drivers within 5km`);
       } else {
-        // Fallback: broadcast to all online drivers
-        io.to('drivers').emit('ride:new-request', ridePayload);
-        console.log(`[rideController] Ride ${ride._id} broadcast to all drivers (no nearby match)`);
+        console.log(`[rideController] Ride ${ride._id} pending: no drivers within 5km match found`);
       }
     }
 
@@ -366,25 +370,28 @@ exports.cancelRide = async (req, res) => {
 // ─── GET /api/rides/history — Paginated ride history ─────────────────────────
 exports.getRideHistory = async (req, res) => {
   try {
-    const passengerId = req.user._id;
+    const userId = req.user._id;
+    const role = req.user.role;
     const page = parseInt(req.query.page, 10) || 1;
     const limit = parseInt(req.query.limit, 10) || 10;
     const skip = (page - 1) * limit;
 
+    const query = { status: { $in: ['completed', 'cancelled'] } };
+    if (role === 'driver') {
+      query.driver = userId;
+    } else {
+      query.passenger = userId;
+    }
+
     const [rides, total] = await Promise.all([
-      Ride.find({
-        passenger: passengerId,
-        status: { $in: ['completed', 'cancelled'] },
-      })
+      Ride.find(query)
         .populate('driver', 'name profilePhoto driver_profile.average_rating driver_profile.vehicle')
+        .populate('passenger', 'name profilePhoto')
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
         .lean(),
-      Ride.countDocuments({
-        passenger: passengerId,
-        status: { $in: ['completed', 'cancelled'] },
-      }),
+      Ride.countDocuments(query),
     ]);
 
     res.status(200).json({
@@ -686,8 +693,8 @@ exports.getNearbyDrivers = async (req, res) => {
       });
     }
 
-    // ── Dynamic radius (3–5 km) ──────────────────────────────────────────
-    const radiusM = Math.min(Math.max(parseInt(radius, 10) || 5000, 3000), 5000);
+    // ── Dynamic radius (3 km default) ──────────────────────────────────────────
+    const radiusM = Math.min(Math.max(parseInt(radius, 10) || 3000, 2000), 5000);
     const radiusKm = radiusM / 1000;
 
     // ── Query with full eligibility filters ───────────────────────────────

@@ -294,6 +294,10 @@ function clearRideState() {
   });
 }
 
+function setActiveRide(ride) {
+  setState({ activeRide: ride });
+}
+
 // ─── Exported actions object ───────────────────────────────────────────────
 export const rideActions = {
   getFareEstimate,
@@ -302,9 +306,11 @@ export const rideActions = {
   cancelRide,
   fetchRideHistory,
   updateActiveRide,
+  setActiveRide,
   setBookingLocation,
   clearBookingLocations,
   clearRideState,
+  getState: getSnapshot,
 };
 
 // ─── React hook ────────────────────────────────────────────────────────────

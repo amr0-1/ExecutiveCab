@@ -13,6 +13,14 @@ const {
   getArchivedRides,
   getRevenueMetrics,
   getTransactions,
+  getFleetAssets,
+  broadcastNotification,
+  getSurgeZones,
+  createSurgeZone,
+  getIncidents,
+  createIncident,
+  getAuditLogs,
+  getSystemHealth,
 } = require('../controllers/adminController');
 
 // All routes below require admin or super_admin role
@@ -51,6 +59,25 @@ router.get('/metrics/revenue', getRevenueMetrics);
 
 // GET  /api/admin/transactions          → paginated transaction ledger
 router.get('/transactions', getTransactions);
+
+// ── Fleet Assets & Broadcast ───────────────────────────────────────────────────
+// GET  /api/admin/fleet-assets           → vehicle management ledger
+router.get('/fleet-assets', getFleetAssets);
+
+// POST /api/admin/broadcast              → send broadcast notification
+router.post('/broadcast', broadcastNotification);
+
+// ── Secondary Admin Models ──────────────────────────────────────────────────
+router.route('/surge')
+  .get(getSurgeZones)
+  .post(createSurgeZone);
+
+router.route('/incidents')
+  .get(getIncidents)
+  .post(createIncident);
+
+router.get('/logs', getAuditLogs);
+router.get('/health', getSystemHealth);
 
 module.exports = router;
 

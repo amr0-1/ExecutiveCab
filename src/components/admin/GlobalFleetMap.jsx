@@ -23,7 +23,7 @@ maplibregl.accessToken = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN;
 import socketService from '../../services/socketService';
 import {
   ADMIN_CENTER_LOCATION,
-  DEMAND_HEATMAP,
+  ADMIN_CENTER_LOCATION,
 } from '../../utils/mockAdminData';
 import './GlobalFleetMap.css';
 
@@ -303,6 +303,20 @@ export default function GlobalFleetMap({ selectedDriver, selectedTripIds = new S
           }
         }
       }
+      
+      // Update heatmap if visible
+      if (showHeatmap) {
+        const heatmapData = {
+          type: 'FeatureCollection',
+          features: Object.values(fleetDataRef.current).map((d) => ({
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: d.coordinates },
+            properties: { weight: 1 },
+          })),
+        };
+        const src = map.getSource(HEATMAP_SOURCE_ID);
+        if (src) src.setData(heatmapData);
+      }
     };
 
     const unsub = socketService.onFleetSync(handleFleetSync);
@@ -339,12 +353,23 @@ export default function GlobalFleetMap({ selectedDriver, selectedTripIds = new S
     if (!map || !mapLoaded) return;
 
     if (showHeatmap) {
+      const activeDriversGeoJSON = {
+        type: 'FeatureCollection',
+        features: Object.values(fleetDataRef.current).map((d) => ({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: d.coordinates },
+          properties: { weight: 1 },
+        })),
+      };
+
       // Add GeoJSON source (idempotent guard)
       if (!map.getSource(HEATMAP_SOURCE_ID)) {
         map.addSource(HEATMAP_SOURCE_ID, {
           type: 'geojson',
-          data: DEMAND_HEATMAP,
+          data: activeDriversGeoJSON,
         });
+      } else {
+        map.getSource(HEATMAP_SOURCE_ID).setData(activeDriversGeoJSON);
       }
 
       if (!map.getLayer(HEATMAP_LAYER_ID)) {

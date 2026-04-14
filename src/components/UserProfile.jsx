@@ -11,6 +11,7 @@ import { formatINR } from '../utils/currency';
 import { editProfileSchema, creditCardSchema } from '../utils/validationSchemas';
 import { ValidatedInput, SubmitButton } from './FormComponents';
 import useProfileStore from '../store/useProfileStore';
+import useRideStore from '../store/useRideStore';
 import './UserProfile.css';
 
 /* ─── Framer Motion presets ────────────────────────────────────────────────── */
@@ -230,7 +231,7 @@ function AddPaymentSheet({ onClose, onSave }) {
   );
 }
 
-/* ─── Mock user data ──────────────────────────────────────────────────────── */
+/* ─── Mock user data fallback ─────────────────────────────────────────────── */
 const MOCK_USER = {
   name:     'Arjun Patel',
   initials: 'AP',
@@ -239,16 +240,8 @@ const MOCK_USER = {
   member:   'Executive Elite',
   rides:    47,
   rating:   4.92,
+  totalSpent: 18500,
 };
-
-const MOCK_RIDES = [
-  { id: 'r-01', from: 'Race Course Ring Rd',  to: 'Rajkot Airport',       date: '2026-02-28', time: '08:15', fare: 420,  tier: 'Executive',  rating: 5 },
-  { id: 'r-02', from: 'Kalawad Road',         to: 'Jubilee Garden',       date: '2026-02-25', time: '19:30', fare: 180,  tier: 'Economy',    rating: 4 },
-  { id: 'r-03', from: 'Amin Marg',            to: 'Galaxy Mall',          date: '2026-02-20', time: '14:45', fare: 650,  tier: 'Black',      rating: 5 },
-  { id: 'r-04', from: 'University Road',      to: 'Trikon Baug',         date: '2026-02-15', time: '10:00', fare: 210,  tier: 'Economy',    rating: 5 },
-  { id: 'r-05', from: 'Yagnik Road',          to: 'Crystal Mall',        date: '2026-02-10', time: '17:20', fare: 380,  tier: 'Executive',  rating: 4 },
-  { id: 'r-06', from: 'Pedak Road',           to: 'Rajkot Junction',     date: '2026-02-04', time: '06:50', fare: 290,  tier: 'Economy',    rating: 5 },
-];
 
 const MOCK_CARDS = [
   {
@@ -303,7 +296,7 @@ function ProfileHeader({ user }) {
         <div className="profile-stat__divider" />
         <div className="profile-stat">
           <span className="profile-stat__value font-mono">
-            {formatINR(MOCK_RIDES.reduce((s, r) => s + r.fare, 0))}
+            {formatINR(user.totalSpent || 0)}
           </span>
           <span className="profile-stat__label">Total Spent</span>
         </div>
@@ -407,15 +400,21 @@ const TABS = [
    ═══════════════════════════════════════════════════════════════════════════════ */
 export default function UserProfile({ onClose }) {
   const { profile, fetchProfile, updatePersonalInfo, addPaymentMethod } = useProfileStore();
+  const { fetchRideHistory, rideHistory, pagination, loading, error } = useRideStore();
   const navigate = useNavigate();
+
+  const [activeTab, setActiveTab] = useState('rides');
+  const [editing, setEditing]     = useState(false);
+  const [addingCard, setAddingCard] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
     fetchProfile();
   }, []);
 
-  const [activeTab, setActiveTab] = useState('rides');
-  const [editing, setEditing]     = useState(false);
-  const [addingCard, setAddingCard] = useState(false);
+  useEffect(() => {
+    fetchRideHistory(currentPage, 10);
+  }, [currentPage]);
 
   // Map backend profile to UI props
   const user = profile ? {
@@ -424,9 +423,11 @@ export default function UserProfile({ onClose }) {
     email:    profile.email || '',
     phone:    profile.phone || '',
     member:   profile.role ? profile.role.toUpperCase() : 'USER',
-    rides:    0,     // Backend does not track this yet
+    rides:    pagination?.total || 0,
     rating:   '5.0', // Backend does not track this yet
+    totalSpent: rideHistory.reduce((s, r) => s + (r.final_fare || 0), 0) // naive estimate for current page
   } : MOCK_USER;
+
 
   const displayCards = (profile?.savedPaymentMethods || []).map((c, i) => ({
     id:      c._id || `card-${Date.now()}-${i}`,
@@ -565,9 +566,43 @@ export default function UserProfile({ onClose }) {
                 exit={{ opacity: 0, y: -10 }}
                 variants={STAGGER}
               >
-                {MOCK_RIDES.map((ride) => (
-                  <RideHistoryItem key={ride.id} ride={ride} />
-                ))}
+                {loading && <div style={{ color: 'rgba(255,255,255,0.4)', textAlign: 'center', padding: '20px' }}>Loading rides...</div>}
+                {error && <div style={{ color: 'red', textAlign: 'center', padding: '20px' }}>{error}</div>}
+                {!loading && !error && rideHistory.length === 0 && (
+                   <div style={{ color: 'rgba(255,255,255,0.4)', textAlign: 'center', padding: '20px' }}>No rides found.</div>
+                )}
+                {!loading && !error && rideHistory.map((ride) => {
+                  const mappedRide = {
+                    id: ride._id,
+                    from: ride.pickup_address,
+                    to: ride.dropoff_address,
+                    date: new Date(ride.createdAt).toLocaleDateString(),
+                    time: new Date(ride.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                    fare: ride.final_fare || ride.estimated_fare || 0,
+                    tier: ride.tier || 'Executive',
+                    rating: 5,
+                  };
+                  return <RideHistoryItem key={mappedRide.id} ride={mappedRide} />;
+                })}
+                
+                {/* Pagination Controls */}
+                {!loading && !error && pagination && pagination.totalPages > 1 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '20px' }}>
+                    <button 
+                      className="payment-add-btn" 
+                      style={{ padding: '8px 16px', width: 'auto', opacity: currentPage === 1 ? 0.3 : 1 }}
+                      disabled={currentPage === 1}
+                      onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                    >Prev</button>
+                    <span style={{ color: 'rgba(255,255,255,0.6)', alignSelf: 'center', fontSize: '13px' }}>Page {currentPage} of {pagination.totalPages}</span>
+                    <button 
+                      className="payment-add-btn"
+                      style={{ padding: '8px 16px', width: 'auto', opacity: currentPage === pagination.totalPages ? 0.3 : 1 }}
+                      disabled={currentPage === pagination.totalPages}
+                      onClick={() => setCurrentPage(p => Math.min(pagination.totalPages, p + 1))}
+                    >Next</button>
+                  </div>
+                )}
               </motion.div>
             ) : (
               <motion.div

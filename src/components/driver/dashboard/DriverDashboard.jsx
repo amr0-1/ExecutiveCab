@@ -40,6 +40,7 @@ export default function DriverDashboard() {
   const [statsLoading, setStatsLoading] = useState(false);
   const watchIdRef = useRef(null);
   const previousCoordsRef = useRef(null);
+  const [driverLocation, setDriverLocation] = useState(null);
 
   // ── Active ride state ──────────────────────────────────────────────────────
   const [activeRide, setActiveRide] = useState(null);
@@ -165,7 +166,9 @@ export default function DriverDashboard() {
       fetchStats();
       fetchActiveRide();
     }
+  }, [fetchStats, fetchActiveRide]);
 
+  useEffect(() => {
     // Listen for incoming ride requests
     const unsubRequest = socketService.onNewRideRequest((data) => {
       // Only show if no active ride
@@ -200,13 +203,18 @@ export default function DriverDashboard() {
       unsubRequest();
       unsubCancel();
       unsubStatus();
-      if (watchIdRef.current !== null && navigator.geolocation) {
-        navigator.geolocation.clearWatch(watchIdRef.current);
-        watchIdRef.current = null;
-      }
+    };
+  }, [activeRide]); // Depend on activeRide so the closure isn't stale
+
+  useEffect(() => {
+    if (watchIdRef.current !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+    return () => {
       socketService.disconnect();
     };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleToggleOnline = useCallback((next) => {
     setIsOnline(next);
@@ -240,6 +248,7 @@ export default function DriverDashboard() {
         : position.coords.heading ?? 0;
 
       previousCoordsRef.current = coords;
+      setDriverLocation(coords);
       socketService.emitDriverLocation({
         coordinates: coords,
         heading,
@@ -305,6 +314,7 @@ export default function DriverDashboard() {
         onTabChange={setActiveTab}
         isOnline={isOnline}
         onToggle={handleToggleOnline}
+        driverName={getUser()?.name?.split(' ')[0] || 'Driver'}
       />
 
       {/* ── Pane 2: Scrollable Content Panel (450px) ── */}
@@ -389,7 +399,7 @@ export default function DriverDashboard() {
 
       {/* ── Pane 3: Map (fills remaining space) ── */}
       <div className="dd__map-pane">
-        <DriverMap />
+        <DriverMap driverLocation={driverLocation} />
 
         {/* Floating overlays inside the map pane */}
 
