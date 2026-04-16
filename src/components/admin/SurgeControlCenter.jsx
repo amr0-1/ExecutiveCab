@@ -13,13 +13,14 @@
 //    • Toggle switches have rigid snap + simulated shadow depth
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { surgeControlSchema } from '../../utils/validationSchemas';
 import { FieldError, SubmitButton } from '../FormComponents';
 import { useToast } from '../useToast';
+import { getSurgeZones, updateSurgeZone } from '../../api/adminApi';
 import './SurgeControlCenter.css';
 
 // ─── Platinum gradient track glow helper ─────────────────────────────────
@@ -162,11 +163,14 @@ export default function SurgeControlCenter() {
     dynamicPricing: false,
   };
 
+  const [loadingSettings, setLoadingSettings] = useState(true);
+
   const {
     control,
     handleSubmit,
     reset,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(surgeControlSchema),
@@ -179,27 +183,47 @@ export default function SurgeControlCenter() {
   const peakHours       = watch('peakHours');
   const dynamicPricing  = watch('dynamicPricing');
 
+  // Fetch existing surge settings on mount
+  useEffect(() => {
+    async function loadSettings() {
+      try {
+        const data = await getSurgeZones();
+        
+        // Find global zone or use highest multiplier
+        const globalZone = data.zones?.find(z => z.name === 'Global Parameters');
+        const currentMultiplier = globalZone?.multiplier ?? data.globalMultiplier ?? 1.2;
+        const isActive = globalZone?.active ?? true;
+
+        setValue('surgeMultiplier', currentMultiplier);
+        setValue('dynamicPricing', isActive);
+        setLoadingSettings(false);
+      } catch (err) {
+        console.warn('[SurgeControlCenter] Failed to load surge settings:', err.message);
+        setLoadingSettings(false);
+      }
+    }
+    loadSettings();
+  }, [setValue]);
+
   const onApply = useCallback(async (data) => {
     try {
-      const token = localStorage.getItem('executive_token');
-      const res = await fetch('/api/admin/surge', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
+      const result = await updateSurgeZone('global', {
+        multiplier: data.surgeMultiplier,
+        active: data.dynamicPricing,
+        name: 'Global Parameters',
+        geometry: {
+          type: 'Polygon',
+          coordinates: [[[-180, -90], [180, -90], [180, 90], [-180, 90], [-180, -90]]],
         },
-        body: JSON.stringify({
-          name: 'Global Parameters',
-          multiplier: data.surgeMultiplier,
-          geometry: { type: 'Polygon', coordinates: [[[0, 0], [0, 1], [1, 1], [1, 0], [0, 0]]] },
-          active: data.dynamicPricing
-        })
       });
-      if (res.ok) {
-        showToast({ message: 'Pricing algorithm updated', type: 'success' });
+
+      if (result.success) {
+        showToast({
+          message: `Surge updated to ${data.surgeMultiplier.toFixed(1)}×`,
+          type: 'success',
+        });
       } else {
-        const errData = await res.json();
-        showToast({ message: errData.message || 'Error updating surge', type: 'error' });
+        showToast({ message: result.message || 'Error updating surge', type: 'error' });
       }
     } catch (err) {
       showToast({ message: 'Network error updating pricing', type: 'error' });

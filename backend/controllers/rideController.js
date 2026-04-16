@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const Ride = require('../models/Ride');
 const User = require('../models/User');
 const Rating = require('../models/Rating');
+const { startRideTimeout, clearRideTimeout } = require('../utils/rideTimeoutEngine');
 
 // ─── Fare calculation constants ──────────────────────────────────────────────
 const FARE_CONFIG = {
@@ -97,11 +98,11 @@ async function fetchDirectionsDistance(pickupCoords, dropoffCoords) {
  * Uses MongoDB $near with the 2dsphere index on current_location.
  *
  * @param {Array} pickupCoords - [longitude, latitude]
- * @param {number} radiusKm - Search radius in km (default 5)
- * @param {number} limit - Max candidates to return (default 5)
+ * @param {number} radiusKm - Search radius in km (default 50000 for dev)
+ * @param {number} limit - Max candidates to return (default 10)
  * @returns {Promise<Array>} Array of driver user documents
  */
-async function findNearestDrivers(pickupCoords, radiusKm = 3, limit = 5, tier = null) {
+async function findNearestDrivers(pickupCoords, radiusKm = 50000, limit = 10) {
   const query = {
     role: 'driver',
     'driver_profile.is_online': true,
@@ -115,10 +116,6 @@ async function findNearestDrivers(pickupCoords, radiusKm = 3, limit = 5, tier = 
     },
   };
 
-  if (tier) {
-    query['driver_profile.vehicle.tier'] = tier;
-  }
-
   return User.find(query)
     .select('_id name driver_profile current_location')
     .limit(limit);
@@ -127,7 +124,7 @@ async function findNearestDrivers(pickupCoords, radiusKm = 3, limit = 5, tier = 
 // ─── POST /api/rides — Request a new ride ────────────────────────────────────
 exports.requestRide = async (req, res) => {
   try {
-    const { pickup, dropoff, tier, pickup_address, dropoff_address } = req.body;
+    const { pickup, dropoff, pickup_address, dropoff_address } = req.body;
     const passengerId = req.user._id;
 
     // Validate required fields
@@ -142,13 +139,6 @@ exports.requestRide = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'Valid dropoff location with coordinates [longitude, latitude] is required',
-      });
-    }
-
-    if (!tier || !['Economy', 'Executive', 'Luxury SUV'].includes(tier)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Valid tier (Economy, Executive, or Luxury SUV) is required',
       });
     }
 
@@ -168,6 +158,7 @@ exports.requestRide = async (req, res) => {
 
     // Calculate distance and estimated fare via Mapbox Directions API
     const directions = await fetchDirectionsDistance(pickup.coordinates, dropoff.coordinates);
+    const tier = 'Economy';
     const estimatedFare = calculateEstimatedFare(directions.distanceMeters, directions.durationSeconds, tier);
     const estimatedDurationMins = Math.ceil(directions.durationSeconds / 60);
 
@@ -195,30 +186,47 @@ exports.requestRide = async (req, res) => {
     // Update user's active_ride reference
     await User.findByIdAndUpdate(passengerId, { active_ride: ride._id });
 
-    // ── Nearest-driver matching ─────────────────────────────────────────
+    // ── Start Ghost Ride Timeout Engine ─────────────────────────────────
     const io = req.app.get('io');
     if (io) {
-      // Try to find nearby drivers via geospatial query within 5 km
+      startRideTimeout(ride._id.toString(), io);
+    }
+
+    // ── Nearest-driver matching ─────────────────────────────────────────
+    if (io) {
       let nearbyDrivers = [];
       try {
-        nearbyDrivers = await findNearestDrivers(pickup.coordinates, 5, 10, ride.tier);
+        nearbyDrivers = await findNearestDrivers(pickup.coordinates, 50000, 10);
       } catch (geoErr) {
         console.warn('[rideController] Geo query failed:', geoErr.message);
       }
 
+      // ── Populate passenger info for driver portal hydration ─────────────
+      const populatedRide = await Ride.findById(ride._id)
+        .populate('passenger', 'name phone profilePhoto')
+        .lean();
+
+      const passenger = populatedRide?.passenger || {};
+
       const ridePayload = {
         rideId: ride._id.toString(),
         pickup: ride.pickup_location,
-        pickup_address: ride.pickup_address,
-        dropoff_address: ride.dropoff_address,
-        tier: ride.tier,
+        pickup_address: ride.pickup_address || 'Pickup Location',
+        dropoff_address: ride.dropoff_address || 'Destination',
+        dropoff: ride.dropoff_location,
         estimatedFare: ride.estimated_fare,
         distance_meters: ride.distance_meters,
         estimated_duration_mins: ride.estimated_duration_mins,
+        tier: ride.tier,
+        passenger: {
+          _id: passenger?._id || null,
+          name: passenger?.name || 'Guest',
+          phone: passenger?.phone || '',
+          profilePhoto: passenger?.profilePhoto || null,
+        },
       };
 
       if (nearbyDrivers.length > 0) {
-        // Emit to each candidate driver's personal room (deduplicated)
         const notifiedDriverIds = new Set();
         nearbyDrivers.forEach((driver) => {
           const driverId = driver._id.toString();
@@ -226,9 +234,9 @@ exports.requestRide = async (req, res) => {
           notifiedDriverIds.add(driverId);
           io.to(`driver:${driverId}`).emit('ride:new-request', ridePayload);
         });
-        console.log(`[rideController] Ride ${ride._id} sent to ${notifiedDriverIds.size} nearby drivers within 5km`);
+        console.log(`[rideController] Ride ${ride._id} sent to ${notifiedDriverIds.size} nearby drivers`);
       } else {
-        console.log(`[rideController] Ride ${ride._id} pending: no drivers within 5km match found`);
+        console.log(`[rideController] Ride ${ride._id} pending: no approved drivers online found`);
       }
     }
 
@@ -283,11 +291,23 @@ exports.getActiveRide = async (req, res) => {
 };
 
 // ─── PATCH /api/rides/:id/cancel — Cancel a ride ─────────────────────────────
+// RBAC: Only the passenger or the automated timeout system can cancel rides.
+// Admins are explicitly FORBIDDEN from manually cancelling rides.
 exports.cancelRide = async (req, res) => {
   try {
     const { id } = req.params;
     const { reason } = req.body;
     const userId = req.user._id;
+    const userRole = req.user.role;
+
+    // ── Admin RBAC: Admins cannot manually cancel rides ──────────────────
+    if (userRole === 'admin' || userRole === 'super_admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Administrators are not permitted to manually cancel rides. Only passengers, drivers, or the automated timeout system may cancel rides.',
+        code: 'ADMIN_CANCEL_FORBIDDEN',
+      });
+    }
 
     const ride = await Ride.findById(id);
 
@@ -320,6 +340,9 @@ exports.cancelRide = async (req, res) => {
     ride.cancelled_by = userId;
     ride.cancellation_reason = reason || 'Cancelled by passenger';
     await ride.save();
+
+    // Clear Ghost Ride timeout timer
+    clearRideTimeout(id);
 
     // Clear user's active_ride reference
     await User.findByIdAndUpdate(userId, { active_ride: null });

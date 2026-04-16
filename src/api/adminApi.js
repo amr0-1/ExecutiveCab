@@ -65,3 +65,41 @@ export const getTransactions = ({ page = 1, limit = 20, status, type } = {}) => 
   if (type) params.set('type', type);
   return apiFetch(`/transactions?${params}`);
 };
+
+// ─── Surge endpoints ─────────────────────────────────────────────────────────
+
+/** Get all surge zones */
+export const getSurgeZones = () => apiFetch('/surge');
+
+/** Create a new surge zone */
+export const createSurgeZone = (data) => apiFetch('/surge', {
+  method: 'POST',
+  body: JSON.stringify(data),
+});
+
+/** Update surge zone (use 'global' for global parameters) */
+export const updateSurgeZone = (id, data) => apiFetch(`/surge/${id}`, {
+  method: 'PUT',
+  body: JSON.stringify(data),
+});
+
+/** Delete a surge zone */
+export const deleteSurgeZone = (id) => apiFetch(`/surge/${id}`, {
+  method: 'DELETE',
+});
+
+// ─── Incidents / Complaints endpoints ────────────────────────────────────────
+
+/** Get all incidents/complaints */
+export const getIncidents = () => apiFetch('/incidents');
+
+/** Create a new incident/complaint */
+export const createIncident = (data) => apiFetch('/incidents', {
+  method: 'POST',
+  body: JSON.stringify(data),
+});
+
+// ─── Audit Log endpoints ───────────────────────────────────────────────────────
+
+/** Get audit logs */
+export const getAuditLogs = () => apiFetch('/logs');

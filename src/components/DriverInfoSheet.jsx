@@ -70,7 +70,6 @@ export default function DriverInfoSheet({ onClose }) {
   const dragY       = useMotionValue(0);
   const dragControls = useDragControls();
 
-  // Backdrop fades as sheet is dragged down
   const backdropOpacity = useTransform(dragY, [0, SNAP_PEEK], [1, 0]);
 
   function handleDragEnd(_, info) {
@@ -86,16 +85,17 @@ export default function DriverInfoSheet({ onClose }) {
 
   if (!driver) return <DriverInfoSkeleton />;
 
-  // Normalize data structure for live DB record
-  const dp = driver.driver_profile || {};
-  const vehicle = dp.vehicle || {};
-  
-  const avatarInitials = driver.name ? `${driver.name[0]}${(driver.surname || '')[0] || ''}`.toUpperCase() : 'DR';
-  const fullName = `${driver.name || 'Driver'} ${driver.surname || ''}`.trim();
-  const rating = dp.rating?.average || 5.0;
-  const trips = dp.totalTrips || 0;
-  const vModel = vehicle.model && vehicle.make ? `${vehicle.make} ${vehicle.model}` : (vehicle.model || 'Executive Sedan');
-  const licensePlate = vehicle.license_plate || '—';
+  const dp = driver?.driver_profile || {};
+  const vehicle = dp?.vehicle || {};
+
+  const avatarInitials = driver?.name ? `${driver.name[0]}${(driver.surname || '')[0] || ''}`.toUpperCase() : 'DR';
+  const fullName = `${driver?.name || 'Driver'} ${driver?.surname || ''}`.trim();
+  const rating = dp?.average_rating || dp?.rating?.average || 5.0;
+  const trips = dp?.total_trips || 0;
+  const vModel = vehicle?.model && vehicle?.make
+    ? `${vehicle.make} ${vehicle.model}`
+    : (vehicle?.model || 'Vehicle');
+  const licensePlate = vehicle?.license_plate || '—';
 
   return (
     <div className="dis-wrapper" role="dialog" aria-modal="true" aria-label="Driver information">

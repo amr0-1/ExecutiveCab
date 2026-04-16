@@ -742,7 +742,18 @@ const SurgeZone = require('../models/SurgeZone');
 exports.getSurgeZones = async (req, res) => {
   try {
     const zones = await SurgeZone.find({ active: true });
-    res.status(200).json({ success: true, count: zones.length, zones });
+    
+    // Calculate global multiplier as the max of all active zones
+    const globalMultiplier = zones.length > 0
+      ? Math.max(...zones.map(z => z.multiplier))
+      : 1.0;
+
+    res.status(200).json({
+      success: true,
+      count: zones.length,
+      zones,
+      globalMultiplier,
+    });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -752,6 +763,138 @@ exports.createSurgeZone = async (req, res) => {
   try {
     const zone = await SurgeZone.create(req.body);
     res.status(201).json({ success: true, zone });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// ─── PUT /api/admin/surge/:id ────────────────────────────────────────────
+// Update a specific surge zone or create a global zone
+exports.updateSurgeZone = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { multiplier, active, name, geometry } = req.body;
+
+    if (multiplier !== undefined && (typeof multiplier !== 'number' || multiplier < 1.0 || multiplier > 5.0)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Multiplier must be a number between 1.0 and 5.0',
+      });
+    }
+
+    // If id is 'global', create/update a global surge zone
+    if (id === 'global') {
+      let globalZone = await SurgeZone.findOne({ name: 'Global Parameters' });
+      
+      const updateData = {};
+      if (multiplier !== undefined) updateData.multiplier = multiplier;
+      if (active !== undefined) updateData.active = active;
+      if (geometry !== undefined) updateData.geometry = geometry;
+
+      if (globalZone) {
+        Object.assign(globalZone, updateData);
+        await globalZone.save();
+      } else {
+        globalZone = await SurgeZone.create({
+          name: 'Global Parameters',
+          multiplier: multiplier ?? 1.0,
+          active: active ?? true,
+          geometry: geometry ?? {
+            type: 'Polygon',
+            coordinates: [[[-180, -90], [180, -90], [180, 90], [-180, 90], [-180, -90]]],
+          },
+        });
+      }
+
+      // Log admin action
+      const AuditLog = require('../models/AuditLog');
+      await AuditLog.create({
+        action: 'config',
+        adminId: req.user?._id,
+        entityType: 'SurgeZone',
+        entityId: globalZone._id,
+        details: {
+          type: 'surge_update',
+          multiplier: globalZone.multiplier,
+          active: globalZone.active,
+        },
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: 'Global surge parameters updated',
+        zone: globalZone,
+      });
+    }
+
+    // Update specific zone
+    const zone = await SurgeZone.findByIdAndUpdate(
+      id,
+      { $set: req.body },
+      { new: true, runValidators: true }
+    );
+
+    if (!zone) {
+      return res.status(404).json({
+        success: false,
+        message: 'Surge zone not found',
+      });
+    }
+
+    // Log admin action
+    const AuditLog = require('../models/AuditLog');
+    await AuditLog.create({
+      action: 'config',
+      adminId: req.user?._id,
+      entityType: 'SurgeZone',
+      entityId: zone._id,
+      details: {
+        type: 'surge_update',
+        multiplier: zone.multiplier,
+        active: zone.active,
+      },
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Surge zone updated',
+      zone,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// ─── DELETE /api/admin/surge/:id ──────────────────────────────────────────
+exports.deleteSurgeZone = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const zone = await SurgeZone.findByIdAndDelete(id);
+
+    if (!zone) {
+      return res.status(404).json({
+        success: false,
+        message: 'Surge zone not found',
+      });
+    }
+
+    // Log admin action
+    const AuditLog = require('../models/AuditLog');
+    await AuditLog.create({
+      action: 'config',
+      adminId: req.user?._id,
+      entityType: 'SurgeZone',
+      entityId: id,
+      details: {
+        type: 'surge_delete',
+        previousMultiplier: zone.multiplier,
+      },
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Surge zone deleted',
+    });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -783,8 +926,40 @@ const AuditLog = require('../models/AuditLog');
 
 exports.getAuditLogs = async (req, res) => {
   try {
-    const logs = await AuditLog.find().sort({ createdAt: -1 }).limit(100);
-    res.status(200).json({ success: true, count: logs.length, logs });
+    const page = parseInt(req.query.page, 10) || 1;
+    const limit = Math.min(parseInt(req.query.limit, 10) || 50, 200);
+    const skip = (page - 1) * limit;
+
+    // Build filter
+    const filter = {};
+    if (req.query.action) filter.action = req.query.action;
+    if (req.query.adminId) filter.adminId = req.query.adminId;
+    if (req.query.entityType) filter.entityType = req.query.entityType;
+
+    const [logs, total] = await Promise.all([
+      AuditLog.find(filter)
+        .populate('adminId', 'name email')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      AuditLog.countDocuments(filter),
+    ]);
+
+    res.status(200).json({
+      success: true,
+      count: logs.length,
+      total,
+      logs,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit),
+        hasNext: page * limit < total,
+        hasPrev: page > 1,
+      },
+    });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

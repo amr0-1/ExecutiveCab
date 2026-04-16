@@ -5,45 +5,39 @@
 //  Full JetBrains Mono · Subtle border-b border-white/5 between rows
 // ═══════════════════════════════════════════════════════════════════════════════
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import { Loader, RefreshCw } from 'lucide-react';
+import { getAuditLogs } from '../../api/adminApi';
 import './AdminActivityLog.css';
-
-// ─── Mock activity log data ─────────────────────────────────────────────────
-const ACTIVITY_LOG = [
-  { id: 'log-001', timestamp: '2026-03-03T09:12:04', adminId: 'ADM-041', action: 'login',    entity: 'Session initiated via SSO' },
-  { id: 'log-002', timestamp: '2026-03-03T09:14:22', adminId: 'ADM-041', action: 'config',   entity: 'Surge multiplier → 1.4× (Airport zone)' },
-  { id: 'log-003', timestamp: '2026-03-03T09:18:55', adminId: 'ADM-017', action: 'suspend',  entity: 'Driver fl-028 — Ritesh Sinha' },
-  { id: 'log-004', timestamp: '2026-03-03T09:21:11', adminId: 'ADM-041', action: 'override', entity: 'Fare cap override TRP-Α-001 → ₹2,800' },
-  { id: 'log-005', timestamp: '2026-03-03T09:33:40', adminId: 'ADM-009', action: 'cancel',   entity: 'Trip TRP-Β-002 force-cancelled' },
-  { id: 'log-006', timestamp: '2026-03-03T09:41:08', adminId: 'ADM-041', action: 'export',   entity: 'Revenue report (Feb 2026) exported' },
-  { id: 'log-007', timestamp: '2026-03-03T09:48:33', adminId: 'ADM-017', action: 'config',   entity: 'Geofence radius → 8 km (Kalavad Rd)' },
-  { id: 'log-008', timestamp: '2026-03-03T10:02:19', adminId: 'ADM-009', action: 'suspend',  entity: 'Driver fl-004 — Priyanka Patel' },
-  { id: 'log-009', timestamp: '2026-03-03T10:11:45', adminId: 'ADM-041', action: 'override', entity: 'ETA recalc forced — TRP-Γ-003' },
-  { id: 'log-010', timestamp: '2026-03-03T10:26:02', adminId: 'ADM-017', action: 'login',    entity: 'Session initiated via SSO' },
-  { id: 'log-011', timestamp: '2026-03-03T10:34:58', adminId: 'ADM-041', action: 'config',   entity: 'Night-shift toggle enabled (22:00–05:00)' },
-  { id: 'log-012', timestamp: '2026-03-03T10:42:17', adminId: 'ADM-009', action: 'cancel',   entity: 'Trip TRP-Δ-004 force-cancelled' },
-  { id: 'log-013', timestamp: '2026-03-03T10:55:30', adminId: 'ADM-041', action: 'export',   entity: 'Fleet utilization report exported' },
-  { id: 'log-014', timestamp: '2026-03-03T11:03:12', adminId: 'ADM-017', action: 'override', entity: 'Driver rating override fl-031 → 4.2★' },
-  { id: 'log-015', timestamp: '2026-03-03T11:18:44', adminId: 'ADM-041', action: 'suspend',  entity: 'Driver fl-022 — Manish Kulkarni' },
-  { id: 'log-016', timestamp: '2026-03-03T11:27:09', adminId: 'ADM-009', action: 'config',   entity: 'Peak pricing window → 08:00–10:30' },
-  { id: 'log-017', timestamp: '2026-03-03T11:35:55', adminId: 'ADM-041', action: 'login',    entity: 'Session re-authenticated (token refresh)' },
-  { id: 'log-018', timestamp: '2026-03-03T11:48:20', adminId: 'ADM-017', action: 'cancel',   entity: 'Trip TRP-Ε-005 force-cancelled (passenger no-show)' },
-  { id: 'log-019', timestamp: '2026-03-03T12:02:33', adminId: 'ADM-041', action: 'override', entity: 'Commission rate override → 18% (fl-010)' },
-  { id: 'log-020', timestamp: '2026-03-03T12:15:07', adminId: 'ADM-009', action: 'export',   entity: 'Driver compliance audit (Q1) exported' },
-];
 
 const ACTION_LABELS = {
   login:    'Login',
+  logout:   'Logout',
   suspend:  'Suspend',
+  approve:  'Approve',
+  reject:   'Reject',
   config:   'Config',
   override: 'Override',
   export:   'Export',
   cancel:   'Cancel',
+  broadcast: 'Broadcast',
 };
 
-const FILTER_OPTIONS = ['all', 'login', 'suspend', 'config', 'override', 'export', 'cancel'];
+const ACTION_COLORS = {
+  login:    'aal__action--login',
+  logout:   'aal__action--logout',
+  suspend:  'aal__action--suspend',
+  approve:  'aal__action--approve',
+  reject:   'aal__action--reject',
+  config:   'aal__action--config',
+  override: 'aal__action--override',
+  export:   'aal__action--export',
+  cancel:   'aal__action--cancel',
+  broadcast: 'aal__action--broadcast',
+};
 
-/** Format ISO timestamp to compact display: HH:MM:SS · DD MMM */
+const FILTER_OPTIONS = ['all', 'login', 'config', 'suspend', 'override', 'export', 'cancel', 'broadcast'];
+
 function fmtTimestamp(iso) {
   const d = new Date(iso);
   const time = d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
@@ -51,24 +45,100 @@ function fmtTimestamp(iso) {
   return `${time} · ${date}`;
 }
 
+function getAdminDisplay(log) {
+  if (log.adminId && typeof log.adminId === 'object') {
+    return log.adminId.name || log.adminId.email || 'Unknown';
+  }
+  return 'Admin';
+}
+
+function getActionLabel(action) {
+  return ACTION_LABELS[action] || action?.charAt(0).toUpperCase() + action?.slice(1) || 'Action';
+}
+
+function getActionClass(action) {
+  return ACTION_COLORS[action] || 'aal__action--default';
+}
+
+function getEntityDescription(log) {
+  const details = log.details;
+  if (!details) return '—';
+
+  if (details.description) return details.description;
+  if (details.type === 'surge_update') {
+    return `Surge → ${details.multiplier?.toFixed(1)}× ${details.active ? '(active)' : '(inactive)'}`;
+  }
+  if (details.type === 'complaint_status_update') {
+    return `Complaint ${details.ticketId}: ${details.previousStatus} → ${details.newStatus}`;
+  }
+  if (details.type === 'surge_delete') {
+    return `Surge deleted (was ${details.previousMultiplier}×)`;
+  }
+  if (log.entityType === 'Driver' && log.action === 'approve') {
+    return 'Driver application approved';
+  }
+  if (log.entityType === 'Driver' && log.action === 'reject') {
+    return 'Driver application rejected';
+  }
+  if (log.entityType === 'Driver' && log.action === 'suspend') {
+    return 'Driver account suspended';
+  }
+
+  return `${log.action} on ${log.entityType || 'unknown'}`;
+}
 
 export default function AdminActivityLog() {
   const [activeFilter, setActiveFilter] = useState('all');
+  const [logs, setLogs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const fetchLogs = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await getAuditLogs();
+      setLogs(data.logs || []);
+    } catch (err) {
+      setError(err.message || 'Failed to load audit logs');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchLogs();
+  }, [fetchLogs]);
 
   const filtered = useMemo(() => {
-    if (activeFilter === 'all') return ACTIVITY_LOG;
-    return ACTIVITY_LOG.filter(e => e.action === activeFilter);
-  }, [activeFilter]);
+    if (activeFilter === 'all') return logs;
+    return logs.filter(e => e.action === activeFilter);
+  }, [logs, activeFilter]);
+
+  const actionCounts = useMemo(() => {
+    const counts = { all: logs.length };
+    FILTER_OPTIONS.slice(1).forEach(action => {
+      counts[action] = logs.filter(e => e.action === action).length;
+    });
+    return counts;
+  }, [logs]);
 
   return (
     <section className="aal" role="region" aria-label="Admin activity log">
       {/* ── Header ─────────────────────────────────── */}
       <div className="aal__header">
-        <span className="aal__pip" aria-hidden="true" />
-        <span className="aal__title">Activity Log</span>
-        <span className="aal__count" aria-label={`${filtered.length} entries`}>
-          {filtered.length}
-        </span>
+        <div className="aal__header-left">
+          <span className="aal__pip" aria-hidden="true" />
+          <span className="aal__title">Activity Log</span>
+        </div>
+        <button
+          className="aal__refresh-btn"
+          onClick={fetchLogs}
+          disabled={loading}
+          aria-label="Refresh logs"
+        >
+          <RefreshCw size={14} className={loading ? 'aal__spinner' : ''} />
+        </button>
       </div>
 
       {/* ── Filter bar ─────────────────────────────── */}
@@ -80,7 +150,8 @@ export default function AdminActivityLog() {
             aria-pressed={activeFilter === f}
             onClick={() => setActiveFilter(f)}
           >
-            {f === 'all' ? 'All' : ACTION_LABELS[f]}
+            {f === 'all' ? 'All' : ACTION_LABELS[f] || f}
+            <span className="aal__filter-count">{actionCounts[f] || 0}</span>
           </button>
         ))}
       </div>
@@ -95,20 +166,45 @@ export default function AdminActivityLog() {
 
       {/* ── Scrollable rows ────────────────────────── */}
       <div className="aal__body" role="list" aria-label="Log entries">
-        {filtered.length === 0 && (
+        {loading && logs.length === 0 && (
+          <div className="aal__loading">
+            <Loader size={20} className="aal__loading-spinner" />
+            <span>Loading audit logs...</span>
+          </div>
+        )}
+
+        {error && (
+          <div className="aal__error">
+            <span>{error}</span>
+            <button onClick={fetchLogs} className="aal__retry-btn">Retry</button>
+          </div>
+        )}
+
+        {!loading && filtered.length === 0 && (
           <div className="aal__empty">No entries match the current filter</div>
         )}
 
-        {filtered.map(entry => (
-          <div className="aal__row" key={entry.id} role="listitem">
-            <span className="aal__ts">{fmtTimestamp(entry.timestamp)}</span>
-            <span className="aal__admin-id">{entry.adminId}</span>
-            <span className={`aal__action aal__action--${entry.action}`}>
-              {ACTION_LABELS[entry.action]}
+        {filtered.map((entry, idx) => (
+          <div className="aal__row" key={entry._id || idx} role="listitem">
+            <span className="aal__ts">{fmtTimestamp(entry.createdAt)}</span>
+            <span className="aal__admin-id" title={entry.adminId?.email}>
+              {getAdminDisplay(entry)}
             </span>
-            <span className="aal__entity" title={entry.entity}>{entry.entity}</span>
+            <span className={`aal__action ${getActionClass(entry.action)}`}>
+              {getActionLabel(entry.action)}
+            </span>
+            <span className="aal__entity" title={getEntityDescription(entry)}>
+              {getEntityDescription(entry)}
+            </span>
           </div>
         ))}
+      </div>
+
+      {/* ── Footer ─────────────────────────────── */}
+      <div className="aal__footer">
+        <span className="aal__footer-text">
+          Showing {filtered.length} of {logs.length} entries
+        </span>
       </div>
     </section>
   );

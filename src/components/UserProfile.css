@@ -777,3 +777,189 @@
     0 4px 16px rgba(200, 191, 176, 0.15),
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   Active Ride Card — Highlighted for pending/active rides
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+.active-ride-card {
+  background: rgba(10, 10, 10, 0.85);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(200, 191, 176, 0.15);
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 16px;
+  position: relative;
+  overflow: hidden;
+}
+
+.active-ride-card--pending {
+  border-color: rgba(200, 191, 176, 0.25);
+  animation: pulse-border 2s ease-in-out infinite;
+}
+
+@keyframes pulse-border {
+  0%, 100% { border-color: rgba(200, 191, 176, 0.25); }
+  50% { border-color: rgba(200, 191, 176, 0.45); }
+}
+
+.active-ride-card__status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.active-ride-card__status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #4ADE80;
+  box-shadow: 0 0 10px rgba(74, 222, 128, 0.6);
+  animation: pulse-glow 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse-glow {
+  0%, 100% { opacity: 1; box-shadow: 0 0 8px rgba(74, 222, 128, 0.5); }
+  50% { opacity: 0.8; box-shadow: 0 0 16px rgba(74, 222, 128, 0.8); }
+}
+
+.active-ride-card__status-text {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: rgba(74, 222, 128, 0.9);
+  text-transform: uppercase;
+}
+
+.active-ride-card__route {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-bottom: 16px;
+}
+
+.active-ride-card__route-point {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.active-ride-card__route-marker {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-top: 4px;
+  flex-shrink: 0;
+}
+
+.active-ride-card__route-marker--pickup {
+  background: rgba(74, 222, 128, 0.8);
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.4);
+}
+
+.active-ride-card__route-marker--drop {
+  background: rgba(200, 191, 176, 0.6);
+}
+
+.active-ride-card__route-details {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.active-ride-card__route-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.6rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: rgba(200, 191, 176, 0.4);
+  text-transform: uppercase;
+}
+
+.active-ride-card__route-addr {
+  font-family: 'Geometric', sans-serif;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: rgba(200, 191, 176, 0.9);
+  line-height: 1.4;
+}
+
+.active-ride-card__route-line {
+  width: 2px;
+  height: 20px;
+  background: linear-gradient(
+    to bottom,
+    rgba(74, 222, 128, 0.6),
+    rgba(200, 191, 176, 0.3)
+  );
+  margin-left: 5px;
+  border-radius: 1px;
+}
+
+.active-ride-card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-top: 1px solid rgba(200, 191, 176, 0.1);
+  border-bottom: 1px solid rgba(200, 191, 176, 0.1);
+  margin-bottom: 16px;
+}
+
+.active-ride-card__tier {
+  font-family: 'Geometric', sans-serif;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: rgba(200, 191, 176, 0.6);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.active-ride-card__fare {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1rem;
+  font-weight: 600;
+  color: rgba(200, 191, 176, 1);
+}
+
+.active-ride-card__cancel-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 20px;
+  border-radius: 10px;
+  border: 1px solid rgba(200, 191, 176, 0.2);
+  background: rgba(200, 191, 176, 0.06);
+  color: rgba(200, 191, 176, 0.7);
+  font-family: 'Geometric', sans-serif;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.active-ride-card__cancel-btn:hover:not(:disabled) {
+  background: rgba(255, 100, 80, 0.12);
+  border-color: rgba(255, 100, 80, 0.3);
+  color: rgba(255, 140, 120, 0.95);
+}
+
+.active-ride-card__cancel-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.active-ride-card__cancel-spinner {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}

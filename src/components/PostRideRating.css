@@ -1,0 +1,323 @@
+/* ═══════════════════════════════════════════════════════════════════════════════
+ *  PostRideRating.css — Smoked Glass Post-Ride Rating Screen
+ *
+ *  Aesthetic: Vantablack base, Smoked Glass modal, Champagne star icons
+ *  Typography: JetBrains Mono for data, Serif for driver name, Sans-serif for UI
+ * ═══════════════════════════════════════════════════════════════════════════════ */
+
+.prr-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 998;
+  background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(8px);
+}
+
+.prr {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 999;
+  width: min(440px, 92vw);
+  max-height: 92vh;
+  overflow-y: auto;
+
+  /* Smoked Glass */
+  background: rgba(10, 10, 10, 0.92);
+  backdrop-filter: blur(32px);
+  -webkit-backdrop-filter: blur(32px);
+  border: 1px solid rgba(200, 191, 176, 0.12);
+  border-radius: 20px;
+  padding: 32px 28px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 20px;
+
+  box-shadow:
+    0 0 0 1px rgba(200, 191, 176, 0.04),
+    0 32px 100px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.prr__badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: rgba(200, 191, 176, 0.06);
+  border: 1px solid rgba(200, 191, 176, 0.1);
+}
+
+.prr__title {
+  font-family: 'Geometric', 'DM Sans', -apple-system, sans-serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: rgba(200, 191, 176, 1);
+  margin: 0;
+  letter-spacing: 0.02em;
+}
+
+.prr__subtitle {
+  font-family: 'Geometric', 'DM Sans', -apple-system, sans-serif;
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: rgba(200, 191, 176, 0.6);
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* Driver info card */
+.prr__driver-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 16px;
+  background: rgba(200, 191, 176, 0.04);
+  border: 1px solid rgba(200, 191, 176, 0.1);
+  border-radius: 14px;
+}
+
+.prr__driver-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(200, 191, 176, 0.2), rgba(200, 191, 176, 0.08));
+  border: 1px solid rgba(200, 191, 176, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Georgia', 'Times New Roman', serif;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: rgba(200, 191, 176, 0.9);
+  flex-shrink: 0;
+}
+
+.prr__driver-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  min-width: 0;
+}
+
+.prr__driver-name {
+  font-family: 'Georgia', 'Times New Roman', serif;
+  font-size: 1rem;
+  font-weight: 600;
+  color: rgba(200, 191, 176, 0.95);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.prr__driver-vehicle {
+  font-family: 'JetBrains Mono', 'SF Mono', monospace;
+  font-size: 0.75rem;
+  color: rgba(200, 191, 176, 0.5);
+}
+
+.prr__driver-plate {
+  font-family: 'JetBrains Mono', 'SF Mono', monospace;
+  font-size: 0.7rem;
+  color: rgba(200, 191, 176, 0.35);
+  letter-spacing: 0.08em;
+}
+
+/* Fare */
+.prr__fare {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  background: rgba(200, 191, 176, 0.06);
+  border: 1px solid rgba(200, 191, 176, 0.12);
+  border-radius: 12px;
+}
+
+.prr__fare-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: rgba(200, 191, 176, 0.4);
+}
+
+.prr__fare-value {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: rgba(200, 191, 176, 1);
+  letter-spacing: -0.02em;
+}
+
+/* Star rating */
+.prr__rating-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.prr-stars {
+  display: flex;
+  gap: 8px;
+}
+
+.prr-star-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: rgba(200, 191, 176, 0.25);
+  padding: 4px;
+  transition: color 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.prr-star-btn--active {
+  color: #C9A96E;
+}
+
+.prr-star-btn:hover:not(:disabled) {
+  color: rgba(200, 191, 176, 0.6);
+}
+
+.prr-star-btn--active:hover {
+  color: #D4B87A;
+}
+
+.prr-star-btn:disabled {
+  cursor: default;
+}
+
+.prr__rating-text {
+  font-family: 'Geometric', 'DM Sans', -apple-system, sans-serif;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: rgba(200, 191, 176, 0.7);
+  letter-spacing: 0.02em;
+}
+
+/* Comment section */
+.prr__comment-section {
+  width: 100%;
+  position: relative;
+}
+
+.prr__comment-input {
+  width: 100%;
+  padding: 14px 16px;
+  background: rgba(200, 191, 176, 0.04);
+  border: 1px solid rgba(200, 191, 176, 0.12);
+  border-radius: 12px;
+  color: rgba(200, 191, 176, 0.9);
+  font-family: 'Geometric', 'DM Sans', -apple-system, sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  resize: none;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  box-sizing: border-box;
+}
+
+.prr__comment-input::placeholder {
+  color: rgba(200, 191, 176, 0.3);
+}
+
+.prr__comment-input:focus {
+  border-color: rgba(200, 191, 176, 0.35);
+  box-shadow: 0 0 0 3px rgba(200, 191, 176, 0.06);
+}
+
+.prr__comment-counter {
+  position: absolute;
+  bottom: 10px;
+  right: 14px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  color: rgba(200, 191, 176, 0.3);
+}
+
+/* Actions */
+.prr__actions {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.prr__btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 20px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  font-family: 'Geometric', 'DM Sans', -apple-system, sans-serif;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.prr__btn--skip {
+  background: rgba(200, 191, 176, 0.06);
+  border-color: rgba(200, 191, 176, 0.15);
+  color: rgba(200, 191, 176, 0.6);
+}
+
+.prr__btn--skip:hover:not(:disabled) {
+  background: rgba(200, 191, 176, 0.1);
+  border-color: rgba(200, 191, 176, 0.25);
+  color: rgba(200, 191, 176, 0.8);
+}
+
+.prr__btn--submit {
+  background: linear-gradient(
+    135deg,
+    rgba(200, 191, 176, 0.15) 0%,
+    rgba(200, 191, 176, 0.08) 100%
+  );
+  border-color: rgba(200, 191, 176, 0.3);
+  color: rgba(200, 191, 176, 1);
+}
+
+.prr__btn--submit:hover:not(:disabled) {
+  background: linear-gradient(
+    135deg,
+    rgba(200, 191, 176, 0.2) 0%,
+    rgba(200, 191, 176, 0.12) 100%
+  );
+  border-color: rgba(200, 191, 176, 0.45);
+}
+
+.prr__btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.prr__spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(200, 191, 176, 0.3);
+  border-top-color: rgba(200, 191, 176, 0.9);
+  border-radius: 50%;
+  animation: prr-spin 0.8s linear infinite;
+}
+
+@keyframes prr-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}

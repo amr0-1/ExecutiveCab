@@ -31,6 +31,7 @@ const driverRoutes = require('./routes/driverRoutes');
 const chatRoutes = require('./routes/chatRoutes');
 const ratingRoutes = require('./routes/ratingRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
+const complaintRoutes = require('./routes/complaintRoutes');
 
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
@@ -40,6 +41,7 @@ app.use('/api/driver', driverRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/ratings', ratingRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/complaints', complaintRoutes);
 
 // HTTP server + Socket.IO
 const server = http.createServer(app);
@@ -62,6 +64,10 @@ const LOCATION_THROTTLE_MS = 3000; // 3-second throttle
 // ─── Passenger radar cache (10s TTL per socket) ──────────────────────────────
 const passengerRadarCache = new Map();
 const RADAR_CACHE_TTL_MS = 10000;
+
+// ─── Driver disconnect grace period (HMR tolerance) ──────────────────────────
+const DISCONNECT_GRACE_PERIOD_MS = 12000; // 12 seconds reconnection window
+const driverDisconnectTimers = new Map();
 
 // ─── Socket.IO JWT Authentication Middleware ─────────────────────────────────
 io.use(async (socket, next) => {
@@ -98,6 +104,14 @@ io.use(async (socket, next) => {
 // ─── Socket.IO Connection Handler ────────────────────────────────────────────
 io.on("connection", async (socket) => {
   console.log(`[socket] Connected: ${socket.id} (User: ${socket.user?.name || 'Unknown'}, Role: ${socket.user?.role})`);
+
+  // ── Clear any pending disconnect timer (HMR/reconnect tolerance) ─────────────
+  if (socket.user?.role === 'driver' && driverDisconnectTimers.has(socket.userId)) {
+    const timerId = driverDisconnectTimers.get(socket.userId);
+    clearTimeout(timerId);
+    driverDisconnectTimers.delete(socket.userId);
+    console.log(`[socket] Driver ${socket.user.name} reconnected within grace period — disconnect timer cleared`);
+  }
 
   // ── Join user-specific room for targeted events ────────────────────────────
   socket.join(`user:${socket.userId}`);
@@ -275,7 +289,7 @@ io.on("connection", async (socket) => {
     }
   });
 
-  // ── Disconnect handler ─────────────────────────────────────────────────────
+  // ── Disconnect handler (with grace period for HMR/reconnect) ────────────────
   socket.on("disconnect", async () => {
     console.log(`[socket] Disconnected: ${socket.id} (User: ${socket.user?.name || 'Unknown'})`);
 
@@ -285,31 +299,46 @@ io.on("connection", async (socket) => {
     // Clean up radar cache for passengers
     passengerRadarCache.delete(socket.userId);
 
-    // ── Driver disconnect: mark offline + notify admins ───────────────────────
+    // ── Driver disconnect: start grace period timer ───────────────────────────
     if (socket.user?.role === 'driver') {
-      try {
-        await User.findByIdAndUpdate(socket.userId, {
-          $set: {
-            'driver_profile.is_online': false,
-            // is_available stays unchanged so active rides aren't disrupted
-          },
-          current_location: null,
-        });
+      const driverId = socket.userId;
+      const driverName = socket.user.name;
 
-        // Notify admins of driver going offline
-        io.to('admins').emit('fleet:sync', {
-          type: 'status',
-          driverId: socket.userId,
-          name: socket.user.name,
-          isOnline: false,
-          isAvailable: false,
-          timestamp: Date.now(),
-        });
-
-        console.log(`[socket] Driver ${socket.user.name} marked offline on disconnect`);
-      } catch (err) {
-        console.error('[socket] Driver disconnect cleanup failed:', err.message);
+      // Clear any existing timer first
+      if (driverDisconnectTimers.has(driverId)) {
+        clearTimeout(driverDisconnectTimers.get(driverId));
       }
+
+      // Set a grace period timer before marking offline
+      const timerId = setTimeout(async () => {
+        console.log(`[socket] Grace period expired for driver ${driverName} — marking offline`);
+        driverDisconnectTimers.delete(driverId);
+
+        try {
+          await User.findByIdAndUpdate(driverId, {
+            $set: {
+              'driver_profile.is_online': false,
+            },
+            current_location: null,
+          });
+
+          io.to('admins').emit('fleet:sync', {
+            type: 'status',
+            driverId,
+            name: driverName,
+            isOnline: false,
+            isAvailable: false,
+            timestamp: Date.now(),
+          });
+
+          console.log(`[socket] Driver ${driverName} marked offline after grace period`);
+        } catch (err) {
+          console.error('[socket] Grace period offline update failed:', err.message);
+        }
+      }, DISCONNECT_GRACE_PERIOD_MS);
+
+      driverDisconnectTimers.set(driverId, timerId);
+      console.log(`[socket] Driver ${driverName} disconnect timer started (${DISCONNECT_GRACE_PERIOD_MS}ms grace period)`);
     }
   });
 });

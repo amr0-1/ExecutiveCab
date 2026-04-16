@@ -15,7 +15,7 @@
 import { io } from 'socket.io-client';
 
 const TOKEN_KEY = 'executive_token';
-const SERVER_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
+const SERVER_URL = import.meta.env.VITE_SOCKET_URL || undefined;
 
 // ─── Connection state ────────────────────────────────────────────────────────
 let socket = null;
@@ -209,13 +209,39 @@ const socketService = {
   /**
    * Listen for the ride:matched event — triggered when a driver accepts.
    *
-   * @param {(data: { rideId, driver, status }) => void} callback
+   * @param {(data: { rideId, driver, status, eta }) => void} callback
    * @returns {() => void} Unsubscribe function
    */
   onRideMatched(callback) {
     if (!socket) return () => {};
     socket.on('ride:matched', callback);
     return () => socket?.off('ride:matched', callback);
+  },
+
+  /**
+   * Listen for ride timeout warning — no drivers available after 60s.
+   * Frontend should show a confirmation modal with countdown.
+   *
+   * @param {(data: { rideId, message, expiresAt }) => void} callback
+   * @returns {() => void} Unsubscribe function
+   */
+  onRideTimeoutWarning(callback) {
+    if (!socket) return () => {};
+    socket.on('ride:timeout-warning', callback);
+    return () => socket?.off('ride:timeout-warning', callback);
+  },
+
+  /**
+   * Listen for auto-canceled ride — timeout expired or user cancelled.
+   * Frontend should clear state and return to Discovery phase.
+   *
+   * @param {(data: { rideId, reason, cancelledBy }) => void} callback
+   * @returns {() => void} Unsubscribe function
+   */
+  onRideAutoCanceled(callback) {
+    if (!socket) return () => {};
+    socket.on('ride:auto-canceled', callback);
+    return () => socket?.off('ride:auto-canceled', callback);
   },
 
   // ── Chat Messages ─────────────────────────────────────────────────────────

@@ -3,8 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import './MatchingOverlay.css';
 import socketService from '../services/socketService';
 import { rideActions } from '../store/useRideStore';
+import TimeoutWarningModal from './TimeoutWarningModal';
 
-// ─── Framer presets — cinematic + heavy spring ────────────────────────────────
 const CINEMATIC_FADE = {
   initial: { opacity: 0, y: 10 },
   animate: { opacity: 1, y: 0 },
@@ -12,10 +12,8 @@ const CINEMATIC_FADE = {
   transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] },
 };
 const SPRING_HEAVY = { type: 'spring', damping: 25, stiffness: 120, mass: 1.2 };
+const MATCH_TIMEOUT_MS = 60000;
 
-const MATCH_TIMEOUT_MS = 60000; // 60 seconds max wait
-
-// ─── Skeleton screen ──────────────────────────────────────────────────────────
 function DriverSkeleton() {
   return (
     <div className="driver-skeleton" aria-label="Finding your driver…" aria-busy="true">
@@ -32,14 +30,12 @@ function DriverSkeleton() {
         <div className="skeleton-block skeleton-meta skeleton-meta--long" />
       </div>
       <div className="skeleton-block skeleton-cta" />
-      {/* The shimmer sweep is applied via ::after on .driver-skeleton */}
     </div>
   );
 }
 
-// ─── Star rating display ──────────────────────────────────────────────────────
 function StarRating({ value }) {
-  const stars = Math.round(value * 2) / 2; // nearest 0.5
+  const stars = Math.round(value * 2) / 2;
   return (
     <span className="star-rating" aria-label={`Rated ${value} out of 5`}>
       {[1,2,3,4,5].map((s) => (
@@ -54,31 +50,28 @@ function StarRating({ value }) {
   );
 }
 
-// ─── Revealed driver card ─────────────────────────────────────────────────────
-function DriverCard({ driver, tier, onCancel }) {
-  const initials = (driver.name || 'D')
+function DriverCard({ driver, onCancel }) {
+  const initials = (driver?.name || 'D')
     .split(' ')
     .slice(0, 2)
     .map((w) => w[0])
     .join('');
-  const vehicle = driver.vehicle || {};
-  const vehicleName = vehicle.make && vehicle.model
+  const vehicle = driver?.vehicle || {};
+  const vehicleName = vehicle?.make && vehicle?.model
     ? `${vehicle.make} ${vehicle.model}`
-    : vehicle.model || 'Executive Vehicle';
-  const plate = vehicle.license_plate || '—';
-  const rating = driver.rating ?? 5.0;
-  const trips = driver.totalTrips ?? 0;
+    : (vehicle?.model || 'Vehicle');
+  const plate = vehicle?.license_plate || '—';
+  const rating = driver?.rating ?? driver?.driver_profile?.average_rating ?? 5.0;
+  const trips = driver?.totalTrips ?? driver?.driver_profile?.total_trips ?? 0;
 
   return (
-    <div className="driver-card" role="region" aria-label={`Matched driver: ${driver.name}`}>
-
-      {/* ── Avatar + identity ────────────────────────────────────────────── */}
+    <div className="driver-card" role="region" aria-label={`Matched driver: ${driver?.name || 'Driver'}`}>
       <div className="driver-card__header">
         <div className="driver-card__avatar" aria-hidden="true">
-          {driver.profilePhoto ? (
+          {driver?.profilePhoto ? (
             <img
               src={driver.profilePhoto}
-              alt={driver.name}
+              alt={driver?.name || 'Driver'}
               style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }}
             />
           ) : (
@@ -87,7 +80,7 @@ function DriverCard({ driver, tier, onCancel }) {
           <span className="driver-card__avatar-online" aria-hidden="true" />
         </div>
         <div className="driver-card__identity">
-          <h2 className="driver-card__name">{driver.name}</h2>
+          <h2 className="driver-card__name">{driver?.name || 'Driver'}</h2>
           <StarRating value={rating} />
           <span className="driver-card__trips">{trips.toLocaleString()} trips</span>
         </div>
@@ -95,33 +88,22 @@ function DriverCard({ driver, tier, onCancel }) {
 
       <div className="driver-card__divider" aria-hidden="true" />
 
-      {/* ── Vehicle details ───────────────────────────────────────────────── */}
       <div className="driver-card__vehicle-row">
         <div className="driver-card__vehicle-info">
           <span className="driver-card__vehicle-name" style={{ fontFamily: "'JetBrains Mono', monospace" }}>{vehicleName}</span>
           <span className="driver-card__plate" style={{ fontFamily: "'JetBrains Mono', monospace" }}>{plate}</span>
         </div>
-        <div className="driver-card__tier-badge" aria-label={`Tier: ${tier?.label ?? 'Executive'}`}>
-          {tier?.label ?? 'EXECUTIVE'}
-        </div>
       </div>
 
       <div className="driver-card__divider" aria-hidden="true" />
 
-      {/* ── ETA row ───────────────────────────────────────────────────────── */}
       <div className="driver-card__eta-row">
         <div className="driver-card__eta-item">
           <span className="driver-card__eta-value">~5</span>
           <span className="driver-card__eta-label">min away</span>
         </div>
-        <div className="driver-card__eta-divider" aria-hidden="true" />
-        <div className="driver-card__eta-item">
-          <span className="driver-card__eta-value">₹{tier?.basePrice ?? 280}</span>
-          <span className="driver-card__eta-label">confirmed fare</span>
-        </div>
       </div>
 
-      {/* ── Cancel CTA ───────────────────────────────────────────────────── */}
       <motion.button
         className="driver-card__cancel-btn"
         onClick={onCancel}
@@ -133,66 +115,105 @@ function DriverCard({ driver, tier, onCancel }) {
       >
         Cancel Ride
       </motion.button>
-
     </div>
   );
 }
 
-// ─── Public component ─────────────────────────────────────────────────────────
-// Props:
-//   tier             {object}       the confirmed vehicle tier (from RideCarousel)
-//   rideId           {string}       the ride _id to listen for match events
-//   onCancel         {() => void}   called when the user cancels
-//   onDriverMatched  {(driver) => void}  called when driver accepts → phase 'active'
-export default function MatchingOverlay({ tier, rideId, onCancel, onDriverMatched }) {
-  const [phase, setPhase] = useState('searching'); // 'searching' | 'revealing' | 'matched' | 'timeout'
+export default function MatchingOverlay({ rideId, onCancel, onDriverMatched }) {
+  const [phase, setPhase] = useState('searching');
   const [driver, setDriver] = useState(null);
+  const [timeoutWarning, setTimeoutWarning] = useState({ visible: false, expiresAt: null });
 
   useEffect(() => {
-    // ── Listen for real ride:matched event ────────────────────────────────
+    let isActive = true;
+
     const unsubMatch = socketService.onRideMatched((data) => {
-      // Accept matched event if it matches our ride (or any if rideId is missing)
+      if (!isActive) return;
       if (rideId && data.rideId !== rideId) return;
 
-      setDriver(data.driver);
-      
-      // HYDRATE GLOBAL STORE
-      rideActions.setActiveRide({ ...data.ride, driver: data.driver });
-      
+      const safeDriver = data?.driver || {};
+      const safeVehicle = safeDriver?.vehicle || {};
+      const safeProfile = safeDriver?.driver_profile || {};
+
+      setDriver({
+        id: safeDriver?._id || safeDriver?.id || null,
+        name: safeDriver?.name || 'Driver',
+        surname: safeDriver?.surname || '',
+        phone: safeDriver?.phone || '',
+        profilePhoto: safeDriver?.profilePhoto || null,
+        rating: typeof safeDriver?.rating === 'number' ? safeDriver.rating
+          : typeof safeProfile?.average_rating === 'number' ? safeProfile.average_rating
+          : 5.0,
+        totalTrips: safeDriver?.totalTrips ?? safeProfile?.total_trips ?? 0,
+        vehicle: {
+          make: safeVehicle?.make || '',
+          model: safeVehicle?.model || '',
+          license_plate: safeVehicle?.license_plate || '—',
+        },
+      });
+
+      rideActions.setActiveRide({
+        ...(data?.ride || {}),
+        driver: safeDriver?._id || safeDriver?.id,
+      });
+      rideActions.setMatchedDriver(data);
+
       setPhase('revealing');
 
-      // Brief reveal window before the spring-snap card settles
       const settleTimer = setTimeout(() => {
+        if (!isActive) return;
         setPhase('matched');
-        // 2 s after card settles, automatically advance to active ride phase
         if (onDriverMatched) {
-          const activeTimer = setTimeout(() => onDriverMatched(data.driver), 2000);
-          return () => clearTimeout(activeTimer);
+          setTimeout(() => {
+            if (isActive && onDriverMatched) onDriverMatched(data.driver);
+          }, 2000);
         }
       }, 80);
       return () => clearTimeout(settleTimer);
     });
 
-    // ── Also connect to ride room if we have a rideId ──────────────────────
-    if (rideId) {
-      socketService.joinRide(rideId);
-    }
+    const unsubTimeoutWarning = socketService.onRideTimeoutWarning((data) => {
+      if (!isActive) return;
+      if (rideId && data.rideId !== rideId) return;
+      setTimeoutWarning({
+        visible: true,
+        expiresAt: data?.expiresAt || (Date.now() + 60000),
+      });
+    });
 
-    // ── Timeout fallback — no match within 60s ────────────────────────────
+    const unsubAutoCanceled = socketService.onRideAutoCanceled((data) => {
+      if (!isActive) return;
+      if (rideId && data.rideId !== rideId) return;
+      setTimeoutWarning({ visible: false, expiresAt: null });
+      rideActions.clearMatchedDriver();
+      if (onCancel) onCancel();
+    });
+
+    if (rideId) socketService.joinRide(rideId);
+
     const timeoutId = setTimeout(() => {
-      if (phase === 'searching') {
-        setPhase('timeout');
-      }
+      if (isActive && phase === 'searching') setPhase('timeout');
     }, MATCH_TIMEOUT_MS);
 
     return () => {
+      isActive = false;
       unsubMatch();
+      unsubTimeoutWarning();
+      unsubAutoCanceled();
       clearTimeout(timeoutId);
-      if (rideId) {
-        socketService.leaveRide(rideId);
-      }
+      if (rideId) socketService.leaveRide(rideId);
     };
-  }, [rideId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rideId, phase, onCancel, onDriverMatched]);
+
+  const handleKeepSearching = () => {
+    setTimeoutWarning({ visible: false, expiresAt: null });
+    setPhase('searching');
+  };
+
+  const handleTimeoutCancel = () => {
+    setTimeoutWarning({ visible: false, expiresAt: null });
+    if (onCancel) onCancel();
+  };
 
   return (
     <motion.div
@@ -202,8 +223,6 @@ export default function MatchingOverlay({ tier, rideId, onCancel, onDriverMatche
       aria-label="Matching you with a driver"
       {...CINEMATIC_FADE}
     >
-
-      {/* ── Pure-black backdrop ──────────────────────────────────────────── */}
       <motion.div
         className="matching-overlay__backdrop"
         aria-hidden="true"
@@ -213,9 +232,7 @@ export default function MatchingOverlay({ tier, rideId, onCancel, onDriverMatche
         transition={{ duration: 0.4 }}
       />
 
-      {/* ── Content well ─────────────────────────────────────────────────── */}
       <div className="matching-overlay__well">
-
         <AnimatePresence mode="wait">
           {phase === 'searching' && (
             <motion.div
@@ -255,13 +272,7 @@ export default function MatchingOverlay({ tier, rideId, onCancel, onDriverMatche
               <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', marginTop: '20px' }}>
                 <motion.button
                   className="driver-card__cancel-btn"
-                  onClick={() => {
-                    setPhase('searching');
-                    // Reset timeout
-                    setTimeout(() => {
-                      if (phase === 'searching') setPhase('timeout');
-                    }, MATCH_TIMEOUT_MS);
-                  }}
+                  onClick={() => setPhase('searching')}
                   type="button"
                   style={{ flex: 'none', width: 'auto', padding: '10px 24px' }}
                   whileHover={{ scale: 1.02 }}
@@ -293,12 +304,18 @@ export default function MatchingOverlay({ tier, rideId, onCancel, onDriverMatche
               animate={{ y: 0, opacity: 1 }}
               transition={SPRING_HEAVY}
             >
-              <DriverCard driver={driver} tier={tier} onCancel={onCancel} />
+              <DriverCard driver={driver} onCancel={onCancel} />
             </motion.div>
           )}
         </AnimatePresence>
-
       </div>
+
+      <TimeoutWarningModal
+        visible={timeoutWarning.visible}
+        expiresAt={timeoutWarning.expiresAt}
+        onKeepSearching={handleKeepSearching}
+        onCancel={handleTimeoutCancel}
+      />
     </motion.div>
   );
 }

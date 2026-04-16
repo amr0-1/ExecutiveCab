@@ -37,19 +37,60 @@ export default function DriverDashboard() {
   const [isOnline, setIsOnline] = useState(false);
   const [activeTab, setActiveTab] = useState('home');
   const [stats, setStats] = useState(null);
-  const [statsLoading, setStatsLoading] = useState(false);
   const watchIdRef = useRef(null);
   const previousCoordsRef = useRef(null);
   const [driverLocation, setDriverLocation] = useState(null);
+  const [toggleError, setToggleError] = useState(null);
 
   // ── Active ride state ──────────────────────────────────────────────────────
   const [activeRide, setActiveRide] = useState(null);
   const [incomingRequest, setIncomingRequest] = useState(null);
   const [completedTrip, setCompletedTrip] = useState(null);
 
+  // ── Helper: push location with fallback ─────────────────────────────────────
+  const pushLocationWithFallback = useCallback(() => {
+    if (!navigator.geolocation) {
+      const fallbackCoords = [70.793228, 22.303894];
+      socketService.emitDriverLocation({
+        coordinates: fallbackCoords,
+        heading: 0,
+        rideId: activeRide?._id || undefined,
+        timestamp: Date.now(),
+      });
+      setDriverLocation(fallbackCoords);
+      previousCoordsRef.current = fallbackCoords;
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const coords = [position.coords.longitude, position.coords.latitude];
+        socketService.emitDriverLocation({
+          coordinates: coords,
+          heading: position.coords.heading ?? 0,
+          rideId: activeRide?._id || undefined,
+          timestamp: Date.now(),
+        });
+        setDriverLocation(coords);
+        previousCoordsRef.current = coords;
+      },
+      () => {
+        const fallbackCoords = [70.793228, 22.303894];
+        socketService.emitDriverLocation({
+          coordinates: fallbackCoords,
+          heading: 0,
+          rideId: activeRide?._id || undefined,
+          timestamp: Date.now(),
+        });
+        setDriverLocation(fallbackCoords);
+        previousCoordsRef.current = fallbackCoords;
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
+    );
+  }, [activeRide]);
+
   // ── Fetch driver stats from API ────────────────────────────────────────────
   const fetchStats = useCallback(async () => {
-    setStatsLoading(true);
     try {
       const res = await fetch('/api/driver/stats', { headers: authHeaders() });
       const json = await res.json();
@@ -65,8 +106,6 @@ export default function DriverDashboard() {
       }
     } catch (err) {
       console.error('[DriverDashboard] Failed to fetch stats:', err.message);
-    } finally {
-      setStatsLoading(false);
     }
   }, []);
 
@@ -163,8 +202,10 @@ export default function DriverDashboard() {
     const user = getUser();
     if (user) {
       socketService.connect();
-      fetchStats();
-      fetchActiveRide();
+      setTimeout(() => {
+        fetchStats();
+        fetchActiveRide();
+      }, 0);
     }
   }, [fetchStats, fetchActiveRide]);
 
@@ -173,15 +214,21 @@ export default function DriverDashboard() {
     const unsubRequest = socketService.onNewRideRequest((data) => {
       // Only show if no active ride
       if (!activeRide) {
+        // Safely extract passenger info with optional chaining
+        const passenger = data?.passenger || {};
         setIncomingRequest({
-          rideId: data.rideId,
-          passengerName: 'Passenger', // Will be populated after accept
-          passengerRating: 4.8,
-          pickup: data.pickup_address || 'Pickup Location',
-          dropoff: data.dropoff_address || 'Destination',
-          distance: `${((data.distance_meters || 0) / 1000).toFixed(1)} km`,
-          duration: `${data.estimated_duration_mins || 0} min`,
-          fare: data.estimatedFare || 0,
+          rideId: data?.rideId || null,
+          passengerName: passenger?.name || 'Guest',
+          passengerPhone: passenger?.phone || '',
+          passengerProfilePhoto: passenger?.profilePhoto || null,
+          pickup_address: data?.pickup_address || 'Pickup Location',
+          dropoff_address: data?.dropoff_address || 'Destination',
+          distance_meters: data?.distance_meters || 0,
+          estimated_duration_mins: data?.estimated_duration_mins || 0,
+          estimatedFare: data?.estimatedFare || 0,
+          tier: data?.tier || 'Economy',
+          pickup: data?.pickup || null,
+          dropoff: data?.dropoff || null,
         });
       }
     });
@@ -216,9 +263,30 @@ export default function DriverDashboard() {
     };
   }, []);
 
-  const handleToggleOnline = useCallback((next) => {
-    setIsOnline(next);
-  }, []);
+  const handleToggleOnline = useCallback(async (next) => {
+    try {
+      const res = await fetch('/api/driver/status', {
+        method: 'PATCH',
+        headers: authHeaders(),
+        body: JSON.stringify({ is_online: next }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        console.error('Failed to update online status:', data.message);
+        setToggleError(data.message || 'Failed to update status');
+        return;
+      }
+      setIsOnline(next);
+      setToggleError(null);
+
+      if (next) {
+        pushLocationWithFallback();
+      }
+    } catch (err) {
+      console.error('Network error updating status:', err);
+      setToggleError('Network error. Please try again.');
+    }
+  }, [pushLocationWithFallback]);
 
   // ── Geolocation broadcasting ───────────────────────────────────────────────
   useEffect(() => {
@@ -259,7 +327,10 @@ export default function DriverDashboard() {
 
     navigator.geolocation.getCurrentPosition(
       pushLocation,
-      () => {},
+      (error) => {
+        console.warn('[DriverDashboard] initial location failed, using fallback (Rajkot):', error.message);
+        pushLocation({ coords: { longitude: 70.793228, latitude: 22.303894, heading: 0 } });
+      },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 },
     );
 
@@ -330,6 +401,21 @@ export default function DriverDashboard() {
               transition={{ type: 'spring', ...HEAVY_SPRING }}
             >
               <TodayStatsWidget stats={displayStats} />
+
+              {toggleError && (
+                <div style={{
+                  marginTop: '12px',
+                  padding: '12px 16px',
+                  background: 'rgba(220, 53, 69, 0.1)',
+                  border: '1px solid rgba(220, 53, 69, 0.3)',
+                  borderRadius: '8px',
+                  color: '#dc3545',
+                  fontSize: '13px',
+                  fontFamily: "'Inter', sans-serif",
+                }}>
+                  {toggleError}
+                </div>
+              )}
 
               {/* Active ride status action button */}
               {nextAction && (

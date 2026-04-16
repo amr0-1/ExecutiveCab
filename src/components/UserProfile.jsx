@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
   User, MapPin, Clock, CreditCard, ChevronRight, Shield,
   Plus, Star, X, Car, ArrowLeft, Pencil, Phone, Mail, Save,
+  AlertTriangle, XCircle, Loader,
 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -389,6 +390,86 @@ function RideHistoryItem({ ride }) {
   );
 }
 
+/* ─── Active/Pending Ride Card ────────────────────────────────────────────── */
+function ActiveRideCard({ ride, onCancel, loading }) {
+  const rideId = ride?._id || ride?.id || null;
+  const status = ride?.status || 'pending';
+  const isPending = status === 'pending' || status === 'accepted' || status === 'en_route_to_pickup';
+  
+  const pickupAddress = ride?.pickup_address || '—';
+  const dropoffAddress = ride?.dropoff_address || '—';
+  const estimatedFare = ride?.estimated_fare || ride?.final_fare || 0;
+  const tier = ride?.tier || 'Economy';
+
+  const handleCancel = () => {
+    if (rideId && onCancel) {
+      onCancel(rideId);
+    }
+  };
+
+  return (
+    <motion.div 
+      className={`active-ride-card${isPending ? ' active-ride-card--pending' : ''}`}
+      variants={FADE_UP}
+    >
+      {/* Status indicator */}
+      <div className="active-ride-card__status">
+        <span className="active-ride-card__status-dot" aria-hidden="true" />
+        <span className="active-ride-card__status-text">
+          {status === 'pending' ? 'SEARCHING FOR DRIVER' : 'RIDE IN PROGRESS'}
+        </span>
+      </div>
+
+      {/* Route info */}
+      <div className="active-ride-card__route">
+        <div className="active-ride-card__route-point">
+          <div className="active-ride-card__route-marker active-ride-card__route-marker--pickup" />
+          <div className="active-ride-card__route-details">
+            <span className="active-ride-card__route-label">PICKUP</span>
+            <span className="active-ride-card__route-addr">{pickupAddress}</span>
+          </div>
+        </div>
+        <div className="active-ride-card__route-line" aria-hidden="true" />
+        <div className="active-ride-card__route-point">
+          <div className="active-ride-card__route-marker active-ride-card__route-marker--drop" />
+          <div className="active-ride-card__route-details">
+            <span className="active-ride-card__route-label">DROPOFF</span>
+            <span className="active-ride-card__route-addr">{dropoffAddress}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Fare and tier */}
+      <div className="active-ride-card__meta">
+        <span className="active-ride-card__tier">{tier}</span>
+        <span className="active-ride-card__fare font-mono">{formatINR(estimatedFare)}</span>
+      </div>
+
+      {/* Cancel button */}
+      <motion.button
+        className="active-ride-card__cancel-btn"
+        onClick={handleCancel}
+        disabled={loading}
+        whileHover={{ scale: 1.02 }}
+        whileTap={{ scale: 0.97 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 26 }}
+      >
+        {loading ? (
+          <>
+            <Loader size={14} className="active-ride-card__cancel-spinner" />
+            <span>CANCELLING...</span>
+          </>
+        ) : (
+          <>
+            <XCircle size={14} />
+            <span>Cancel Ride</span>
+          </>
+        )}
+      </motion.button>
+    </motion.div>
+  );
+}
+
 /* ─── Tabs ─────────────────────────────────────────────────────────────────── */
 const TABS = [
   { id: 'rides',   label: 'Ride History',     icon: Clock },
@@ -400,21 +481,53 @@ const TABS = [
    ═══════════════════════════════════════════════════════════════════════════════ */
 export default function UserProfile({ onClose }) {
   const { profile, fetchProfile, updatePersonalInfo, addPaymentMethod } = useProfileStore();
-  const { fetchRideHistory, rideHistory, pagination, loading, error } = useRideStore();
+  const { 
+    fetchRideHistory, 
+    rideHistory, 
+    pagination, 
+    loading, 
+    error,
+    activeRide,
+    fetchActiveRide,
+    cancelRide,
+    clearRideState,
+  } = useRideStore();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [activeTab, setActiveTab] = useState('rides');
   const [editing, setEditing]     = useState(false);
   const [addingCard, setAddingCard] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+  const [cancellingRideId, setCancellingRideId] = useState(null);
+
+  // Check if we should highlight the active ride (navigated from conflict modal)
+  const shouldHighlightActive = location.state?.highlightActiveRide === true;
 
   useEffect(() => {
     fetchProfile();
+    fetchActiveRide();
   }, []);
 
   useEffect(() => {
     fetchRideHistory(currentPage, 10);
   }, [currentPage]);
+
+  // Handle cancellation of active/pending ride
+  const handleCancelRide = async (rideId) => {
+    setCancellingRideId(rideId);
+    try {
+      await cancelRide(rideId, 'Cancelled by user from profile');
+      // Clear all ride state and reset to discovery
+      clearRideState();
+      // Navigate back to app
+      if (onClose) onClose();
+    } catch (err) {
+      console.error('Failed to cancel ride:', err);
+    } finally {
+      setCancellingRideId(null);
+    }
+  };
 
   // Map backend profile to UI props
   const user = profile ? {
@@ -566,23 +679,38 @@ export default function UserProfile({ onClose }) {
                 exit={{ opacity: 0, y: -10 }}
                 variants={STAGGER}
               >
+                {/* ── Active/Pending Ride Card (highlighted at top) ─────── */}
+                {activeRide && (
+                  <ActiveRideCard
+                    ride={activeRide}
+                    onCancel={handleCancelRide}
+                    loading={cancellingRideId === (activeRide?._id || activeRide?.id)}
+                    highlight={shouldHighlightActive}
+                  />
+                )}
+
                 {loading && <div style={{ color: 'rgba(255,255,255,0.4)', textAlign: 'center', padding: '20px' }}>Loading rides...</div>}
                 {error && <div style={{ color: 'red', textAlign: 'center', padding: '20px' }}>{error}</div>}
-                {!loading && !error && rideHistory.length === 0 && (
+                {!loading && !error && rideHistory.length === 0 && !activeRide && (
                    <div style={{ color: 'rgba(255,255,255,0.4)', textAlign: 'center', padding: '20px' }}>No rides found.</div>
                 )}
                 {!loading && !error && rideHistory.map((ride) => {
+                  // Skip active ride if it's also in history
+                  const rideId = ride?._id || ride?.id;
+                  if (activeRide && (activeRide?._id === rideId || activeRide?.id === rideId)) {
+                    return null;
+                  }
                   const mappedRide = {
-                    id: ride._id,
-                    from: ride.pickup_address,
-                    to: ride.dropoff_address,
-                    date: new Date(ride.createdAt).toLocaleDateString(),
-                    time: new Date(ride.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                    fare: ride.final_fare || ride.estimated_fare || 0,
-                    tier: ride.tier || 'Executive',
+                    id: rideId,
+                    from: ride?.pickup_address || '—',
+                    to: ride?.dropoff_address || '—',
+                    date: new Date(ride?.createdAt).toLocaleDateString(),
+                    time: new Date(ride?.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                    fare: ride?.final_fare || ride?.estimated_fare || 0,
+                    tier: ride?.tier || 'Executive',
                     rating: 5,
                   };
-                  return <RideHistoryItem key={mappedRide.id} ride={mappedRide} />;
+                  return <RideHistoryItem key={rideId} ride={mappedRide} />;
                 })}
                 
                 {/* Pagination Controls */}

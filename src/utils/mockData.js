@@ -31,6 +31,7 @@ export const NEARBY_DRIVERS = [
 export const VEHICLE_TIERS = [
   {
     id:        'economy',
+    tier:      'Economy',
     label:     'ECONOMY',
     sublabel:  'Hatchback · Up to 3',
     icon:      '🚗',
@@ -43,6 +44,7 @@ export const VEHICLE_TIERS = [
   },
   {
     id:        'executive',
+    tier:      'Executive',
     label:     'EXECUTIVE',
     sublabel:  'Sedan · Up to 4',
     icon:      '🚙',
@@ -55,6 +57,7 @@ export const VEHICLE_TIERS = [
   },
   {
     id:        'luxury-suv',
+    tier:      'Luxury SUV',
     label:     'LUXURY SUV',
     sublabel:  'Full-size SUV · Up to 6',
     icon:      '🚐',

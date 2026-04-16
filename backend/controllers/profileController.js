@@ -19,6 +19,7 @@ exports.getProfile = async (req, res) => {
     res.status(200).json({
       success: true,
       user: {
+        _id: user._id,
         name: user.name,
         email: user.email,
         phone: user.phone,
@@ -26,6 +27,7 @@ exports.getProfile = async (req, res) => {
         profilePhoto: user.profilePhoto,
         savedAddresses: user.savedAddresses,
         savedPaymentMethods: user.savedPaymentMethods,
+        ...(user.role === 'driver' && user.driver_profile ? { driver_profile: user.driver_profile } : {}),
       },
     });
   } catch (error) {
@@ -80,7 +82,7 @@ exports.updateProfilePhoto = async (req, res) => {
     const user = await User.findByIdAndUpdate(
       req.user._id,
       { profilePhoto: photo },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     res.status(200).json({ success: true, profilePhoto: user.profilePhoto });
@@ -147,7 +149,7 @@ exports.addSavedAddress = async (req, res) => {
     const user = await User.findByIdAndUpdate(
       req.user._id,
       { $push: { savedAddresses: { label, address, coords } } },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     res.status(201).json({ success: true, savedAddresses: user.savedAddresses });
@@ -164,7 +166,7 @@ exports.deleteSavedAddress = async (req, res) => {
     const user = await User.findByIdAndUpdate(
       req.user._id,
       { $pull: { savedAddresses: { _id: addressId } } },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     res.status(200).json({ success: true, savedAddresses: user.savedAddresses });
@@ -204,7 +206,7 @@ exports.addPaymentMethod = async (req, res) => {
     const user = await User.findByIdAndUpdate(
       req.user._id,
       { $push: { savedPaymentMethods: { cardType, lastFour, expiry } } },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     res.status(201).json({ success: true, savedPaymentMethods: user.savedPaymentMethods });
@@ -221,7 +223,7 @@ exports.deletePaymentMethod = async (req, res) => {
     const user = await User.findByIdAndUpdate(
       req.user._id,
       { $pull: { savedPaymentMethods: { _id: paymentId } } },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     res.status(200).json({ success: true, savedPaymentMethods: user.savedPaymentMethods });

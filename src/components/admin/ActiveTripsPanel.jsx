@@ -6,7 +6,8 @@
 //
 //  Renders a smoked-glass panel with:
 //    • Monospace trip IDs, blinking ETA, and live fare ticker
-//    • Per-row action buttons: Force Cancel · Message Driver · View Route
+//    • Per-row action buttons: Message Driver · View Route
+//    • RBAC: Cancel button is DISABLED for admin/super_admin role
 //    • Loading skeleton, error card, and empty state (Smoked Glass)
 //
 //  Props:
@@ -21,6 +22,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import './ActiveTripsPanel.css';
 import { getActiveRides } from '../../api/adminApi';
+import { getUser } from '../../utils/devAuth';
 
 // ─── Format trip ID into compact display form ─────────────────────────────
 //   ObjectId '6610abc...'  →  '#TRP-ABC'
@@ -68,6 +70,10 @@ export default function ActiveTripsPanel({
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [trips, setTrips] = useState([]);
+
+  // ── Get current user role for RBAC ─────────────────────────────────
+  const currentUser = getUser();
+  const isAdminRole = currentUser?.role === 'admin' || currentUser?.role === 'super_admin';
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -263,13 +269,18 @@ export default function ActiveTripsPanel({
                 {/* ── Action button row ──────────────────────────────── */}
                 <div className="atp__actions" role="group" aria-label="Trip actions">
                   <motion.button
-                    className="atp__btn atp__btn--cancel"
-                    onClick={(e) => { e.stopPropagation(); onForceCancel(trip._id); }}
-                    title={`Force cancel trip ${formatTripId(trip._id)}`}
-                    aria-label={`Force cancel ${formatTripId(trip._id)}`}
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
+                    className={`atp__btn atp__btn--cancel${isAdminRole ? ' atp__btn--disabled' : ''}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (!isAdminRole) onForceCancel(trip._id);
+                    }}
+                    title={isAdminRole ? 'Ride cancellation is restricted for administrators' : `Force cancel trip ${formatTripId(trip._id)}`}
+                    aria-label={isAdminRole ? 'Cancel disabled for admin role' : `Force cancel ${formatTripId(trip._id)}`}
+                    aria-disabled={isAdminRole}
+                    whileHover={isAdminRole ? {} : { scale: 1.02 }}
+                    whileTap={isAdminRole ? {} : { scale: 0.98 }}
                     transition={{ type: 'spring', stiffness: 420, damping: 26 }}
+                    style={isAdminRole ? { opacity: 0.4, cursor: 'not-allowed' } : {}}
                   >
                     ✕ CANCEL
                   </motion.button>

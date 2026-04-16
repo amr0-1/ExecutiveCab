@@ -29,8 +29,8 @@ import { useState, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Map, Radio, Users, ShieldCheck, Car, Zap,
-  DollarSign, AlertTriangle, MessageSquareWarning,
+  Map, Users, ShieldCheck, Car, Zap,
+  DollarSign, MessageSquareWarning,
   ScrollText, LogOut,
 } from 'lucide-react';
 import './AdminPortal.css';
@@ -44,7 +44,6 @@ import FleetAssetsLedger    from './FleetAssetsLedger';
 import DriverDossier        from './DriverDossier';
 import FleetLedger          from './FleetLedger';
 import VerificationQueue    from './VerificationQueue';
-import RiskFlagsPanel       from './RiskFlagsPanel';
 import QA_IncidentBoard     from './QA_IncidentBoard';
 import AdminActivityLog     from './AdminActivityLog';
 import EarningsLedger       from './EarningsLedger';
@@ -70,7 +69,6 @@ function getTabSectors(pendingCount) {
       sector: 'OPERATIONS',
       tabs: [
         { id: 'map',      label: 'GOD-EYE MAP',       Icon: Map },
-        { id: 'dispatch', label: 'ACTIVE DISPATCH',    Icon: Radio },
       ],
     },
     {
@@ -91,7 +89,6 @@ function getTabSectors(pendingCount) {
     {
       sector: 'SECURITY & QA',
       tabs: [
-        { id: 'risk',       label: 'RISK & FRAUD',     Icon: AlertTriangle },
         { id: 'complaints', label: 'COMPLAINTS',       Icon: MessageSquareWarning },
         { id: 'logs',       label: 'ACTIVITY LOGS',    Icon: ScrollText },
       ],
@@ -221,7 +218,7 @@ export default function AdminPortal() {
   }, []);
 
   // ── Determine whether sidebar shows DriverRoster ────────────────────────
-  const showRoster = ['map', 'dispatch', 'drivers', 'vehicles', 'verification'].includes(activeTab);
+  const showRoster = ['map', 'drivers', 'vehicles', 'verification'].includes(activeTab);
 
   return (
     <motion.div
@@ -300,14 +297,12 @@ export default function AdminPortal() {
                 <span className="admin-sidebar__info-icon" aria-hidden="true">
                   {activeTab === 'surge'      && <Zap size={28} strokeWidth={1.5} />}
                   {activeTab === 'revenue'     && <DollarSign size={28} strokeWidth={1.5} />}
-                  {activeTab === 'risk'        && <AlertTriangle size={28} strokeWidth={1.5} />}
                   {activeTab === 'complaints'  && <MessageSquareWarning size={28} strokeWidth={1.5} />}
                   {activeTab === 'logs'        && <ScrollText size={28} strokeWidth={1.5} />}
                 </span>
                 <span className="admin-sidebar__info-label">
                   {activeTab === 'surge'      && 'SURGE CONTROL ENGINE'}
                   {activeTab === 'revenue'    && 'REVENUE & EARNINGS'}
-                  {activeTab === 'risk'       && 'RISK & FRAUD FLAGS'}
                   {activeTab === 'complaints' && 'COMPLAINTS BOARD'}
                   {activeTab === 'logs'       && 'ACTIVITY LOGS'}
                 </span>
@@ -368,27 +363,6 @@ export default function AdminPortal() {
 
         {/* ── All other tabs — AnimatePresence swap ───────────────────── */}
         <AnimatePresence mode="wait">
-
-          {/* DISPATCH — standalone ActiveTripsPanel */}
-          {activeTab === 'dispatch' && (
-            <motion.div
-              key="dispatch"
-              className="admin-dashboard-view"
-              aria-label="Active dispatch"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={viewTransition}
-            >
-              <ActiveTripsPanel
-                selectedTripIds={selectedTripIds}
-                onTripSelect={handleTripSelect}
-                onForceCancel={handleForceCancel}
-                onMessageDriver={handleMessageDriver}
-                onViewRoute={handleViewRoute}
-              />
-            </motion.div>
-          )}
 
           {/* DRIVERS — FleetLedger */}
           {activeTab === 'drivers' && (
@@ -470,21 +444,6 @@ export default function AdminPortal() {
             >
               <RevenueMetrics />
               <EarningsLedger />
-            </motion.div>
-          )}
-
-          {/* RISK & FRAUD FLAGS */}
-          {activeTab === 'risk' && (
-            <motion.div
-              key="risk"
-              className="admin-dashboard-view"
-              aria-label="Risk and fraud flags"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={viewTransition}
-            >
-              <RiskFlagsPanel />
             </motion.div>
           )}
 

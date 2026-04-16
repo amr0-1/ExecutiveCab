@@ -2,6 +2,7 @@ const User = require('../models/User');
 const Ride = require('../models/Ride');
 const Rating = require('../models/Rating');
 const Transaction = require('../models/Transaction');
+const { clearRideTimeout } = require('../utils/rideTimeoutEngine');
 
 // ─── PATCH /api/driver/status — Toggle driver online/offline ─────────────────
 //
@@ -56,7 +57,7 @@ exports.updateDriverStatus = async (req, res) => {
     const updatedDriver = await User.findByIdAndUpdate(
       driverId,
       { $set: updateFields },
-      { new: true }
+      { returnDocument: 'after' }
     ).select('-password');
 
     if (!updatedDriver) {
@@ -136,6 +137,9 @@ exports.acceptRide = async (req, res) => {
     ride.status = 'accepted';
     ride.driver = driverId;
     await ride.save();
+
+    // Clear Ghost Ride timeout since driver accepted
+    clearRideTimeout(id);
 
     // Update driver availability + active ride ref
     await User.findByIdAndUpdate(driverId, {

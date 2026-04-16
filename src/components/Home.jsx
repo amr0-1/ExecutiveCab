@@ -345,19 +345,19 @@ function ServicesSection() {
       name: 'Executive Sedan',
       subtitle: 'The benchmark',
       price: 'From ₹850',
-      image: '/public/images/executive sedan.jpg'
+      image: '/images/executive sedan.jpg'
     },
     {
       name: 'Executive SUV',
       subtitle: 'Presence redefined',
       price: 'From ₹1200',
-      image: '/public/images/executive suv.jpg'
+      image: '/images/executive suv.jpg'
     },
     {
       name: 'Luxury Elite',
       subtitle: 'Elevated prestige',
       price: 'From ₹2400',
-      image: '/public/images/luxury elite.jpg'
+      image: '/images/luxury elite.jpg'
     },
   ];
 

@@ -13,6 +13,9 @@ import DriverInfoSheet       from './components/DriverInfoSheet';
 import GlobalNavigationBar   from './components/GlobalNavigationBar';
 import UserProfile           from './components/UserProfile';
 import DriverOnboarding      from './components/driver/auth/DriverOnboarding';
+import GhostRideConflictModal from './components/GhostRideConflictModal';
+import PostRideRating       from './components/PostRideRating';
+import CancelConfirmModal   from './components/CancelConfirmModal';
 import { normalizeRole, getUser } from './utils/devAuth';
 import useRideStore          from './store/useRideStore';
 import socketService         from './services/socketService';
@@ -24,7 +27,7 @@ const DEV_SHOW = false;
 //  'home'        → boot landing screen (Home.jsx)
 //  'discovery'   → user enters pickup / destination (CommandCenter)
 //  'estimation'  → route confirmed; show TopLiveBadge + RideCarousel
-//  'matching'    → user confirmed a tier; driver search in progress (MatchingOverlay)
+//  'matching'    → driver search in progress (MatchingOverlay)
 //  'active'      → driver matched; live journey tracking (ActiveJourneyTracker)
 //                    DriverInfoSheet is toggled via clicking the driver identity strip
 //
@@ -37,7 +40,6 @@ function App() {
   // Phase drives both UI layer visibility and ExecutiveMap rendering mode
   const [phase, setPhase] = useState('home');
   const [estimate, setEstimate] = useState({ etaMinutes: 8, distanceKm: 2.4 });
-  const [tier, setTier] = useState(null);
   const [activeDriver, setActiveDriver] = useState(null);
   const [vehicleCoords, setVehicleCoords] = useState({ current: null, next: null });
   const [showDriverInfo, setShowDriverInfo] = useState(false);
@@ -66,22 +68,30 @@ function App() {
   // 'enroute' → driver heading to pickup | 'arrived' → at pickup | 'inprogress' → heading to destination | 'completed'
   const [journeyLeg, setJourneyLeg] = useState(null);
 
+  // Ghost Ride Conflict Modal state
+  const [conflictModal, setConflictModal] = useState({ visible: false, rideId: null });
+
+  // Post-Ride Rating Modal state
+  const [showRating, setShowRating] = useState(false);
+  const [ratingLoading, setRatingLoading] = useState(false);
+
+  // Cancel Confirmation Modal state
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
+
   // ── Check for active ride on mount (persist state across reloads) ──────────
   useEffect(() => {
     const user = getUser();
     if (user && user.role === 'passenger') {
       rideStore.fetchActiveRide().then((ride) => {
         if (ride) {
-          // Restore ride state
           setActiveDriver(ride.driver || null);
-          setTier({ tier: ride.tier });
           setPhase(ride.driver ? 'active' : 'matching');
         }
       }).catch(() => {
         // No active ride or error - continue normally
       });
     }
-  }, []);
+  }, [rideStore]);
 
   // ── home → discovery ─────────────────────────────────────────────────────
   const handleHomeEnter = useCallback(() => {
@@ -171,32 +181,49 @@ function App() {
   }, [rideStore]);
 
   // ── estimation → matching ─────────────────────────────────────────────────
-  const handleRideConfirmed = useCallback(async (selectedTier) => {
-    setTier(selectedTier);
+  const handleRideConfirmed = useCallback(async () => {
     setPhase('matching');
 
-    // Request ride via API if we have coordinates
-    if (routeData.pickupCoords && routeData.dropoffCoords) {
-      try {
-        await rideStore.requestRide({
-          pickup: {
-            type: 'Point',
-            coordinates: routeData.pickupCoords,
-          },
-          dropoff: {
-            type: 'Point',
-            coordinates: routeData.dropoffCoords,
-          },
-          tier: selectedTier.tier || selectedTier.label?.replace(' ', ' '),
-          pickup_address: routeData.pickupAddress,
-          dropoff_address: routeData.dropoffAddress,
-        });
-      } catch (err) {
-        console.error('Failed to request ride:', err);
-        // Continue with matching - the overlay will handle timeout/errors
+    // Default to admin center if coords are missing (allows testing without map click)
+    const fallbackCoords = [70.793228, 22.303894]; // Rajkot
+    const pickupCoords = routeData.pickupCoords || fallbackCoords;
+    const dropoffCoords = routeData.dropoffCoords || fallbackCoords;
+
+    try {
+      await rideStore.requestRide({
+        pickup: {
+          type: 'Point',
+          coordinates: pickupCoords,
+        },
+        dropoff: {
+          type: 'Point',
+          coordinates: dropoffCoords,
+        },
+        pickup_address: routeData.pickupAddress || 'Passenger Location',
+        dropoff_address: routeData.dropoffAddress || 'Passenger Destination',
+      });
+    } catch (err) {
+      console.error('Failed to request ride:', err);
+      // If 409 conflict, show the escape modal and return to estimation
+      if (err?.isConflict) {
+        setConflictModal({ visible: true, rideId: err.activeRideId });
+        setPhase('estimation');
+        return;
       }
+      // Continue with matching - the overlay will handle timeout/errors
     }
   }, [routeData, rideStore]);
+
+  // ── Handle 409 conflict from RideCarousel ───────────────────────────────
+  const handleConflict = useCallback((activeRideId) => {
+    setConflictModal({ visible: true, rideId: activeRideId });
+    setPhase('estimation');
+  }, []);
+
+  // ── Close conflict modal ────────────────────────────────────────────────
+  const handleCloseConflictModal = useCallback(() => {
+    setConflictModal({ visible: false, rideId: null });
+  }, []);
 
   // ── matching → active (driver matched, go straight to live journey)
   const handleDriverMatched = useCallback((driver) => {
@@ -217,7 +244,6 @@ function App() {
     }
 
     setShowDriverInfo(false);
-    setTier(null);
     setActiveDriver(null);
     setEstimate({ etaMinutes: 8, distanceKm: 2.4 });
     setRouteData({
@@ -245,6 +271,39 @@ function App() {
       socketService.connect();
     }
     return () => socketService.disconnect();
+  }, []);
+
+  // ── Socket: Listen for ride completion to show rating modal ─────────────
+  useEffect(() => {
+    const unsubStatus = socketService.onRideStatusChange((data) => {
+      if (data.status === 'completed' && rideStore.activeRide) {
+        setShowRating(true);
+      }
+    });
+
+    return () => unsubStatus();
+  }, [rideStore.activeRide]);
+
+  // ── Rating handlers ─────────────────────────────────────────────────────
+  const handleRatingSubmit = useCallback(async ({ score, comment }) => {
+    if (!rideStore.activeRide) return;
+    setRatingLoading(true);
+    try {
+      await rideStore.submitRideRating(rideStore.activeRide._id, score, comment);
+      setShowRating(false);
+      // Reset to discovery phase
+      handleCancel();
+    } catch (err) {
+      console.error('Failed to submit rating:', err);
+    } finally {
+      setRatingLoading(false);
+    }
+  }, [rideStore.activeRide, rideStore]);
+
+  const handleRatingSkip = useCallback(() => {
+    setShowRating(false);
+    // Reset to discovery phase
+    handleCancel();
   }, []);
 
   // ── Toggle driver info sheet from active ride UI ─────────────────────────
@@ -277,7 +336,6 @@ function App() {
   // ── GlobalNavigationBar link handler ─────────────────────────────────────────
   const handleNavigate = useCallback((targetPhase) => {
     setShowDriverInfo(false);
-    setTier(null);
     setActiveDriver(null);
     setPhase(targetPhase);
   }, []);
@@ -369,8 +427,8 @@ function App() {
                 />
                 <RideCarousel
                   estimates={rideStore.estimates?.estimates}
-                  onSelect={setTier}
                   onConfirm={handleRideConfirmed}
+                  onConflict={handleConflict}
                 />
               </>
             )}
@@ -378,7 +436,6 @@ function App() {
             {/* ── Driver matching full-screen overlay ──────────────────── */}
             {phase === 'matching' && (
               <MatchingOverlay
-                tier={tier}
                 rideId={rideStore.activeRide?._id}
                 onCancel={handleCancel}
                 onDriverMatched={handleDriverMatched}
@@ -391,8 +448,7 @@ function App() {
                 <ActiveJourneyTracker
                   key="active-journey"
                   driver={activeDriver}
-                  tier={tier}
-                  onCancel={handleCancel}
+                  onCancel={() => setShowCancelConfirm(true)}
                   onDriverTap={handleToggleDriverInfo}
                   currentCoord={vehicleCoords.current}
                   nextCoord={vehicleCoords.next}
@@ -434,6 +490,31 @@ function App() {
           />
         )}
       </AnimatePresence>
+
+      {/* ── Ghost Ride Conflict Modal ──────────────────────────────────── */}
+      <GhostRideConflictModal
+        visible={conflictModal.visible}
+        rideId={conflictModal.rideId}
+        onClose={handleCloseConflictModal}
+      />
+
+      {/* ── Post-Ride Rating Modal ──────────────────────────────────── */}
+      <PostRideRating
+        visible={showRating}
+        driver={activeDriver}
+        ride={rideStore.activeRide}
+        onSubmit={handleRatingSubmit}
+        onSkip={handleRatingSkip}
+        loading={ratingLoading}
+      />
+
+      {/* ── Cancel Confirmation Modal ──────────────────────────────── */}
+      <CancelConfirmModal
+        visible={showCancelConfirm}
+        onConfirm={handleCancel}
+        onCancel={() => setShowCancelConfirm(false)}
+        loading={false}
+      />
 
     </div>
   );

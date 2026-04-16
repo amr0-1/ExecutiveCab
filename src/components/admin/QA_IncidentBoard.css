@@ -1,7 +1,7 @@
-/* ═══════════════════════════════════════════════════
+/* ═══════════════════════════════════════════════════════════════════════════
    QA Incident Board — Complaint Cards Grid
    Prefix: .qib (QA Incident Board)
-   ═══════════════════════════════════════════════════ */
+   ═══════════════════════════════════════════════════════════════════════════ */
 
 .qib {
   width: 100%;
@@ -12,6 +12,9 @@
   border-radius: 5px;
   color: rgba(200, 191, 176, 0.65);
   font-family: 'JetBrains Mono', monospace;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
 /* ── Header ── */
@@ -19,9 +22,21 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 22px;
+  margin-bottom: 0;
   padding-bottom: 14px;
   border-bottom: 1px solid rgba(200, 191, 176, 0.09);
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.qib__header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.qib__header-icon {
+  color: rgba(200, 191, 176, 0.70);
 }
 
 .qib__title {
@@ -46,15 +61,48 @@
   font-weight: 700;
 }
 
+/* ── Stats ── */
+.qib__stats {
+  display: flex;
+  gap: 12px;
+}
+
+.qib__stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+}
+
+.qib__stat-value {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 16px;
+  font-weight: 600;
+  color: rgba(200, 191, 176, 0.90);
+}
+
+.qib__stat-label {
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  color: rgba(200, 191, 176, 0.40);
+  text-transform: uppercase;
+}
+
 /* ── Filter Strip ── */
 .qib__filters {
   display: flex;
   gap: 8px;
-  margin-bottom: 20px;
   flex-wrap: wrap;
 }
 
 .qib__filter-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   background: rgba(200, 191, 176, 0.06);
   border: 1px solid rgba(200, 191, 176, 0.10);
   border-radius: 3px;
@@ -77,6 +125,90 @@
   background: rgba(139, 0, 0, 0.18);
   border-color: rgba(139, 0, 0, 0.35);
   color: #c45050;
+}
+
+.qib__filter-count {
+  font-size: 8px;
+  padding: 2px 5px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 3px;
+  opacity: 0.70;
+}
+
+/* ── Alert ── */
+.qib__alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: rgba(255, 100, 80, 0.08);
+  border: 1px solid rgba(255, 100, 80, 0.20);
+  border-radius: 6px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: rgba(255, 140, 120, 0.90);
+}
+
+/* ── Loading / Error / Empty ── */
+.qib__loading,
+.qib__error,
+.qib__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  flex: 1;
+  min-height: 200px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: rgba(200, 191, 176, 0.45);
+  text-transform: uppercase;
+}
+
+.qib__loading-spinner {
+  animation: qibSpin 1.2s linear infinite;
+  color: rgba(200, 191, 176, 0.50);
+}
+
+@keyframes qibSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+.qib__retry-btn {
+  padding: 8px 16px;
+  background: transparent;
+  border: 1px solid rgba(255, 120, 120, 0.30);
+  border-radius: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.10em;
+  color: rgba(255, 120, 120, 0.80);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.qib__retry-btn:hover {
+  background: rgba(255, 120, 120, 0.08);
+  border-color: rgba(255, 120, 120, 0.45);
+}
+
+.qib__empty-icon {
+  color: rgba(74, 222, 128, 0.50);
+  font-size: 48px;
+}
+
+.qib__empty-text {
+  font-weight: 600;
+  letter-spacing: 0.16em;
+}
+
+.qib__empty-subtext {
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: rgba(200, 191, 176, 0.30);
 }
 
 /* ── Card Grid ── */
@@ -115,12 +247,23 @@
               0 0 24px rgba(139, 0, 0, 0.10);
 }
 
-/* ── Card: Top Row ── */
+/* ── Card: Header Row ── */
+.qib__card-header,
 .qib__card-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  flex-wrap: wrap;
+}
+
+.qib__card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  margin-top: auto;
 }
 
 .qib__trip-id {
@@ -138,6 +281,16 @@
   white-space: nowrap;
 }
 
+/* ── Subject ── */
+.qib__subject {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.88);
+  margin: 0;
+  line-height: 1.3;
+}
+
 /* ── Severity Badge ── */
 .qib__badge {
   display: inline-flex;
@@ -149,6 +302,12 @@
   font-weight: 700;
   letter-spacing: 1.6px;
   text-transform: uppercase;
+}
+
+.qib__badge--critical {
+  background: rgba(255, 60, 60, 0.22);
+  color: #ff3c3c;
+  border: 1px solid rgba(255, 60, 60, 0.30);
 }
 
 .qib__badge--high {
@@ -182,16 +341,46 @@
   50% { opacity: 1; }
 }
 
+/* ── Status Badge ── */
+.qib__status {
+  margin-left: auto;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+}
+
+.qib__status--open {
+  background: rgba(255, 80, 80, 0.10);
+  border: 1px solid rgba(255, 80, 80, 0.20);
+  color: rgba(255, 120, 120, 0.90);
+}
+
+.qib__status--investigating {
+  background: rgba(255, 194, 100, 0.10);
+  border: 1px solid rgba(255, 194, 100, 0.22);
+  color: rgba(255, 194, 100, 0.85);
+}
+
+.qib__status--resolved {
+  background: rgba(74, 222, 128, 0.10);
+  border: 1px solid rgba(74, 222, 128, 0.22);
+  color: rgba(74, 222, 128, 0.85);
+}
+
 /* ── Card: Complaint Preview ── */
 .qib__complaint {
   font-size: 12.5px;
   line-height: 1.65;
   color: rgba(200, 191, 176, 0.58);
   display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  margin: 0;
 }
 
 /* ── Card: Meta Row ── */
@@ -200,14 +389,21 @@
   align-items: center;
   gap: 14px;
   flex-wrap: wrap;
+  font-size: 9px;
+  color: rgba(200, 191, 176, 0.40);
+}
+
+.qib__user,
+.qib__ride-ref {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .qib__meta-item {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 10px;
-  color: rgba(200, 191, 176, 0.40);
   letter-spacing: 0.4px;
 }
 
@@ -231,8 +427,9 @@
 
 /* ── Investigate Button ── */
 .qib__investigate-btn {
-  align-self: flex-end;
-  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   padding: 8px 20px;
   font-family: 'JetBrains Mono', monospace;
   font-size: 10px;
@@ -245,7 +442,6 @@
   border-radius: 3px;
   cursor: pointer;
   transition: all 0.2s ease;
-  /* Engraved shadow effect */
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45),
               inset 0 -1px 0 rgba(200, 191, 176, 0.06),
               0 1px 0 rgba(200, 191, 176, 0.03);
@@ -277,12 +473,6 @@
   letter-spacing: 1px;
 }
 
-.qib__empty-icon {
-  font-size: 28px;
-  margin-bottom: 12px;
-  opacity: 0.35;
-}
-
 /* ── Responsive ─── */
 @media (max-width: 768px) {
   .qib__grid {
@@ -290,5 +480,9 @@
   }
   .qib {
     padding: 18px 14px 22px;
+  }
+  .qib__stats {
+    width: 100%;
+    justify-content: space-around;
   }
 }

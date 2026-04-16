@@ -1,0 +1,358 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   ComplaintModal.css — Smoked Glass modal for complaint submission
+   Vantablack · Machined Metal · JetBrains Mono
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.complaint-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* ─── Modal container ─────────────────────────────────────────────────────── */
+.complaint-modal {
+  width: 100%;
+  max-width: 480px;
+  max-height: 90vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: rgba(10, 10, 10, 0.92);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(200, 191, 176, 0.15);
+  border-radius: 16px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+
+/* ─── Header ──────────────────────────────────────────────────────────────── */
+.complaint-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.complaint-modal__header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.complaint-modal__icon {
+  color: rgba(200, 191, 176, 0.80);
+}
+
+.complaint-modal__title {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.92);
+  margin: 0;
+}
+
+.complaint-modal__close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: transparent;
+  color: rgba(200, 191, 176, 0.60);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.complaint-modal__close:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: rgba(255, 255, 255, 0.90);
+}
+
+/* ─── Ride info ───────────────────────────────────────────────────────────── */
+.complaint-modal__ride-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 24px;
+  background: rgba(200, 191, 176, 0.04);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  flex-shrink: 0;
+}
+
+.complaint-modal__ride-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: rgba(200, 191, 176, 0.40);
+  text-transform: uppercase;
+}
+
+.complaint-modal__ride-route {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: rgba(200, 191, 176, 0.70);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ─── Body ────────────────────────────────────────────────────────────────── */
+.complaint-modal__body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(200, 191, 176, 0.12) transparent;
+}
+
+.complaint-modal__body::-webkit-scrollbar {
+  width: 4px;
+}
+
+.complaint-modal__body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.complaint-modal__body::-webkit-scrollbar-thumb {
+  background: rgba(200, 191, 176, 0.12);
+  border-radius: 2px;
+}
+
+/* ─── Form ────────────────────────────────────────────────────────────────── */
+.complaint-modal__form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.complaint-modal__field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: relative;
+}
+
+.complaint-modal__label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: rgba(200, 191, 176, 0.65);
+  text-transform: uppercase;
+}
+
+.complaint-modal__required {
+  color: rgba(255, 100, 100, 0.80);
+}
+
+.complaint-modal__input,
+.complaint-modal__select,
+.complaint-modal__textarea {
+  width: 100%;
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 8px;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.90);
+  transition: border-color 0.15s ease, background 0.15s ease;
+  outline: none;
+}
+
+.complaint-modal__input::placeholder,
+.complaint-modal__textarea::placeholder {
+  color: rgba(200, 191, 176, 0.35);
+}
+
+.complaint-modal__input:focus,
+.complaint-modal__select:focus,
+.complaint-modal__textarea:focus {
+  border-color: rgba(200, 191, 176, 0.35);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.complaint-modal__select {
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23c8bfb0' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  padding-right: 40px;
+}
+
+.complaint-modal__select option {
+  background: #0a0a0a;
+  color: rgba(255, 255, 255, 0.90);
+}
+
+.complaint-modal__textarea {
+  resize: vertical;
+  min-height: 120px;
+  line-height: 1.5;
+}
+
+.complaint-modal__char-count {
+  position: absolute;
+  bottom: 8px;
+  right: 12px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  color: rgba(200, 191, 176, 0.30);
+  pointer-events: none;
+}
+
+/* ─── Error ───────────────────────────────────────────────────────────────── */
+.complaint-modal__error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  background: rgba(255, 80, 80, 0.08);
+  border: 1px solid rgba(255, 80, 80, 0.20);
+  border-radius: 8px;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 13px;
+  color: rgba(255, 120, 120, 0.90);
+}
+
+/* ─── Actions ─────────────────────────────────────────────────────────────── */
+.complaint-modal__actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.complaint-modal__btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 20px;
+  border-radius: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  outline: none;
+}
+
+.complaint-modal__btn--ghost {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: rgba(200, 191, 176, 0.70);
+}
+
+.complaint-modal__btn--ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: rgba(200, 191, 176, 0.90);
+}
+
+.complaint-modal__btn--primary {
+  background: linear-gradient(135deg, rgba(200, 191, 176, 0.90), rgba(200, 191, 176, 0.70));
+  border: 1px solid rgba(200, 191, 176, 0.30);
+  color: #000000;
+}
+
+.complaint-modal__btn--primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, rgba(200, 191, 176, 1.0), rgba(200, 191, 176, 0.85));
+  box-shadow: 0 4px 16px rgba(200, 191, 176, 0.20);
+}
+
+.complaint-modal__btn:disabled {
+  opacity: 0.50;
+  cursor: not-allowed;
+}
+
+.complaint-modal__loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.complaint-modal__spinner {
+  animation: complaintSpin 1.2s linear infinite;
+}
+
+@keyframes complaintSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* ─── Success state ───────────────────────────────────────────────────────── */
+.complaint-modal__success {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 20px 0;
+  gap: 16px;
+}
+
+.complaint-modal__success-icon {
+  color: #4ade80;
+  filter: drop-shadow(0 0 12px rgba(74, 222, 128, 0.40));
+}
+
+.complaint-modal__success-title {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
+  margin: 0;
+}
+
+.complaint-modal__success-text {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 14px;
+  color: rgba(200, 191, 176, 0.65);
+  line-height: 1.5;
+  margin: 0;
+  max-width: 320px;
+}
+
+.complaint-modal__ticket {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 24px;
+  background: rgba(200, 191, 176, 0.06);
+  border: 1px solid rgba(200, 191, 176, 0.15);
+  border-radius: 10px;
+}
+
+.complaint-modal__ticket-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: rgba(200, 191, 176, 0.45);
+  text-transform: uppercase;
+}
+
+.complaint-modal__ticket-id {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(200, 191, 176, 0.90);
+}

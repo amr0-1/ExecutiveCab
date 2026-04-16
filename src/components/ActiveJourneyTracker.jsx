@@ -5,6 +5,18 @@ import TopLiveBadge from './TopLiveBadge';
 import { useToast } from './useToast';
 import ChatInterface from './ChatInterface';
 import ShareETASheet from './ShareETASheet';
+import socketService from '../services/socketService';
+import useRideStore from '../store/useRideStore';
+
+const RIDE_STATUS_MAP = {
+  pending: 'pending',
+  accepted: 'arriving',
+  en_route_to_pickup: 'arriving',
+  arrived: 'arrived',
+  in_progress: 'onboard',
+  completed: 'completed',
+  cancelled: 'cancelled',
+};
 
 // ─── Heavy spring preset for weighted metallic snap ─────────────────────────────────
 const SPRING_HEAVY = { type: 'spring', damping: 25, stiffness: 120, mass: 1.2 };
@@ -101,30 +113,40 @@ function StatusHeadline({ journeyPhase, etaMinutes }) {
 
 // ─── Driver identity strip (clickable — opens DriverInfoSheet) ────────────────
 function DriverIdentity({ driver, onTap }) {
+  const vehicle = driver?.driver_profile?.vehicle || {};
+  const vehicleModel = vehicle?.model && vehicle?.make
+    ? `${vehicle.make} ${vehicle.model}`
+    : (vehicle?.model || 'Vehicle');
+  const licensePlate = vehicle?.license_plate || '—';
+  const rating = driver?.rating ?? driver?.driver_profile?.average_rating ?? 5.0;
+  const name = driver?.name || 'Driver';
+  const surname = driver?.surname || '';
+  const initials = name ? `${name[0]}${surname[0] || ''}`.toUpperCase() : 'DR';
+
   return (
     <motion.div
       className="ajt-driver"
       onClick={onTap}
       role="button"
       tabIndex={0}
-      aria-label={`View driver info for ${driver.name} ${driver.surname}`}
+      aria-label={`View driver info for ${name} ${surname}`}
       style={{ cursor: 'pointer' }}
       whileHover={{ backgroundColor: 'rgba(255,255,255,0.04)' }}
       whileTap={{ scale: 0.98 }}
       transition={{ duration: 0.15 }}
     >
       <div className="ajt-driver__avatar" aria-hidden="true">
-        {driver.avatarInitials}
+        {initials}
         <span className="ajt-driver__online-dot" aria-hidden="true" />
       </div>
       <div className="ajt-driver__info">
-        <span className="ajt-driver__name">{driver.name} {driver.surname}</span>
-        <span className="ajt-driver__vehicle">{driver.vehicle}</span>
-        <span className="ajt-driver__plate">{driver.plate}</span>
+        <span className="ajt-driver__name">{name} {surname}</span>
+        <span className="ajt-driver__vehicle">{vehicleModel}</span>
+        <span className="ajt-driver__plate font-mono">{licensePlate}</span>
       </div>
-      <div className="ajt-driver__rating" aria-label={`Rated ${driver.rating}`}>
+      <div className="ajt-driver__rating" aria-label={`Rated ${rating}`}>
         <span className="ajt-driver__rating-star" aria-hidden="true">★</span>
-        <span className="ajt-driver__rating-value">{driver.rating.toFixed(2)}</span>
+        <span className="ajt-driver__rating-value">{typeof rating === 'number' ? rating.toFixed(1) : '5.0'}</span>
       </div>
     </motion.div>
   );
@@ -141,28 +163,35 @@ function calculateEtaMinutes(seconds, fallbackMinutes) {
 // ─── Public component ─────────────────────────────────────────────────────────
 // Props:
 //   driver        { id, name, surname, vehicle, plate, avatarInitials, rating, eta }
-//   tier          { label, basePrice }
 //   onCancel      () => void
 //   onShareETA    () => void  (optional)
-export default function ActiveJourneyTracker({ driver, tier, onCancel, onDriverTap, onShareETA, currentCoord, nextCoord, remainingEtaSec, journeyLeg }) {
-  // journeyPhase derives from journeyLeg prop (2-leg system) or falls back to countdown
+export default function ActiveJourneyTracker({ driver, onCancel, onDriverTap, remainingEtaSec, journeyLeg }) {
+  const { activeRide } = useRideStore();
   const [localPhase, setLocalPhase] = useState('arriving');
-  // collapsed = true → panel slides to a 60px peek strip so the map is visible
   const [collapsed, setCollapsed] = useState(false);
-  // Chat & Share panels
   const [chatOpen, setChatOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
   const { showToast } = useToast();
 
-  // Live countdown from ride tracking
   const etaMinutes = calculateEtaMinutes(remainingEtaSec, driver?.eta ?? 5);
+
+  // ── Listen to socket ride status changes ──────────────────────────────────
+  useEffect(() => {
+    const unsubStatus = socketService.onRideStatusChange((data) => {
+      if (activeRide && data.rideId === activeRide._id) {
+        const mappedPhase = RIDE_STATUS_MAP[data.status] || 'arriving';
+        setTimeout(() => setLocalPhase(mappedPhase), 0);
+      }
+    });
+    return unsubStatus;
+  }, [activeRide]);
 
   // Sync localPhase with journeyLeg prop from the 2-leg map system
   useEffect(() => {
-    if (journeyLeg === 'enroute') setLocalPhase('arriving');
-    else if (journeyLeg === 'inprogress') setLocalPhase('onboard');
-    else if (journeyLeg === 'completed') setLocalPhase('completed');
+    if (journeyLeg === 'enroute') setTimeout(() => setLocalPhase('arriving'), 0);
+    else if (journeyLeg === 'inprogress') setTimeout(() => setLocalPhase('onboard'), 0);
+    else if (journeyLeg === 'completed') setTimeout(() => setLocalPhase('completed'), 0);
   }, [journeyLeg]);
 
   // Fallback: When countdown hits 0 and no leg transition happened → 'arrived' briefly
@@ -277,11 +306,10 @@ export default function ActiveJourneyTracker({ driver, tier, onCancel, onDriverT
         />
       </div>
 
-      {/* ── Fare + tier strip ──────────────────────────────────────────── */}
-      <div className="ajt__fare-strip" aria-label={`Confirmed fare: ₹${tier?.basePrice ?? 180}`}>
+      {/* ── Fare strip ───────────────────────────────────────────────── */}
+      <div className="ajt__fare-strip" aria-label="Confirmed fare">
         <span className="ajt__fare-label">CONFIRMED FARE</span>
-        <span className="ajt__fare-value">₹{tier?.basePrice ?? 180}</span>
-        <span className="ajt__tier-badge">{tier?.label ?? 'EXECUTIVE'}</span>
+        <span className="ajt__fare-value">₹{activeRide?.estimated_fare ?? activeRide?.final_fare ?? 200}</span>
       </div>
       {/* ── Chat overlay ───────────────────────────────────────────────────── */}
       <AnimatePresence>
@@ -300,7 +328,7 @@ export default function ActiveJourneyTracker({ driver, tier, onCancel, onDriverT
             etaMinutes={etaMinutes}
             driverName={`${driver?.name} ${driver?.surname ?? ''}`}
             onClose={() => setShareOpen(false)}
-            onShare={(method) => {
+            onShare={() => {
               setShareOpen(false);
               showToast({ message: 'ETA copied to clipboard!', type: 'success' });
             }}

@@ -54,6 +54,7 @@ let state = {
   pagination: null,
   loading: false,
   error: null,
+  matchedDriver: null,  // { id, name, surname, phone, vehicle, license_plate, rating, eta }
 };
 
 const listeners = new Set();
@@ -170,6 +171,7 @@ async function getFareEstimate(pickupCoords, dropoffCoords) {
 
 /**
  * Request a new ride
+ * Throws special error object with `isConflict: true` on 409
  */
 async function requestRide(data) {
   setState({ loading: true, error: null });
@@ -181,6 +183,16 @@ async function requestRide(data) {
     });
     handle401(res);
     const json = await res.json();
+
+    // Handle 409 Conflict — active ride exists
+    if (res.status === 409) {
+      const conflictError = new Error(json.message || 'Active ride already exists');
+      conflictError.isConflict = true;
+      conflictError.activeRideId = json.activeRide || null;
+      setState({ loading: false });
+      throw conflictError;
+    }
+
     if (!res.ok) throw new Error(json.message || 'Failed to request ride');
 
     setState({ activeRide: json.ride, loading: false });
@@ -278,11 +290,52 @@ function updateActiveRide(rideUpdate) {
 }
 
 /**
+ * Set matched driver from ride:matched socket event
+ * Safely maps nested payload to prevent React WebGL context crashes
+ */
+function setMatchedDriver(matchedPayload) {
+  if (!matchedPayload) return;
+
+  const driver = matchedPayload?.driver || {};
+  const vehicle = driver?.vehicle || {};
+  const driverProfile = driver?.driver_profile || {};
+
+  setState({
+    matchedDriver: {
+      id: driver?._id || driver?.id || null,
+      name: driver?.name || 'Driver',
+      surname: driver?.surname || '',
+      phone: driver?.phone || '',
+      vehicle: {
+        make: vehicle?.make || '',
+        model: vehicle?.model || '',
+        license_plate: vehicle?.license_plate || '—',
+      },
+      rating: typeof driverProfile?.average_rating === 'number'
+        ? driverProfile.average_rating
+        : (typeof driver?.rating === 'number' ? driver.rating : 5.0),
+      eta: typeof matchedPayload?.eta === 'number' ? matchedPayload.eta : 5,
+    },
+    activeRide: state.activeRide
+      ? { ...state.activeRide, status: 'accepted', driver: driver?._id || driver?.id }
+      : state.activeRide,
+  });
+}
+
+/**
+ * Clear matched driver (ride cancelled/completed/timeout)
+ */
+function clearMatchedDriver() {
+  setState({ matchedDriver: null });
+}
+
+/**
  * Clear ride state (on logout, etc.)
  */
 function clearRideState() {
   setState({
     activeRide: null,
+    matchedDriver: null,
     estimates: null,
     bookingLocations: {
       pickup: null,
@@ -298,6 +351,32 @@ function setActiveRide(ride) {
   setState({ activeRide: ride });
 }
 
+/**
+ * Submit a rating for a completed ride
+ * @param {string} rideId
+ * @param {number} score - 1-5 rating
+ * @param {string} comment - optional feedback
+ */
+async function submitRideRating(rideId, score, comment) {
+  setState({ loading: true, error: null });
+  try {
+    const res = await fetch(`/api/rides/${rideId}/rate`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ score, comment }),
+    });
+    handle401(res);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.message || 'Failed to submit rating');
+
+    setState({ loading: false });
+    return json;
+  } catch (err) {
+    setState({ error: err.message, loading: false });
+    throw err;
+  }
+}
+
 // ─── Exported actions object ───────────────────────────────────────────────
 export const rideActions = {
   getFareEstimate,
@@ -305,8 +384,11 @@ export const rideActions = {
   fetchActiveRide,
   cancelRide,
   fetchRideHistory,
+  submitRideRating,
   updateActiveRide,
   setActiveRide,
+  setMatchedDriver,
+  clearMatchedDriver,
   setBookingLocation,
   clearBookingLocations,
   clearRideState,

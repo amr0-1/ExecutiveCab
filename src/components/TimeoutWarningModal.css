@@ -1,0 +1,171 @@
+/* ═══════════════════════════════════════════════════════════════════════════════
+ *  TimeoutWarningModal.css — Smoked Glass Timeout Warning
+ *
+ *  Aesthetic: Vantablack base, Smoked Glass modal overlay, Champagne accents
+ *  Typography: JetBrains Mono for countdown, Sans-serif for UI text
+ * ═══════════════════════════════════════════════════════════════════════════════ */
+
+.twm-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(4px);
+}
+
+.twm {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1000;
+  width: min(420px, 90vw);
+
+  /* Smoked Glass */
+  background: rgba(10, 10, 10, 0.85);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(200, 191, 176, 0.15);
+  border-radius: 16px;
+  padding: 32px 28px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 16px;
+
+  box-shadow:
+    0 0 0 1px rgba(200, 191, 176, 0.05),
+    0 24px 64px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.twm__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: rgba(200, 191, 176, 0.05);
+  border: 1px solid rgba(200, 191, 176, 0.1);
+}
+
+.twm__title {
+  font-family: 'Geometric', 'DM Sans', -apple-system, sans-serif;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: rgba(200, 191, 176, 1);
+  margin: 0;
+  letter-spacing: 0.01em;
+}
+
+.twm__desc {
+  font-family: 'Geometric', 'DM Sans', -apple-system, sans-serif;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: rgba(200, 191, 176, 0.6);
+  margin: 0;
+  line-height: 1.5;
+  max-width: 320px;
+}
+
+.twm__countdown {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.twm__countdown-label {
+  font-family: 'Geometric', 'DM Sans', -apple-system, sans-serif;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: rgba(200, 191, 176, 0.5);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.twm__countdown-value {
+  font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  font-size: 2.5rem;
+  font-weight: 700;
+  color: rgba(200, 191, 176, 1);
+  line-height: 1;
+  min-width: 64px;
+  text-align: center;
+  letter-spacing: -0.02em;
+
+  /* Metallic sheen effect */
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.15) 0%,
+    rgba(200, 191, 176, 0.9) 40%,
+    rgba(200, 191, 176, 0.7) 60%,
+    rgba(255, 255, 255, 0.1) 100%
+  );
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.twm__countdown-unit {
+  font-family: 'JetBrains Mono', 'SF Mono', monospace;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: rgba(200, 191, 176, 0.5);
+  text-transform: lowercase;
+  letter-spacing: 0.05em;
+}
+
+.twm__actions {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.twm__btn {
+  flex: 1;
+  padding: 14px 20px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-family: 'Geometric', 'DM Sans', -apple-system, sans-serif;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.twm__btn--cancel {
+  background: rgba(200, 191, 176, 0.08);
+  border-color: rgba(200, 191, 176, 0.2);
+  color: rgba(200, 191, 176, 0.7);
+}
+
+.twm__btn--cancel:hover {
+  background: rgba(200, 191, 176, 0.12);
+  border-color: rgba(200, 191, 176, 0.3);
+  color: rgba(200, 191, 176, 0.9);
+}
+
+.twm__btn--continue {
+  background: linear-gradient(
+    135deg,
+    rgba(200, 191, 176, 0.15) 0%,
+    rgba(200, 191, 176, 0.1) 100%
+  );
+  border-color: rgba(200, 191, 176, 0.35);
+  color: rgba(200, 191, 176, 1);
+}
+
+.twm__btn--continue:hover {
+  background: linear-gradient(
+    135deg,
+    rgba(200, 191, 176, 0.2) 0%,
+    rgba(200, 191, 176, 0.15) 100%
+  );
+  border-color: rgba(200, 191, 176, 0.5);
+}
