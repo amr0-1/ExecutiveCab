@@ -5,7 +5,6 @@ import TopLiveBadge from './TopLiveBadge';
 import { useToast } from './useToast';
 import ChatInterface from './ChatInterface';
 import ShareETASheet from './ShareETASheet';
-import socketService from '../services/socketService';
 import useRideStore from '../store/useRideStore';
 
 const RIDE_STATUS_MAP = {
@@ -166,7 +165,7 @@ function calculateEtaMinutes(seconds, fallbackMinutes) {
 //   onCancel      () => void
 //   onShareETA    () => void  (optional)
 export default function ActiveJourneyTracker({ driver, onCancel, onDriverTap, remainingEtaSec, journeyLeg }) {
-  const { activeRide } = useRideStore();
+  const activeRide = useRideStore((s) => s.activeRide);
   const [localPhase, setLocalPhase] = useState('arriving');
   const [collapsed, setCollapsed] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
@@ -176,16 +175,14 @@ export default function ActiveJourneyTracker({ driver, onCancel, onDriverTap, re
 
   const etaMinutes = calculateEtaMinutes(remainingEtaSec, driver?.eta ?? 5);
 
-  // ── Listen to socket ride status changes ──────────────────────────────────
+  // ── Derive localPhase from Zustand store's activeRide.status ──────────────
+  // NO direct socket listener here — the store is the single source of truth.
+  // This prevents infinite render loops from double-registered listeners.
   useEffect(() => {
-    const unsubStatus = socketService.onRideStatusChange((data) => {
-      if (activeRide && data.rideId === activeRide._id) {
-        const mappedPhase = RIDE_STATUS_MAP[data.status] || 'arriving';
-        setTimeout(() => setLocalPhase(mappedPhase), 0);
-      }
-    });
-    return unsubStatus;
-  }, [activeRide]);
+    if (!activeRide?.status) return;
+    const mappedPhase = RIDE_STATUS_MAP[activeRide.status] || 'arriving';
+    setLocalPhase(mappedPhase);
+  }, [activeRide?.status]);
 
   // Sync localPhase with journeyLeg prop from the 2-leg map system
   useEffect(() => {

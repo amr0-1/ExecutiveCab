@@ -66,8 +66,12 @@ const passengerRadarCache = new Map();
 const RADAR_CACHE_TTL_MS = 10000;
 
 // ─── Driver disconnect grace period (HMR tolerance) ──────────────────────────
-const DISCONNECT_GRACE_PERIOD_MS = 12000; // 12 seconds reconnection window
+const DISCONNECT_GRACE_PERIOD_MS = 10000; // 10 seconds reconnection window
 const driverDisconnectTimers = new Map();
+
+// ─── Reference-counted driver sockets (prevents HMR ghost-offline) ────────────
+// Maps driverId → number of active sockets. Driver only goes offline when count === 0.
+const driverActiveSockets = new Map();
 
 // ─── Socket.IO JWT Authentication Middleware ─────────────────────────────────
 io.use(async (socket, next) => {
@@ -104,6 +108,13 @@ io.use(async (socket, next) => {
 // ─── Socket.IO Connection Handler ────────────────────────────────────────────
 io.on("connection", async (socket) => {
   console.log(`[socket] Connected: ${socket.id} (User: ${socket.user?.name || 'Unknown'}, Role: ${socket.user?.role})`);
+
+  // ── Reference-count: increment active sockets for this driver ─────────────────
+  if (socket.user?.role === 'driver') {
+    const prev = driverActiveSockets.get(socket.userId) || 0;
+    driverActiveSockets.set(socket.userId, prev + 1);
+    console.log(`[socket] Driver ${socket.user.name} socket count: ${prev + 1}`);
+  }
 
   // ── Clear any pending disconnect timer (HMR/reconnect tolerance) ─────────────
   if (socket.user?.role === 'driver' && driverDisconnectTimers.has(socket.userId)) {
@@ -289,7 +300,7 @@ io.on("connection", async (socket) => {
     }
   });
 
-  // ── Disconnect handler (with grace period for HMR/reconnect) ────────────────
+  // ── Disconnect handler (reference-counted + grace period) ───────────────────
   socket.on("disconnect", async () => {
     console.log(`[socket] Disconnected: ${socket.id} (User: ${socket.user?.name || 'Unknown'})`);
 
@@ -299,10 +310,22 @@ io.on("connection", async (socket) => {
     // Clean up radar cache for passengers
     passengerRadarCache.delete(socket.userId);
 
-    // ── Driver disconnect: start grace period timer ───────────────────────────
+    // ── Driver disconnect: reference-counted with grace period ────────────────
     if (socket.user?.role === 'driver') {
       const driverId = socket.userId;
       const driverName = socket.user.name;
+
+      // Decrement active socket count
+      const currentCount = driverActiveSockets.get(driverId) || 1;
+      const newCount = Math.max(0, currentCount - 1);
+      driverActiveSockets.set(driverId, newCount);
+      console.log(`[socket] Driver ${driverName} socket count after disconnect: ${newCount}`);
+
+      // Only start offline timer if ALL sockets for this driver are gone
+      if (newCount > 0) {
+        console.log(`[socket] Driver ${driverName} still has ${newCount} active socket(s) — skipping offline timer`);
+        return;
+      }
 
       // Clear any existing timer first
       if (driverDisconnectTimers.has(driverId)) {
@@ -311,8 +334,18 @@ io.on("connection", async (socket) => {
 
       // Set a grace period timer before marking offline
       const timerId = setTimeout(async () => {
-        console.log(`[socket] Grace period expired for driver ${driverName} — marking offline`);
+        console.log(`[socket] Grace period expired for driver ${driverName} — checking socket count`);
         driverDisconnectTimers.delete(driverId);
+
+        // Final safety check: if sockets reconnected during grace period, abort
+        const finalCount = driverActiveSockets.get(driverId) || 0;
+        if (finalCount > 0) {
+          console.log(`[socket] Driver ${driverName} reconnected (${finalCount} sockets) — aborting offline`);
+          return;
+        }
+
+        // Clean up the counter entry
+        driverActiveSockets.delete(driverId);
 
         try {
           await User.findByIdAndUpdate(driverId, {
@@ -331,7 +364,7 @@ io.on("connection", async (socket) => {
             timestamp: Date.now(),
           });
 
-          console.log(`[socket] Driver ${driverName} marked offline after grace period`);
+          console.log(`[socket] Driver ${driverName} marked offline after grace period (ref-count confirmed 0)`);
         } catch (err) {
           console.error('[socket] Grace period offline update failed:', err.message);
         }

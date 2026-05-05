@@ -197,6 +197,11 @@ exports.requestRide = async (req, res) => {
       let nearbyDrivers = [];
       try {
         nearbyDrivers = await findNearestDrivers(pickup.coordinates, 50000, 10);
+        console.log(`[rideController] $near query at [${pickup.coordinates}] → Found ${nearbyDrivers.length} drivers`);
+        nearbyDrivers.forEach((d, i) => {
+          const loc = d.current_location?.coordinates || [0, 0];
+          console.log(`  [${i}] ${d.name} (${d._id}) @ [${loc}] | online=${d.driver_profile?.is_online} avail=${d.driver_profile?.is_available} status=${d.driver_profile?.account_status}`);
+        });
       } catch (geoErr) {
         console.warn('[rideController] Geo query failed:', geoErr.message);
       }

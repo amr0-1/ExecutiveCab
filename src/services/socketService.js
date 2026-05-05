@@ -1,9 +1,15 @@
 // ═══════════════════════════════════════════════════════════════════════════
-//  socketService.js — Socket.io Client Singleton
+//  socketService.js — Socket.io Client Singleton (Queued Initialization)
 //
 //  Manages the real-time WebSocket connection to the ExecutiveCab backend.
 //  Handles JWT authentication, ride room management, driver location
 //  streaming, and ride status change events.
+//
+//  KEY FEATURE: Initialization Queue
+//  If a consumer calls onNewRideRequest() (or any listener method) BEFORE
+//  the socket connects, the listener binding is pushed to a queue.
+//  The queue is flushed the moment the socket's `connect` event fires.
+//  This prevents the "silent deaf" race condition on mount.
 //
 //  Usage:
 //    import socketService from '../services/socketService';
@@ -22,10 +28,66 @@ let socket = null;
 let isConnecting = false;
 let reconnectAttempts = 0;
 const MAX_RECONNECT_ATTEMPTS = 10;
-const listeners = new Set();
+const connectionListeners = new Set();
 
-function notifyListeners(event, data) {
-  listeners.forEach((l) => l(event, data));
+// ─── Initialization Queue ────────────────────────────────────────────────────
+// Queued listener bindings: [ { event, callback }, ... ]
+// Flushed on socket `connect`. Prevents the silent-deaf race condition.
+const pendingListenerQueue = [];
+const pendingActionQueue = [];
+
+function notifyConnectionListeners(event, data) {
+  connectionListeners.forEach((l) => l(event, data));
+}
+
+/**
+ * Safely bind a socket event listener.
+ * If the socket isn't connected yet, queue the binding for flush on connect.
+ * Returns an unsubscribe function in all cases.
+ */
+function safeOn(event, callback) {
+  if (socket) {
+    socket.on(event, callback);
+  } else {
+    pendingListenerQueue.push({ event, callback });
+  }
+  return () => {
+    if (socket) {
+      socket.off(event, callback);
+    } else {
+      // Remove from pending queue if socket hasn't connected yet
+      const idx = pendingListenerQueue.findIndex(
+        (q) => q.event === event && q.callback === callback
+      );
+      if (idx !== -1) pendingListenerQueue.splice(idx, 1);
+    }
+  };
+}
+
+/**
+ * Flush all pending listener bindings onto the live socket.
+ * Called exactly once per connection establishment.
+ */
+function flushPendingQueue() {
+  if (!socket) return;
+
+  // Flush listeners
+  if (pendingListenerQueue.length > 0) {
+    console.log(`[socketService] Flushing ${pendingListenerQueue.length} queued listener(s)`);
+  }
+  while (pendingListenerQueue.length > 0) {
+    const { event, callback } = pendingListenerQueue.shift();
+    socket.on(event, callback);
+  }
+
+  // Flush pending actions (like joining rooms)
+  if (pendingActionQueue.length > 0) {
+    console.log(`[socketService] Flushing ${pendingActionQueue.length} queued action(s)`);
+  }
+  while (pendingActionQueue.length > 0) {
+    const action = pendingActionQueue.shift();
+    action();
+  }
 }
 
 // ─── Public API ──────────────────────────────────────────────────────────────
@@ -36,7 +98,8 @@ const socketService = {
    * No-ops if already connected or connecting.
    */
   connect() {
-    if (socket?.connected || isConnecting) return;
+    // If a socket instance already exists (connected or attempting to reconnect), no-op.
+    if (socket || isConnecting) return;
 
     const token = localStorage.getItem(TOKEN_KEY);
     if (!token) {
@@ -59,19 +122,23 @@ const socketService = {
       isConnecting = false;
       reconnectAttempts = 0;
       console.log('[socketService] Connected:', socket.id);
-      notifyListeners('connected', { id: socket.id });
+
+      // ── Flush queued listeners now that socket is live ──────────────────
+      flushPendingQueue();
+
+      notifyConnectionListeners('connected', { id: socket.id });
     });
 
     socket.on('disconnect', (reason) => {
       console.log('[socketService] Disconnected:', reason);
-      notifyListeners('disconnected', { reason });
+      notifyConnectionListeners('disconnected', { reason });
     });
 
     socket.on('connect_error', (err) => {
       isConnecting = false;
       reconnectAttempts++;
       console.warn('[socketService] Connection error:', err.message);
-      notifyListeners('error', { message: err.message });
+      notifyConnectionListeners('error', { message: err.message });
 
       if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
         console.error('[socketService] Max reconnect attempts reached');
@@ -113,7 +180,17 @@ const socketService = {
    * Join a ride-specific room to receive updates.
    */
   joinRide(rideId) {
-    if (!socket?.connected || !rideId) return;
+    if (!rideId) return;
+
+    if (!socket?.connected) {
+      // If not connected yet, queue the room join
+      pendingActionQueue.push(() => {
+        socket.emit('ride:join', rideId);
+        console.log('[socketService] Queued join fired:', rideId);
+      });
+      return;
+    }
+
     socket.emit('ride:join', rideId);
     console.log('[socketService] Joined ride room:', rideId);
   },
@@ -137,9 +214,7 @@ const socketService = {
    * @returns {() => void} Unsubscribe function
    */
   onDriverLocation(callback) {
-    if (!socket) return () => {};
-    socket.on('driver:location', callback);
-    return () => socket?.off('driver:location', callback);
+    return safeOn('driver:location', callback);
   },
 
   /**
@@ -162,9 +237,7 @@ const socketService = {
    * @returns {() => void} Unsubscribe function
    */
   onRideStatusChange(callback) {
-    if (!socket) return () => {};
-    socket.on('ride:status-change', callback);
-    return () => socket?.off('ride:status-change', callback);
+    return safeOn('ride:status-change', callback);
   },
 
   /**
@@ -174,9 +247,7 @@ const socketService = {
    * @returns {() => void} Unsubscribe function
    */
   onNewRideRequest(callback) {
-    if (!socket) return () => {};
-    socket.on('ride:new-request', callback);
-    return () => socket?.off('ride:new-request', callback);
+    return safeOn('ride:new-request', callback);
   },
 
   /**
@@ -186,9 +257,7 @@ const socketService = {
    * @returns {() => void} Unsubscribe function
    */
   onRideCancelled(callback) {
-    if (!socket) return () => {};
-    socket.on('ride:cancelled', callback);
-    return () => socket?.off('ride:cancelled', callback);
+    return safeOn('ride:cancelled', callback);
   },
 
   // ── Connection State Listener ────────────────────────────────────────────
@@ -200,8 +269,8 @@ const socketService = {
    * @returns {() => void} Unsubscribe function
    */
   onConnectionChange(listener) {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
+    connectionListeners.add(listener);
+    return () => connectionListeners.delete(listener);
   },
 
   // ── Ride Matching (passenger-side) ────────────────────────────────────────
@@ -213,9 +282,7 @@ const socketService = {
    * @returns {() => void} Unsubscribe function
    */
   onRideMatched(callback) {
-    if (!socket) return () => {};
-    socket.on('ride:matched', callback);
-    return () => socket?.off('ride:matched', callback);
+    return safeOn('ride:matched', callback);
   },
 
   /**
@@ -226,9 +293,7 @@ const socketService = {
    * @returns {() => void} Unsubscribe function
    */
   onRideTimeoutWarning(callback) {
-    if (!socket) return () => {};
-    socket.on('ride:timeout-warning', callback);
-    return () => socket?.off('ride:timeout-warning', callback);
+    return safeOn('ride:timeout-warning', callback);
   },
 
   /**
@@ -239,9 +304,7 @@ const socketService = {
    * @returns {() => void} Unsubscribe function
    */
   onRideAutoCanceled(callback) {
-    if (!socket) return () => {};
-    socket.on('ride:auto-canceled', callback);
-    return () => socket?.off('ride:auto-canceled', callback);
+    return safeOn('ride:auto-canceled', callback);
   },
 
   // ── Chat Messages ─────────────────────────────────────────────────────────
@@ -253,9 +316,7 @@ const socketService = {
    * @returns {() => void} Unsubscribe function
    */
   onMessageReceived(callback) {
-    if (!socket) return () => {};
-    socket.on('message:received', callback);
-    return () => socket?.off('message:received', callback);
+    return safeOn('message:received', callback);
   },
 
   // ── Passenger Radar (Pre-Match Discovery) ─────────────────────────────────
@@ -279,9 +340,7 @@ const socketService = {
    * @returns {() => void} Unsubscribe function
    */
   onNearbyDrivers(callback) {
-    if (!socket) return () => {};
-    socket.on('drivers:nearby', callback);
-    return () => socket?.off('drivers:nearby', callback);
+    return safeOn('drivers:nearby', callback);
   },
 
   // ── Admin Fleet Sync ──────────────────────────────────────────────────────
@@ -294,9 +353,7 @@ const socketService = {
    * @returns {() => void} Unsubscribe function
    */
   onFleetSync(callback) {
-    if (!socket) return () => {};
-    socket.on('fleet:sync', callback);
-    return () => socket?.off('fleet:sync', callback);
+    return safeOn('fleet:sync', callback);
   },
 
   // ── Notification Broadcast ──────────────────────────────────────────────
@@ -309,9 +366,7 @@ const socketService = {
    * @returns {() => void} Unsubscribe function
    */
   onNotificationBroadcast(callback) {
-    if (!socket) return () => {};
-    socket.on('notification:broadcast', callback);
-    return () => socket?.off('notification:broadcast', callback);
+    return safeOn('notification:broadcast', callback);
   },
 
   // ── Emergency Alert ─────────────────────────────────────────────────────
@@ -324,9 +379,7 @@ const socketService = {
    * @returns {() => void} Unsubscribe function
    */
   onEmergencyAlert(callback) {
-    if (!socket) return () => {};
-    socket.on('emergency:alert', callback);
-    return () => socket?.off('emergency:alert', callback);
+    return safeOn('emergency:alert', callback);
   },
 };
 

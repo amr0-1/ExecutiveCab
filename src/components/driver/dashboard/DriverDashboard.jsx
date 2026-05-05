@@ -10,6 +10,7 @@ import ActiveNavigationUI from '../ride/ActiveNavigationUI';
 import RideCompletionSheet from '../ride/RideCompletionSheet';
 import DriverMap from '../map/DriverMap';
 import socketService from '../../../services/socketService';
+import useDriverStore from '../../../store/useDriverStore';
 import { getUser } from '../../../utils/devAuth';
 import './DriverDashboard.css';
 
@@ -33,6 +34,15 @@ function bearingBetween([lng1, lat1], [lng2, lat2]) {
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 
+// ─── Sequential ride status labels ──────────────────────────────────────────
+const STATUS_SEQUENCE = ['accepted', 'en_route_to_pickup', 'arrived', 'in_progress', 'completed'];
+const STATUS_LABELS = {
+  accepted: 'Start Navigation',
+  en_route_to_pickup: 'Arrived at Pickup',
+  arrived: 'Start Trip',
+  in_progress: 'Complete Ride',
+};
+
 export default function DriverDashboard() {
   const [isOnline, setIsOnline] = useState(false);
   const [activeTab, setActiveTab] = useState('home');
@@ -42,10 +52,17 @@ export default function DriverDashboard() {
   const [driverLocation, setDriverLocation] = useState(null);
   const [toggleError, setToggleError] = useState(null);
 
-  // ── Active ride state ──────────────────────────────────────────────────────
-  const [activeRide, setActiveRide] = useState(null);
-  const [incomingRequest, setIncomingRequest] = useState(null);
-  const [completedTrip, setCompletedTrip] = useState(null);
+  // ── Zustand driver store — centralized socket state ─────────────────────
+  const {
+    incomingRequest,
+    activeRide,
+    completedTrip,
+    setActiveRide,
+    updateRideStatus,
+    dismissRequest,
+    setCompletedTrip,
+    clearCompletedTrip,
+  } = useDriverStore();
 
   // ── Helper: push location with fallback ─────────────────────────────────────
   const pushLocationWithFallback = useCallback(() => {
@@ -110,7 +127,7 @@ export default function DriverDashboard() {
   }, []);
 
   // ── Fetch active ride on mount ─────────────────────────────────────────────
-  const fetchActiveRide = useCallback(async () => {
+  const fetchActiveRideFromAPI = useCallback(async () => {
     try {
       const res = await fetch('/api/driver/active-ride', { headers: authHeaders() });
       if (res.status === 404) return; // no active ride
@@ -121,7 +138,7 @@ export default function DriverDashboard() {
     } catch (err) {
       console.error('[DriverDashboard] Failed to fetch active ride:', err.message);
     }
-  }, []);
+  }, [setActiveRide]);
 
   // ── Accept ride handler ────────────────────────────────────────────────────
   const handleAcceptRide = useCallback(async (request) => {
@@ -134,19 +151,18 @@ export default function DriverDashboard() {
       const json = await res.json();
       if (res.ok && json.success) {
         setActiveRide(json.ride);
-        setIncomingRequest(null);
         setActiveTab('home');
       } else {
         console.error('[DriverDashboard] Accept failed:', json.message);
-        setIncomingRequest(null);
+        dismissRequest();
       }
     } catch (err) {
       console.error('[DriverDashboard] Accept error:', err.message);
-      setIncomingRequest(null);
+      dismissRequest();
     }
-  }, []);
+  }, [setActiveRide, dismissRequest]);
 
-  // ── Update ride status handler ─────────────────────────────────────────────
+  // ── Update ride status handler (sequential state machine) ──────────────────
   const handleUpdateStatus = useCallback(async (status) => {
     if (!activeRide?._id) return;
     try {
@@ -170,16 +186,15 @@ export default function DriverDashboard() {
             platformFee: Math.round((activeRide.estimated_fare || 0) * 0.05),
             total: activeRide.estimated_fare || 0,
           });
-          setActiveRide(null);
           fetchStats(); // Refresh stats after completion
         } else {
-          setActiveRide((prev) => ({ ...prev, status }));
+          updateRideStatus(status);
         }
       }
     } catch (err) {
       console.error('[DriverDashboard] Status update error:', err.message);
     }
-  }, [activeRide, fetchStats]);
+  }, [activeRide, updateRideStatus, setCompletedTrip, fetchStats]);
 
   // ── Rating submit handler ──────────────────────────────────────────────────
   const handleCompletionSubmit = useCallback(async ({ rating }) => {
@@ -194,64 +209,20 @@ export default function DriverDashboard() {
         console.error('[DriverDashboard] Rating error:', err.message);
       }
     }
-    setCompletedTrip(null);
-  }, [completedTrip]);
+    clearCompletedTrip();
+  }, [completedTrip, clearCompletedTrip]);
 
-  // ── Socket + lifecycle ─────────────────────────────────────────────────────
+  // ── Socket + lifecycle — initialize ONCE ───────────────────────────────────
   useEffect(() => {
     const user = getUser();
     if (user) {
       socketService.connect();
       setTimeout(() => {
         fetchStats();
-        fetchActiveRide();
+        fetchActiveRideFromAPI();
       }, 0);
     }
-  }, [fetchStats, fetchActiveRide]);
-
-  useEffect(() => {
-    // Listen for incoming ride requests
-    const unsubRequest = socketService.onNewRideRequest((data) => {
-      // Only show if no active ride
-      if (!activeRide) {
-        // Safely extract passenger info with optional chaining
-        const passenger = data?.passenger || {};
-        setIncomingRequest({
-          rideId: data?.rideId || null,
-          passengerName: passenger?.name || 'Guest',
-          passengerPhone: passenger?.phone || '',
-          passengerProfilePhoto: passenger?.profilePhoto || null,
-          pickup_address: data?.pickup_address || 'Pickup Location',
-          dropoff_address: data?.dropoff_address || 'Destination',
-          distance_meters: data?.distance_meters || 0,
-          estimated_duration_mins: data?.estimated_duration_mins || 0,
-          estimatedFare: data?.estimatedFare || 0,
-          tier: data?.tier || 'Economy',
-          pickup: data?.pickup || null,
-          dropoff: data?.dropoff || null,
-        });
-      }
-    });
-
-    // Listen for ride cancellations (passenger cancelled)
-    const unsubCancel = socketService.onRideCancelled(() => {
-      setActiveRide(null);
-      setIncomingRequest(null);
-    });
-
-    // Listen for ride status changes
-    const unsubStatus = socketService.onRideStatusChange((data) => {
-      if (data.status === 'cancelled') {
-        setActiveRide(null);
-      }
-    });
-
-    return () => {
-      unsubRequest();
-      unsubCancel();
-      unsubStatus();
-    };
-  }, [activeRide]); // Depend on activeRide so the closure isn't stale
+  }, [fetchStats, fetchActiveRideFromAPI]);
 
   useEffect(() => {
     if (watchIdRef.current !== null && navigator.geolocation) {
@@ -353,16 +324,16 @@ export default function DriverDashboard() {
   // ── Determine if driver is navigating (has an active accepted+ ride) ───────
   const isNavigating = activeRide && ['accepted', 'en_route_to_pickup', 'arrived', 'in_progress'].includes(activeRide.status);
 
-  // ── Determine next status action ───────────────────────────────────────────
+  // ── Determine next status action from the sequential state machine ─────────
   const getNextAction = () => {
     if (!activeRide) return null;
-    switch (activeRide.status) {
-      case 'accepted': return { label: 'Start Navigation', status: 'en_route_to_pickup' };
-      case 'en_route_to_pickup': return { label: 'Arrived at Pickup', status: 'arrived' };
-      case 'arrived': return { label: 'Start Trip', status: 'in_progress' };
-      case 'in_progress': return { label: 'Complete Ride', status: 'completed' };
-      default: return null;
-    }
+    const currentIdx = STATUS_SEQUENCE.indexOf(activeRide.status);
+    if (currentIdx === -1 || currentIdx >= STATUS_SEQUENCE.length - 1) return null;
+    const nextStatus = STATUS_SEQUENCE[currentIdx + 1];
+    return {
+      label: STATUS_LABELS[activeRide.status] || `Set ${nextStatus}`,
+      status: nextStatus,
+    };
   };
 
   const nextAction = getNextAction();
@@ -417,7 +388,7 @@ export default function DriverDashboard() {
                 </div>
               )}
 
-              {/* Active ride status action button */}
+              {/* Active ride status action button — sequential state machine */}
               {nextAction && (
                 <motion.button
                   style={{
@@ -441,6 +412,24 @@ export default function DriverDashboard() {
                 >
                   {nextAction.label}
                 </motion.button>
+              )}
+
+              {/* Current ride status indicator */}
+              {activeRide && (
+                <div style={{
+                  marginTop: '10px',
+                  padding: '10px 14px',
+                  background: 'rgba(200, 191, 176, 0.06)',
+                  border: '1px solid rgba(200, 191, 176, 0.12)',
+                  borderRadius: '8px',
+                  fontSize: '11px',
+                  fontFamily: "'JetBrains Mono', monospace",
+                  color: 'rgba(200,191,176,0.5)',
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                }}>
+                  Current status: <span style={{ color: 'rgba(200,191,176,0.85)' }}>{activeRide.status || 'UNKNOWN'}</span>
+                </div>
               )}
             </motion.div>
           )}
@@ -489,11 +478,11 @@ export default function DriverDashboard() {
 
         {/* Floating overlays inside the map pane */}
 
-        {/* Incoming ride request sheet */}
+        {/* Incoming ride request sheet — driven by Zustand store */}
         <RideRequestSheet
           request={incomingRequest}
           onAccept={handleAcceptRide}
-          onReject={() => setIncomingRequest(null)}
+          onReject={dismissRequest}
         />
 
         {/* Active navigation HUD when on a ride */}

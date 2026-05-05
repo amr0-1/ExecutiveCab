@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import * as turf from '@turf/turf';
 import socketService from '../services/socketService';
+import useRideStore from '../store/useRideStore';
 import {
   DEFAULT_LOCATION,
   TRIP_ROUTE,
@@ -271,6 +272,10 @@ function createVehicleLayer(initialCoords) {
           // Disable auto matrix computation — we override via projection matrix
           vehicleModel.matrixAutoUpdate = false;
 
+          if (!threeScene) {
+            console.warn('[3d-car-layer] Scene destroyed before GLB loaded. Aborting add.');
+            return;
+          }
           threeScene.add(vehicleModel);
           map.triggerRepaint();
         },
@@ -419,6 +424,11 @@ function createIdleDriversLayer(drivers) {
           const maxDim     = Math.max(rawSize.x, rawSize.y, rawSize.z);
           normFactor_      = (carLengthM / (maxDim || 1)) * MANUAL_SCALE_BOOST;
 
+          if (!threeScene) {
+            console.warn('[3d-idle-drivers-layer] Scene destroyed before GLB loaded. Aborting add.');
+            return;
+          }
+
           drivers.forEach((driver, i) => {
             // Independent scene-graph clone per driver (preserves materials)
             const clone = SkeletonUtils.clone(gltf.scene);
@@ -548,7 +558,7 @@ function createIdleDriversLayer(drivers) {
 //    • The SVG DOM marker is rendered at the vehicle position to provide the
 //      halo glow effect; it is visually superseded by the GLB once loaded.
 // ═══════════════════════════════════════════════════════════════════════════════
-export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userLocation, onMapClick, routeCoords, pickupCoords, dropoffCoords, onJourneyLegChange }) {
+export default function ExecutiveMap({ phase = 'discovery', activeRide: activeRideProp, onVehicleMove, userLocation, onMapClick, routeCoords, pickupCoords, dropoffCoords, onJourneyLegChange }) {
   const mapContainerRef       = useRef(null);
   const mapRef                = useRef(null);
   const idleLayerRef          = useRef(null);       // createIdleDriversLayer() instance
@@ -912,239 +922,61 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
     };
   }, []);
 
-  // ── rAF animation loop — drives both SVG halo marker and Three.js layer ────
-  //  Now uses Turf.js `along()` for smooth interpolation along the route
-  //  LineString, and `turf.bearing()` for proper forward-facing heading.
-  //  Falls back to simple lerp on mock route if no turf linestring available.
   const animateVehicle = useCallback((timestamp) => {
     const map = mapRef.current;
     if (!map) return;
 
-    // Resolve the active route coordinates (real API route or mock fallback)
-    const activeRoute = routeLineRef.current
-      ? null // using turf.along mode
-      : MOCK_ROUTE_COORDS;
-
+    // Calculate time elapsed to ensure smooth driving speed regardless of frame drops
     const dt = lastTsRef.current
       ? Math.min((timestamp - lastTsRef.current) / 1000, 0.1)
       : 0;
     lastTsRef.current = timestamp;
 
-    let currentPos, bearing, bearingRad, nextPoint;
-
     if (routeLineRef.current && routeDistanceRef.current > 0) {
-      // ── Turf.js smooth interpolation along real Directions API route ────
-      let targetDist = interpRef.current;
-      const liveLoc = driverLocationRef.current;
+      // Drive car at exactly ~100km/h (0.03 kilometers per second)
+      let targetDist = interpRef.current + (dt * 0.03); 
 
-      if (liveLoc) {
-        // Snap the live driver ping to the active route line to find their true distance progress
-        const snapped = turf.nearestPointOnLine(routeLineRef.current, turf.point(liveLoc));
-        targetDist = snapped.properties.location || interpRef.current;
-      } else {
-        // Mock fallback movement if no socket data yet
-        targetDist += dt * 0.008;
-      }
-
-      // Prevent backwards jitter — only advance forward
       if (targetDist < interpRef.current) targetDist = interpRef.current;
+      interpRef.current = targetDist; 
 
-      // Smoothly interpolate current rendered position towards the true target distance
-      const distDiff = targetDist - interpRef.current;
-      if (distDiff > 0.0005) {
-        // dynamic speed to catch up if lagging
-        const speed = distDiff > 0.05 ? 0.03 : 0.012; 
-        const step = dt * speed;
-        interpRef.current = Math.min(targetDist, interpRef.current + step);
+      // ── Check if current leg is complete ─────────
+      if (interpRef.current >= routeDistanceRef.current) {
+        interpRef.current = routeDistanceRef.current;
+        
+        // Snap to exact end position of the line
+        const finalPoint = turf.along(routeLineRef.current, interpRef.current, { units: 'kilometers' });
+        if (vehicleLayerRef.current) {
+          vehicleLayerRef.current.setCoords(finalPoint.geometry.coordinates);
+        }
+        
+        cancelAnimationFrame(animFrameRef.current);
+        return; // HALT. Waiting for driver to click the next status button.
       }
 
+      // ── Move car and aim headlights ─────────
       const currentPoint = turf.along(routeLineRef.current, interpRef.current, { units: 'kilometers' });
       const nextDist = Math.min(interpRef.current + 0.02, routeDistanceRef.current);
       const nextPt = turf.along(routeLineRef.current, nextDist, { units: 'kilometers' });
 
-      currentPos = currentPoint.geometry.coordinates;
-      nextPoint = nextPt.geometry.coordinates;
-      bearing = turf.bearing(currentPoint, nextPt);
-      bearingRad = (bearing * Math.PI) / 180;
+      const currentPos = currentPoint.geometry.coordinates;
+      const bearing = turf.bearing(currentPoint, nextPt);
+      const bearingRad = (bearing * Math.PI) / 180;
 
-    } else {
-      // ── Fallback: simple segment lerp on mock route ─────────────────────
-      const SPEED = 0.18;
-      interpRef.current += dt * SPEED;
-
-      if (interpRef.current >= 1) {
-        interpRef.current -= 1;
-        routeIndexRef.current += 1;
+      if (vehicleLayerRef.current) {
+        vehicleLayerRef.current.setCoords(currentPos);
+        vehicleLayerRef.current.setBearing(bearingRad);
       }
 
-      const idx  = routeIndexRef.current;
-      const from = activeRoute[idx];
-      const to   = activeRoute[idx + 1];
-
-      if (!from || !to) {
-        routeIndexRef.current = 0;
-        interpRef.current     = 0;
-        animFrameRef.current  = requestAnimationFrame(animateVehicleRef.current);
-        return;
-      }
-
-      currentPos = lerpCoord(from, to, interpRef.current);
-      nextPoint = to;
-      bearing = calcBearing(from, to);
-      bearingRad = bearing * (Math.PI / 180);
-    }
-
-    // ── Check if current leg is complete → trigger leg transition ─────────
-    if (
-      routeLineRef.current &&
-      routeDistanceRef.current > 0 &&
-      interpRef.current >= routeDistanceRef.current &&
-      !legTransitioningRef.current
-    ) {
-      const currentLeg = journeyLegRef.current;
-
-      if (currentLeg === 'enroute') {
-        // Leg 1 complete → Driver has arrived at pickup. Start Leg 2.
-        legTransitioningRef.current = true;
-        journeyLegRef.current = 'inprogress';
-        onJourneyLegChangeRef.current?.('inprogress');
-
-        cancelAnimationFrame(animFrameRef.current);
-
-        // Fetch Leg 2 route: Pickup → Destination
-        (async () => {
-          const map = mapRef.current;
-          if (!map) return;
-
-          let leg2Coords = null;
-          const pCoords = pickupCoords;
-          const dCoords = dropoffCoords;
-
-          if (pCoords && dCoords) {
-            const result = await fetchDirectionsRoute(pCoords, dCoords);
-            if (result) {
-              leg2Coords = result.coordinates;
-              routeStepsRef.current = result.steps;
-              routeDurationRef.current = result.duration;
-            }
-          }
-
-          // Fallback to routeCoords (the original estimation route) or mock
-          const finalCoords = leg2Coords || routeCoords || MOCK_ROUTE_COORDS;
-
-          // Rebuild turf line for Leg 2
-          if (finalCoords.length >= 2) {
-            routeLineRef.current = turf.lineString(finalCoords);
-            routeDistanceRef.current = turf.length(routeLineRef.current, { units: 'kilometers' });
-          }
-
-          // Paint Leg 2 route
-          map.getSource(ROUTE_SOURCE_ID)?.setData({
-            type: 'Feature',
-            geometry: { type: 'LineString', coordinates: finalCoords },
-          });
-
-          // Update vehicle position to leg start
-          if (vehicleLayerRef.current) {
-            vehicleLayerRef.current.setCoords(finalCoords[0]);
-          }
-
-          // Reset animation state for new leg
-          interpRef.current = 0;
-          routeIndexRef.current = 0;
-          lastTsRef.current = null;
-          legTransitioningRef.current = false;
-
-          // Resume animation
-          animFrameRef.current = requestAnimationFrame(animateVehicleRef.current);
-        })();
-
-        return; // Don't continue this frame — leg transition handles the rest
-      }
-
-      if (currentLeg === 'inprogress') {
-        // Leg 2 complete → Ride finished
-        onJourneyLegChangeRef.current?.('completed');
-        cancelAnimationFrame(animFrameRef.current);
-        return;
-      }
-    }
-
-    // ── Throttled coordinate callback (once per second) ──────────────────
-    if (onVehicleMoveRef.current && timestamp - lastMoveTsRef.current > 1000) {
-      lastMoveTsRef.current = timestamp;
-
-      // Compute remaining distance & ETA from current position
-      let remainingKm = 0;
-      let remainingEtaSec = 0;
-      let currentInstruction = 'Calculating route…';
-      let currentStepModifier = '';
-
-      if (routeLineRef.current && routeDistanceRef.current > 0) {
-        remainingKm = Math.max(0, routeDistanceRef.current - interpRef.current);
-        const fraction = routeDistanceRef.current > 0
-          ? interpRef.current / routeDistanceRef.current
-          : 0;
-        remainingEtaSec = Math.max(0, routeDurationRef.current * (1 - fraction));
-
-        // Find the active turn-by-turn step based on current position
-        const steps = routeStepsRef.current;
-        if (steps.length > 0) {
-          let accDist = 0;
-          const travelledM = interpRef.current * 1000;
-          for (let i = 0; i < steps.length; i++) {
-            accDist += steps[i].distance;
-            if (accDist >= travelledM) {
-              currentInstruction = steps[i].instruction || `Continue on ${steps[i].name}`;
-              currentStepModifier = steps[i].modifier || '';
-              break;
-            }
-          }
-        }
-      }
-
-      onVehicleMoveRef.current({
-        current: currentPos,
-        next: nextPoint,
-        remainingKm,
-        remainingEtaSec,
-        currentInstruction,
-        currentStepModifier,
+      // Lock Camera to the car
+      map.jumpTo({
+        center: currentPos,
+        bearing: bearing,
+        pitch: 55,
+        zoom: 15.5,
       });
+
+      animFrameRef.current = requestAnimationFrame(animateVehicleRef.current);
     }
-
-    // ── Update Three.js custom layer (geo-anchored 3D model) ─────────────
-    const layer = vehicleLayerRef.current;
-    if (layer) {
-      layer.setCoords(currentPos);
-      layer.setBearing(bearingRad);
-    }
-
-    // ── Trim route display — show only remaining path ahead ───────────────
-    if (routeLineRef.current) {
-      const sliced = turf.lineSlice(
-        turf.point(currentPos),
-        turf.point(routeLineRef.current.geometry.coordinates.slice(-1)[0]),
-        routeLineRef.current,
-      );
-      map.getSource(ROUTE_SOURCE_ID)?.setData(sliced);
-    } else {
-      const remainingCoords = [currentPos, ...MOCK_ROUTE_COORDS.slice(routeIndexRef.current + 1)];
-      map.getSource(ROUTE_SOURCE_ID)?.setData({
-        type: 'Feature',
-        geometry: { type: 'LineString', coordinates: remainingCoords },
-      });
-    }
-
-    // ── Cinematic camera follow ───────────────────────────────────────────
-    map.jumpTo({
-      center:  currentPos,
-      bearing: bearing,
-      pitch:   55,
-      zoom:    15.5,
-    });
-
-    animFrameRef.current = requestAnimationFrame(animateVehicleRef.current);
   }, []);
 
   // Keep animateVehicleRef current so the recursive rAF call always resolves
@@ -1226,17 +1058,20 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
     const map = mapRef.current;
     if (!map || !map.isStyleLoaded()) return;
 
-    // Dispose idle layer if still present
     disposeIdleLayer();
+
+    // 🚨 1. INSTANT CLEAR: Wipe the matching/estimation route immediately
+    // so it doesn't linger while we calculate the driver's approach
+    map.getSource(ROUTE_SOURCE_ID)?.setData({
+      type: 'Feature',
+      geometry: { type: 'LineString', coordinates: [] },
+    });
 
     // ── 2-Leg Journey: Start with Leg 1 (Driver → Pickup) ─────────────────
     journeyLegRef.current = 'enroute';
     legTransitioningRef.current = false;
     onJourneyLegChangeRef.current?.('enroute');
 
-    // Determine driver start position:
-    // 1) Live driver location from Socket.io
-    // 2) A mock offset from pickup (simulate driver 1-2km away)
     let driverStartCoords = driverLocationRef.current;
     if (!driverStartCoords && pickupCoords) {
       // Mock driver start ~1.5km away from pickup
@@ -1249,20 +1084,23 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
     // Resolve Leg 1 route coordinates
     let leg1Coords = null;
     if (driverStartCoords && pickupCoords) {
-      // Fetch real street-snapped route: Driver → Pickup
       const result = await fetchDirectionsRoute(driverStartCoords, pickupCoords);
       if (result) {
         leg1Coords = result.coordinates;
         routeStepsRef.current = result.steps;
         routeDurationRef.current = result.duration;
+      } else {
+        // 🚨 2. STRICT FALLBACK: If Mapbox fails, draw a straight line from
+        // Driver to Pickup. NEVER fall back to 'routeCoords' (destination).
+        leg1Coords = [driverStartCoords, pickupCoords];
       }
     }
 
-    // Fallback chain: API route → routeCoords prop → mock route
-    const activeRouteCoords = leg1Coords || routeCoords || MOCK_ROUTE_COORDS;
+    // Assign the route (guaranteed to be Driver -> Pickup now)
+    const activeRouteCoords = leg1Coords;
 
     // Build turf linestring for along() calculations
-    if (activeRouteCoords.length >= 2) {
+    if (activeRouteCoords && activeRouteCoords.length >= 2) {
       routeLineRef.current = turf.lineString(activeRouteCoords);
       routeDistanceRef.current = turf.length(routeLineRef.current, { units: 'kilometers' });
     }
@@ -1292,7 +1130,7 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
       center:   startCoord,
       zoom:     15.5,
       pitch:    55,
-      bearing:  activeRouteCoords.length >= 2 ? calcBearing(activeRouteCoords[0], activeRouteCoords[1]) : 0,
+      bearing:  activeRouteCoords && activeRouteCoords.length >= 2 ? calcBearing(activeRouteCoords[0], activeRouteCoords[1]) : 0,
       duration: 1800,
       easing:   (t) => (t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t),
     });
@@ -1301,8 +1139,9 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
     routeIndexRef.current = 0;
     interpRef.current     = 0;
     lastTsRef.current     = null;
-    animFrameRef.current  = requestAnimationFrame(animateVehicle);
-  }, [animateVehicle, disposeIdleLayer, routeCoords, pickupCoords, dropoffCoords]);
+    animFrameRef.current  = requestAnimationFrame(animateVehicleRef.current);
+
+  }, [disposeIdleLayer, pickupCoords]);
 
   // ── Phase transitions ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -1382,6 +1221,131 @@ export default function ExecutiveMap({ phase = 'discovery', onVehicleMove, userL
       map.easeTo({ center: NYC_CENTER, zoom: 13.5, pitch: 28, bearing: -8, duration: 1200 });
     }
   }, [phase, startActiveRide, showConfirmVehicle]);
+
+
+  // ── PURE SIMULATION CONTROLLER (No Sockets) ─────────────────────────────
+  // This completely overrides live GPS and explicitly animates the car based 
+  // ONLY on the backend ride status (accepted -> arrived -> in_progress -> completed)
+  const activeRide = useRideStore((s) => s.activeRide);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded() || !activeRide) return;
+
+    const syncMapToStatus = async () => {
+      
+      // 🚨 HELPER: Safely attach the 3D car WITHOUT destroying it.
+      // This prevents the GLB model from vanishing while loading.
+      const ensureCarLayer = (startCoord) => {
+        if (!map.getLayer('3d-car-layer')) {
+          const layer = createVehicleLayer(startCoord);
+          vehicleLayerRef.current = layer;
+          map.addLayer(layer);
+        }
+        if (vehicleLayerRef.current) {
+           vehicleLayerRef.current.setScaleMode('active');
+           vehicleLayerRef.current.setCoords(startCoord);
+        }
+      };
+
+      // 🟢 PHASE 1: DRIVER TO PICKUP (Leg 1)
+      if (activeRide.status === 'accepted' || activeRide.status === 'en_route_to_pickup') {
+        if (journeyLegRef.current === 'enroute') return; // Prevent loop
+        journeyLegRef.current = 'enroute';
+        disposeIdleLayer();
+
+        // Wipe destination lines
+        map.getSource(ROUTE_SOURCE_ID)?.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: [] } });
+
+        // Force the driver to spawn ~1.5km away so we can watch them drive in
+        let driverStart = pickupCoords ? [pickupCoords[0] - 0.015, pickupCoords[1] + 0.010] : [0,0];
+
+        let leg1Coords = [driverStart, pickupCoords]; 
+        if (pickupCoords) {
+          const result = await fetchDirectionsRoute(driverStart, pickupCoords);
+          if (result) leg1Coords = result.coordinates;
+        }
+
+        // Draw Leg 1 Line
+        routeLineRef.current = turf.lineString(leg1Coords);
+        routeDistanceRef.current = turf.length(routeLineRef.current, { units: 'kilometers' });
+
+        map.getSource(ROUTE_SOURCE_ID)?.setData({
+          type: 'Feature',
+          geometry: routeLineRef.current.geometry,
+        });
+
+        ensureCarLayer(leg1Coords[0]); // Spawn Car Safely
+
+        // Hit the gas pedal
+        interpRef.current = 0;
+        lastTsRef.current = null; // Reset time so car doesn't jump
+        cancelAnimationFrame(animFrameRef.current);
+        animFrameRef.current = requestAnimationFrame(animateVehicleRef.current);
+      }
+
+      // 🟡 PHASE 2: DRIVER ARRIVED
+      else if (activeRide.status === 'arrived') {
+        cancelAnimationFrame(animFrameRef.current);
+        if (pickupCoords && vehicleLayerRef.current) {
+          // Snap perfectly to pickup pin and lock camera
+          vehicleLayerRef.current.setCoords(pickupCoords);
+          map.easeTo({ center: pickupCoords, zoom: 16.5, pitch: 45, duration: 1000 });
+        }
+      }
+
+      // 🔵 PHASE 3: RIDE IN PROGRESS (Leg 2)
+      else if (activeRide.status === 'in_progress') {
+        if (journeyLegRef.current === 'inprogress') return;
+        journeyLegRef.current = 'inprogress';
+
+        // Clear Leg 1 Line
+        map.getSource(ROUTE_SOURCE_ID)?.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: [] } });
+
+        let leg2Coords = [pickupCoords, dropoffCoords];
+        if (pickupCoords && dropoffCoords) {
+          const result = await fetchDirectionsRoute(pickupCoords, dropoffCoords);
+          if (result) leg2Coords = result.coordinates;
+        }
+
+        // Draw Leg 2 Line
+        routeLineRef.current = turf.lineString(leg2Coords);
+        routeDistanceRef.current = turf.length(routeLineRef.current, { units: 'kilometers' });
+
+        map.getSource(ROUTE_SOURCE_ID)?.setData({
+          type: 'Feature',
+          geometry: routeLineRef.current.geometry,
+        });
+
+        ensureCarLayer(leg2Coords[0]); // Ensure car is still there
+
+        // Hit the gas pedal toward destination
+        interpRef.current = 0;
+        lastTsRef.current = null;
+        cancelAnimationFrame(animFrameRef.current);
+        animFrameRef.current = requestAnimationFrame(animateVehicleRef.current);
+      }
+
+      // ⚪ PHASE 4: RIDE COMPLETED
+      else if (activeRide.status === 'completed') {
+        cancelAnimationFrame(animFrameRef.current);
+        if (dropoffCoords && vehicleLayerRef.current) {
+          vehicleLayerRef.current.setCoords(dropoffCoords); // Snap to dropoff
+        }
+        // Wipe the route line from the map
+        map.getSource(ROUTE_SOURCE_ID)?.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: [] } });
+      }
+    };
+
+    syncMapToStatus();
+  }, [activeRide?.status, pickupCoords, dropoffCoords]);
+
+  // ── Safety: disable simulation on unmount ───────────────────────────────────
+  useEffect(() => {
+    return () => {
+      useRideStore.getState().setSimulatingRide(false);
+    };
+  }, []);
 
   return (
     <div

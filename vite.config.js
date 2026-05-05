@@ -11,11 +11,15 @@ export default defineConfig({
       ".trycloudflare.com"
     ],
     proxy: {
-      '/api': 'http://localhost:5000',
-      '/uploads': 'http://localhost:5000',
+      '/api': {
+        target: 'http://127.0.0.1:5000',
+        changeOrigin: true,
+      },
+      '/uploads': 'http://127.0.0.1:5000',
       '/socket.io': {
-        target: 'http://localhost:5000',
-        ws: true
+        target: 'http://127.0.0.1:5000',
+        changeOrigin: true,
+        ws: true,
       },
     },
   },

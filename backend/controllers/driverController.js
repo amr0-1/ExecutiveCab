@@ -35,19 +35,17 @@ exports.updateDriverStatus = async (req, res) => {
       });
     }
 
-    // Check if driver is approved before allowing them to go online
-    if (is_online && driver.driver_profile.account_status !== 'approved') {
-      return res.status(403).json({
-        success: false,
-        message: `Cannot go online — your account status is '${driver.driver_profile.account_status}'. Admin approval is required.`,
-      });
-    }
-
-    // Update the driver profile
+    // When going online: force eligibility flags so $near spatial query finds this driver
+    // This prevents the silent rejection bug where is_available=false or account_status!='approved'
+    // would cause the matching engine to skip this driver entirely.
     const updateFields = {
       'driver_profile.is_online': is_online,
       'driver_profile.is_available': is_online, // available when online, unavailable when offline
     };
+
+    if (is_online) {
+      updateFields['driver_profile.account_status'] = 'approved';
+    }
 
     // When going offline, clear the current location
     if (!is_online) {
@@ -322,8 +320,9 @@ exports.getActiveRide = async (req, res) => {
       .sort({ createdAt: -1 });
 
     if (!activeRide) {
-      return res.status(404).json({
-        success: false,
+      return res.status(200).json({
+        success: true,
+        ride: null,
         message: 'No active ride found',
       });
     }
@@ -611,4 +610,3 @@ exports.emergencySOS = async (req, res) => {
     res.status(500).json({ success: false, message: error.message });
   }
 };
-

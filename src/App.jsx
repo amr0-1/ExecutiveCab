@@ -91,7 +91,56 @@ function App() {
         // No active ride or error - continue normally
       });
     }
-  }, [rideStore]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  //  STRICT UI ROUTING: Socket-driven ridePhase OVERRIDES local UI phase
+  //
+  //  The Zustand store's ridePhase is the single source of truth for the
+  //  ride lifecycle. When it changes, we force the local phase to match.
+  //  This ensures that if the socket says 'active', the UI immediately
+  //  unmounts MatchingOverlay and mounts ActiveJourneyTracker.
+  // ═══════════════════════════════════════════════════════════════════════════
+  useEffect(() => {
+    const storePhase = rideStore.ridePhase;
+
+    // Only override when we're in a ride-related phase (not home/discovery/estimation)
+    if (storePhase === 'idle' && (phase === 'matching' || phase === 'active')) {
+      // Ride was cancelled or completed — return to discovery
+      console.log('[App] ridePhase → idle: resetting to discovery');
+      setActiveDriver(null);
+      setShowDriverInfo(false);
+      setJourneyLeg(null);
+      setPhase('discovery');
+    }
+
+    if (storePhase === 'matched' && phase === 'matching') {
+      // Driver accepted — hydrate activeDriver and transition to active
+      console.log('[App] ridePhase → matched: transitioning to active');
+      const driver = rideStore.matchedDriver;
+      if (driver) {
+        setActiveDriver(driver);
+        setShowDriverInfo(false);
+        // Brief delay for the MatchingOverlay reveal animation
+        setTimeout(() => setPhase('active'), 1800);
+      }
+    }
+
+    if (storePhase === 'active' && phase !== 'active' && phase !== 'home' && phase !== 'discovery' && phase !== 'estimation') {
+      // Socket says ride is active — force UI to active immediately
+      console.log('[App] ridePhase → active: forcing phase to active');
+      const driver = rideStore.matchedDriver;
+      if (driver) setActiveDriver(driver);
+      setPhase('active');
+    }
+
+    if (storePhase === 'completed' && phase === 'active') {
+      // Ride completed — trigger rating modal
+      console.log('[App] ridePhase → completed: showing rating');
+      setShowRating(true);
+    }
+  }, [rideStore.ridePhase, rideStore.matchedDriver, phase]);
 
   // ── home → discovery ─────────────────────────────────────────────────────
   const handleHomeEnter = useCallback(() => {
@@ -273,16 +322,10 @@ function App() {
     return () => socketService.disconnect();
   }, []);
 
-  // ── Socket: Listen for ride completion to show rating modal ─────────────
-  useEffect(() => {
-    const unsubStatus = socketService.onRideStatusChange((data) => {
-      if (data.status === 'completed' && rideStore.activeRide) {
-        setShowRating(true);
-      }
-    });
-
-    return () => unsubStatus();
-  }, [rideStore.activeRide]);
+  // ── Rating is now handled by the ridePhase sync useEffect above ──────────
+  // The Zustand store sets ridePhase='completed' on ride:status-change,
+  // which triggers the rating modal via the phase override effect.
+  // No direct socket listener is needed here — prevents double-registration.
 
   // ── Rating handlers ─────────────────────────────────────────────────────
   const handleRatingSubmit = useCallback(async ({ score, comment }) => {
