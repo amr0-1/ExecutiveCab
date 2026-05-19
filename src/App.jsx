@@ -16,6 +16,7 @@ import DriverOnboarding      from './components/driver/auth/DriverOnboarding';
 import GhostRideConflictModal from './components/GhostRideConflictModal';
 import PostRideRating       from './components/PostRideRating';
 import CancelConfirmModal   from './components/CancelConfirmModal';
+import ComplaintModal       from './components/ComplaintModal';
 import { normalizeRole, getUser } from './utils/devAuth';
 import useRideStore          from './store/useRideStore';
 import socketService         from './services/socketService';
@@ -78,6 +79,9 @@ function App() {
   // Cancel Confirmation Modal state
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
 
+  // Passenger Complaint Modal state
+  const [showComplaint, setShowComplaint] = useState(false);
+
   // ── Check for active ride on mount (persist state across reloads) ──────────
   useEffect(() => {
     const user = getUser();
@@ -98,45 +102,55 @@ function App() {
   //  STRICT UI ROUTING: Socket-driven ridePhase OVERRIDES local UI phase
   //
   //  The Zustand store's ridePhase is the single source of truth for the
-  //  ride lifecycle. When it changes, we force the local phase to match.
-  //  This ensures that if the socket says 'active', the UI immediately
-  //  unmounts MatchingOverlay and mounts ActiveJourneyTracker.
+  //  ride lifecycle.  This effect ONLY handles reload recovery and forced
+  //  state corrections.  The matching → active transition is OWNED by the
+  //  MatchingOverlay's onDriverMatched callback (no competing setTimeout).
   // ═══════════════════════════════════════════════════════════════════════════
   useEffect(() => {
     const storePhase = rideStore.ridePhase;
 
-    // Only override when we're in a ride-related phase (not home/discovery/estimation)
+    // ── IDLE: Ride cancelled or auto-cleared — return to discovery ─────────
     if (storePhase === 'idle' && (phase === 'matching' || phase === 'active')) {
-      // Ride was cancelled or completed — return to discovery
       console.log('[App] ridePhase → idle: resetting to discovery');
       setActiveDriver(null);
       setShowDriverInfo(false);
       setJourneyLeg(null);
+      setShowRating(false);
       setPhase('discovery');
+      return;
     }
 
-    if (storePhase === 'matched' && phase === 'matching') {
-      // Driver accepted — hydrate activeDriver and transition to active
-      console.log('[App] ridePhase → matched: transitioning to active');
+    // ── MATCHED: Hydrate driver data ONLY — no phase change here ──────────
+    //  The MatchingOverlay's own onDriverMatched fires after its reveal
+    //  animation completes, which calls handleDriverMatched → setPhase('active').
+    //  This prevents the 1800ms setTimeout race that caused MatchingOverlay
+    //  and ActiveJourneyTracker to render simultaneously.
+    if (storePhase === 'matched') {
       const driver = rideStore.matchedDriver;
       if (driver) {
         setActiveDriver(driver);
         setShowDriverInfo(false);
-        // Brief delay for the MatchingOverlay reveal animation
-        setTimeout(() => setPhase('active'), 1800);
       }
+      // Reload recovery: if we're NOT on the matching screen (e.g., hard
+      // page refresh), skip the animation and jump straight to active.
+      if (phase !== 'matching' && phase !== 'active') {
+        console.log('[App] ridePhase → matched (reload recovery): jumping to active');
+        setPhase('active');
+      }
+      return;
     }
 
+    // ── ACTIVE: Force UI catch-up if socket pushed status past matched ─────
     if (storePhase === 'active' && phase !== 'active' && phase !== 'home' && phase !== 'discovery' && phase !== 'estimation') {
-      // Socket says ride is active — force UI to active immediately
       console.log('[App] ridePhase → active: forcing phase to active');
       const driver = rideStore.matchedDriver;
       if (driver) setActiveDriver(driver);
       setPhase('active');
+      return;
     }
 
-    if (storePhase === 'completed' && phase === 'active') {
-      // Ride completed — trigger rating modal
+    // ── COMPLETED: Show rating regardless of current UI phase ──────────────
+    if (storePhase === 'completed') {
       console.log('[App] ridePhase → completed: showing rating');
       setShowRating(true);
     }
@@ -486,8 +500,11 @@ function App() {
             )}
 
             {/* ── Active journey bottom banner ──────────────────────────── */}
+            {/* Guarded by BOTH local phase AND Zustand ridePhase to prevent  */}
+            {/* leaking into the 'completed' state (where PostRideRating owns */}
+            {/* the screen).                                                 */}
             <AnimatePresence>
-              {phase === 'active' && activeDriver && (
+              {phase === 'active' && activeDriver && rideStore.ridePhase !== 'completed' && rideStore.ridePhase !== 'idle' && (
                 <ActiveJourneyTracker
                   key="active-journey"
                   driver={activeDriver}
@@ -541,23 +558,68 @@ function App() {
         onClose={handleCloseConflictModal}
       />
 
-      {/* ── Post-Ride Rating Modal ──────────────────────────────────── */}
-      <PostRideRating
-        visible={showRating}
-        driver={activeDriver}
-        ride={rideStore.activeRide}
-        onSubmit={handleRatingSubmit}
-        onSkip={handleRatingSkip}
-        loading={ratingLoading}
-      />
+      {/* ════════════════════════════════════════════════════════════════
+          HIGH Z-INDEX MODAL LAYER (Ensures UI is never buried by Map)
+          ════════════════════════════════════════════════════════════════ */}
+      <div style={{ position: 'relative', zIndex: 999999 }}>
+        
+        {/* ── Post-Ride Rating Modal ──────────────────────────────────── */}
+        {/* Fix: Bind directly to rideStore.showRating to prevent sync issues */}
+        <PostRideRating
+          visible={rideStore.showRating && rideStore.ridePhase === 'completed'}
+          driver={activeDriver}
+          ride={rideStore.activeRide}
+          onSubmit={handleRatingSubmit}
+          onSkip={handleRatingSkip}
+          loading={ratingLoading}
+        />
 
-      {/* ── Cancel Confirmation Modal ──────────────────────────────── */}
-      <CancelConfirmModal
-        visible={showCancelConfirm}
-        onConfirm={handleCancel}
-        onCancel={() => setShowCancelConfirm(false)}
-        loading={false}
-      />
+        {/* ── Passenger Complaint Modal ───────────────────────────────── */}
+        <AnimatePresence>
+          {showComplaint && (
+            <ComplaintModal 
+              open={showComplaint} 
+              onClose={() => setShowComplaint(false)} 
+              rideId={rideStore.activeRide?._id}
+            />
+          )}
+        </AnimatePresence>
+
+        {/* ── Floating Emergency / Report Button ──────────────────────── */}
+        {/* Fix: Kept visible during BOTH 'active' and 'completed' phases so 
+            user can report an issue after arriving. */}
+        <AnimatePresence>
+          {(phase === 'active' || rideStore.ridePhase === 'completed') && (
+            <motion.button
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => setShowComplaint(true)}
+              style={{
+                position: 'fixed', top: '90px', right: '20px',
+                backgroundColor: '#0a0a0a', border: '1px solid #333',
+                color: '#fff', padding: '10px 18px', borderRadius: '30px',
+                boxShadow: '0 8px 24px rgba(0,0,0,0.8)', fontFamily: 'monospace',
+                fontSize: '0.85rem', fontWeight: 'bold', letterSpacing: '1px',
+                display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer'
+              }}
+            >
+              <span style={{ color: '#ff4444', fontSize: '1.2rem' }}>•</span>
+              REPORT ISSUE
+            </motion.button>
+          )}
+        </AnimatePresence>
+
+        {/* ── Cancel Confirmation Modal ──────────────────────────────── */}
+        <CancelConfirmModal
+          visible={showCancelConfirm}
+          onConfirm={handleCancel}
+          onCancel={() => setShowCancelConfirm(false)}
+          loading={false}
+        />
+      </div>
 
     </div>
   );

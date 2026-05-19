@@ -99,6 +99,15 @@ export const createIncident = (data) => apiFetch('/incidents', {
   body: JSON.stringify(data),
 });
 
+/** Get all user-submitted complaints (from both passengers AND drivers) */
+export const getComplaints = ({ page = 1, limit = 100, status, priority, category } = {}) => {
+  const params = new URLSearchParams({ page, limit });
+  if (status) params.set('status', status);
+  if (priority) params.set('priority', priority);
+  if (category) params.set('category', category);
+  return apiFetch(`/complaints?${params}`);
+};
+
 // ─── Audit Log endpoints ───────────────────────────────────────────────────────
 
 /** Get audit logs */

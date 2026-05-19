@@ -1,63 +1,64 @@
 /* ═══════════════════════════════════════════════════════════════════════════════
- *  CancelConfirmModal.css — Smoked Glass Cancel Confirmation
+ *  CancelConfirmModal.css — Vantablack Full-Screen Cancel Overlay
  *
- *  CRITICAL: Uses strict viewport containment to prevent modal from rendering
- *  off-screen on mobile or when keyboard is open.
+ *  Uses the same position:fixed + flex centering pattern as PostRideRating
+ *  to ESCAPE any parent transform/stacking-context traps.
  *
- *  Fixes: position: fixed, inset: 0, z-index layering, flex centering
+ *  Fixes: single overlay div handles backdrop + centering, separate card inside
  * ═══════════════════════════════════════════════════════════════════════════════ */
 
-/* ── Scrim — Full viewport overlay ──────────────────────────────────────────── */
-.ccm-scrim {
-  position: fixed;
-  inset: 0;
-  /* Ensure full viewport coverage regardless of scroll position */
-  position: fixed;
+/* ── Full-screen overlay — escapes ALL parent constraints ─────────────── */
+.cancel-overlay {
+  position: fixed !important;
   top: 0;
   left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 998;
-  background: rgba(0, 0, 0, 0.8);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-}
+  width: 100vw;
+  height: 100vh;
+  z-index: 9999999;
 
-/* ── Modal — Strict viewport containment ──────────────────────────────────────── */
-.ccm {
-  /* CRITICAL: Fixed positioning with inset: 0 for viewport containment */
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 999;
+  /* Smoked glass Vantablack backdrop */
+  background-color: rgba(5, 5, 5, 0.90);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 
-  /* Center the modal using flexbox */
+  /* Center the modal perfectly */
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
 
-  /* Allow scrolling within the modal if content exceeds viewport */
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: 20px;
-
-  /* Smoked Glass */
-  background: rgba(10, 10, 10, 0.92);
-  backdrop-filter: blur(32px);
-  -webkit-backdrop-filter: blur(32px);
-  border: 1px solid rgba(200, 191, 176, 0.12);
-  border-radius: 20px;
-
-  box-shadow:
-    0 0 0 1px rgba(200, 191, 176, 0.04),
-    0 32px 100px rgba(0, 0, 0, 0.8),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  /* Reset any rogue margins/padding */
+  margin: 0;
+  padding: 0;
 }
 
-/* ── Close button ─────────────────────────────────────────────────────────── */
+/* ── Modal card — Machined Metal ──────────────────────────────────────── */
+.cancel-modal-card {
+  position: relative;
+  background-color: #0a0a0a;
+  border: 1px solid #222;
+  border-radius: 24px;
+  width: 90%;
+  max-width: 400px;
+  padding: 32px 28px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255,255,255,0.05);
+  color: #fff;
+  font-family: 'Inter', system-ui, sans-serif;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 20px;
+
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.cancel-modal-card::-webkit-scrollbar {
+  display: none;
+}
+
+/* ── Close button ─────────────────────────────────────────────────────── */
 .ccm__close {
   position: absolute;
   top: 16px;
@@ -81,7 +82,7 @@
   color: rgba(200, 191, 176, 0.9);
 }
 
-/* ── Icon ────────────────────────────────────────────────────────────────── */
+/* ── Icon ────────────────────────────────────────────────────────────── */
 .ccm__icon {
   display: flex;
   align-items: center;
@@ -94,7 +95,7 @@
   color: rgba(255, 140, 100, 0.9);
 }
 
-/* ── Title ──────────────────────────────────────────────────────────────── */
+/* ── Title ──────────────────────────────────────────────────────────── */
 .ccm__title {
   font-family: 'Geometric', 'DM Sans', -apple-system, sans-serif;
   font-size: 1.25rem;
@@ -104,7 +105,7 @@
   letter-spacing: 0.02em;
 }
 
-/* ── Description ────────────────────────────────────────────────────────── */
+/* ── Description ────────────────────────────────────────────────────── */
 .ccm__desc {
   font-family: 'Geometric', 'DM Sans', -apple-system, sans-serif;
   font-size: 0.875rem;
@@ -116,7 +117,7 @@
   max-width: 300px;
 }
 
-/* ── Actions ─────────────────────────────────────────────────────────────── */
+/* ── Actions ─────────────────────────────────────────────────────────── */
 .ccm__actions {
   display: flex;
   gap: 12px;

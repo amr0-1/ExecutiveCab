@@ -12,6 +12,7 @@ const NAV_ITEMS = [
   { id: 'request',  icon: '⟁', label: 'Ride Request' },
   { id: 'earnings', icon: '₹', label: 'Earnings' },
   { id: 'rides',    icon: '⟐', label: 'Ride History' },
+  { id: 'support',  icon: '⚑', label: 'Support' },
 ];
 
 function getTimeGreeting() {

@@ -8,6 +8,7 @@
 const User = require('../models/User');
 const Ride = require('../models/Ride');
 const Transaction = require('../models/Transaction');
+const Rating = require('../models/Rating');
 const sendEmail = require('../utils/sendEmail');
 const emailTemplates = require('../utils/emailTemplates');
 
@@ -610,14 +611,94 @@ exports.getTransactions = async (req, res) => {
 };
 
 // ─── GET /api/admin/fleet-assets ───────────────────────────────────────────
-// Fetch all drivers with vehicle details projected as fleet assets
+// Fetch all drivers with vehicle details + aggregated ratings
+// Uses a SINGLE $lookup + $group pipeline (no N+1 queries)
 exports.getFleetAssets = async (req, res) => {
   try {
-    const drivers = await User.find({ role: 'driver' })
-      .select('name driver_profile current_location active_ride')
-      .lean();
+    const pipeline = [
+      // Step 1: Match only drivers
+      { $match: { role: 'driver' } },
 
-    const assets = drivers.map((d) => {
+      // Step 2: Project relevant fields before $lookup
+      {
+        $project: {
+          name: 1,
+          driver_profile: 1,
+          active_ride: 1,
+        },
+      },
+
+      // Step 3: $lookup into the ratings collection
+      // Join on the driver's _id = ratings.reviewee (the person being rated)
+      {
+        $lookup: {
+          from: 'ratings',
+          localField: '_id',
+          foreignField: 'reviewee',
+          as: 'ratings',
+        },
+      },
+
+      // Step 4: Add computed rating fields
+      {
+        $addFields: {
+          // Average score from all ratings, fallback to driver_profile.average_rating or 5.0
+          computedAvgRating: {
+            $cond: [
+              { $gt: [{ $size: '$ratings' }, 0] },
+              { $avg: '$ratings.score' },
+              { $ifNull: ['$driver_profile.average_rating', 5.0] },
+            ],
+          },
+          totalRatings: { $size: '$ratings' },
+
+          // Star histogram: count of each score 1–5
+          ratingBreakdown: {
+            1: {
+              $size: {
+                $filter: { input: '$ratings', as: 'r', cond: { $eq: ['$$r.score', 1] } },
+              },
+            },
+            2: {
+              $size: {
+                $filter: { input: '$ratings', as: 'r', cond: { $eq: ['$$r.score', 2] } },
+              },
+            },
+            3: {
+              $size: {
+                $filter: { input: '$ratings', as: 'r', cond: { $eq: ['$$r.score', 3] } },
+              },
+            },
+            4: {
+              $size: {
+                $filter: { input: '$ratings', as: 'r', cond: { $eq: ['$$r.score', 4] } },
+              },
+            },
+            5: {
+              $size: {
+                $filter: { input: '$ratings', as: 'r', cond: { $eq: ['$$r.score', 5] } },
+              },
+            },
+          },
+
+          // Last 30 ratings as a trend array for sparkline display
+          ratingTrend: {
+            $map: {
+              input: { $slice: ['$ratings', -30] },
+              as: 'r',
+              in: '$$r.score',
+            },
+          },
+        },
+      },
+
+      // Step 5: Drop the raw ratings array to reduce payload size
+      { $project: { ratings: 0 } },
+    ];
+
+    const rawDrivers = await User.aggregate(pipeline);
+
+    const assets = rawDrivers.map((d) => {
       const veh = d.driver_profile?.vehicle || {};
       const isOnline = d.driver_profile?.is_online || false;
       const isAvailable = d.driver_profile?.is_available || false;
@@ -646,7 +727,10 @@ exports.getFleetAssets = async (req, res) => {
         assetStatus,
         acceptanceRate: 0, // would need ride stats aggregation
         totalTrips: d.driver_profile?.total_trips ?? 0,
-        averageRating: d.driver_profile?.average_rating ?? 5.0,
+        averageRating: Math.round((d.computedAvgRating ?? 5.0) * 100) / 100,
+        totalRatings: d.totalRatings ?? 0,
+        ratingBreakdown: d.ratingBreakdown ?? { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+        ratingTrend: d.ratingTrend ?? [],
       };
     });
 

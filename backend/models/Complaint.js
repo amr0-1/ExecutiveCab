@@ -37,6 +37,7 @@ const complaintSchema = new mongoose.Schema({
     type: String,
     enum: [
       'driver_behavior',
+      'passenger_behavior',
       'vehicle_condition',
       'route_issue',
       'fare_dispute',
@@ -68,11 +69,10 @@ complaintSchema.index({ status: 1, priority: -1 });
 complaintSchema.index({ rideId: 1 });
 
 // Pre-save middleware to set resolvedAt when status changes to resolved
-complaintSchema.pre('save', function(next) {
+complaintSchema.pre('save', function() {
   if (this.isModified('status') && this.status === 'resolved' && !this.resolvedAt) {
     this.resolvedAt = new Date();
   }
-  next();
 });
 
 // Virtual for ticket ID

@@ -558,7 +558,7 @@ function createIdleDriversLayer(drivers) {
 //    • The SVG DOM marker is rendered at the vehicle position to provide the
 //      halo glow effect; it is visually superseded by the GLB once loaded.
 // ═══════════════════════════════════════════════════════════════════════════════
-export default function ExecutiveMap({ phase = 'discovery', activeRide: activeRideProp, onVehicleMove, userLocation, onMapClick, routeCoords, pickupCoords, dropoffCoords, onJourneyLegChange }) {
+export default function ExecutiveMap({ phase = 'discovery', activeRide: activeRideProp, onVehicleMove, userLocation, onMapClick, routeCoords, pickupCoords, dropoffCoords, onJourneyLegChange, isDriverMode = false }) {
   const mapContainerRef       = useRef(null);
   const mapRef                = useRef(null);
   const idleLayerRef          = useRef(null);       // createIdleDriversLayer() instance
@@ -1223,26 +1223,26 @@ export default function ExecutiveMap({ phase = 'discovery', activeRide: activeRi
   }, [phase, startActiveRide, showConfirmVehicle]);
 
 
-  // ── PURE SIMULATION CONTROLLER (No Sockets) ─────────────────────────────
-  // This completely overrides live GPS and explicitly animates the car based 
-  // ONLY on the backend ride status (accepted -> arrived -> in_progress -> completed)
+  // ── PURE SIMULATION & ROUTE CONTROLLER ─────────────────────────────
   const activeRide = useRideStore((s) => s.activeRide);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !map.isStyleLoaded() || !activeRide) return;
 
+    // 🚨 BULLETPROOF FALLBACKS: Prevent Turf.js from crashing if props are null
+    const actualPickup = pickupCoords || activeRide?.pickup?.coordinates;
+    const actualDropoff = dropoffCoords || activeRide?.dropoff?.coordinates;
+
     const syncMapToStatus = async () => {
       
-      // 🚨 HELPER: Safely attach the 3D car WITHOUT destroying it.
-      // This prevents the GLB model from vanishing while loading.
       const ensureCarLayer = (startCoord) => {
-        if (!map.getLayer('3d-car-layer')) {
+        if (!map.getLayer('3d-car-layer') && startCoord) {
           const layer = createVehicleLayer(startCoord);
           vehicleLayerRef.current = layer;
           map.addLayer(layer);
         }
-        if (vehicleLayerRef.current) {
+        if (vehicleLayerRef.current && startCoord) {
            vehicleLayerRef.current.setScaleMode('active');
            vehicleLayerRef.current.setCoords(startCoord);
         }
@@ -1250,47 +1250,44 @@ export default function ExecutiveMap({ phase = 'discovery', activeRide: activeRi
 
       // 🟢 PHASE 1: DRIVER TO PICKUP (Leg 1)
       if (activeRide.status === 'accepted' || activeRide.status === 'en_route_to_pickup') {
-        if (journeyLegRef.current === 'enroute') return; // Prevent loop
+        if (journeyLegRef.current === 'enroute') return; 
         journeyLegRef.current = 'enroute';
         disposeIdleLayer();
 
-        // Wipe destination lines
         map.getSource(ROUTE_SOURCE_ID)?.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: [] } });
 
-        // Force the driver to spawn ~1.5km away so we can watch them drive in
-        let driverStart = pickupCoords ? [pickupCoords[0] - 0.015, pickupCoords[1] + 0.010] : [0,0];
+        let driverStart = actualPickup ? [actualPickup[0] - 0.015, actualPickup[1] + 0.010] : [0,0];
+        let leg1Coords = [driverStart, actualPickup].filter(Boolean); 
 
-        let leg1Coords = [driverStart, pickupCoords]; 
-        if (pickupCoords) {
-          const result = await fetchDirectionsRoute(driverStart, pickupCoords);
+        if (actualPickup && leg1Coords.length === 2) {
+          const result = await fetchDirectionsRoute(driverStart, actualPickup);
           if (result) leg1Coords = result.coordinates;
+          
+          routeLineRef.current = turf.lineString(leg1Coords);
+          routeDistanceRef.current = turf.length(routeLineRef.current, { units: 'kilometers' });
+
+          map.getSource(ROUTE_SOURCE_ID)?.setData({ type: 'Feature', geometry: routeLineRef.current.geometry });
+          ensureCarLayer(leg1Coords[0]); 
         }
 
-        // Draw Leg 1 Line
-        routeLineRef.current = turf.lineString(leg1Coords);
-        routeDistanceRef.current = turf.length(routeLineRef.current, { units: 'kilometers' });
-
-        map.getSource(ROUTE_SOURCE_ID)?.setData({
-          type: 'Feature',
-          geometry: routeLineRef.current.geometry,
-        });
-
-        ensureCarLayer(leg1Coords[0]); // Spawn Car Safely
-
-        // Hit the gas pedal
-        interpRef.current = 0;
-        lastTsRef.current = null; // Reset time so car doesn't jump
-        cancelAnimationFrame(animFrameRef.current);
-        animFrameRef.current = requestAnimationFrame(animateVehicleRef.current);
+        // 🚨 PASSENGER ONLY: Hit the simulation gas pedal. Driver uses raw GPS hook below.
+        if (!isDriverMode) {
+          interpRef.current = 0;
+          lastTsRef.current = null; 
+          cancelAnimationFrame(animFrameRef.current);
+          animFrameRef.current = requestAnimationFrame(animateVehicleRef.current);
+        }
       }
 
       // 🟡 PHASE 2: DRIVER ARRIVED
       else if (activeRide.status === 'arrived') {
-        cancelAnimationFrame(animFrameRef.current);
-        if (pickupCoords && vehicleLayerRef.current) {
-          // Snap perfectly to pickup pin and lock camera
-          vehicleLayerRef.current.setCoords(pickupCoords);
-          map.easeTo({ center: pickupCoords, zoom: 16.5, pitch: 45, duration: 1000 });
+        if (!isDriverMode) cancelAnimationFrame(animFrameRef.current);
+        
+        if (actualPickup && vehicleLayerRef.current && !isDriverMode) {
+          vehicleLayerRef.current.setCoords(actualPickup);
+        }
+        if (actualPickup) {
+          map.flyTo({ center: actualPickup, zoom: 14.5, pitch: 0, bearing: 0, duration: 2000 });
         }
       }
 
@@ -1299,46 +1296,43 @@ export default function ExecutiveMap({ phase = 'discovery', activeRide: activeRi
         if (journeyLegRef.current === 'inprogress') return;
         journeyLegRef.current = 'inprogress';
 
-        // Clear Leg 1 Line
         map.getSource(ROUTE_SOURCE_ID)?.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: [] } });
 
-        let leg2Coords = [pickupCoords, dropoffCoords];
-        if (pickupCoords && dropoffCoords) {
-          const result = await fetchDirectionsRoute(pickupCoords, dropoffCoords);
+        let leg2Coords = [actualPickup, actualDropoff].filter(Boolean);
+        if (actualPickup && actualDropoff) {
+          const result = await fetchDirectionsRoute(actualPickup, actualDropoff);
           if (result) leg2Coords = result.coordinates;
+
+          routeLineRef.current = turf.lineString(leg2Coords);
+          routeDistanceRef.current = turf.length(routeLineRef.current, { units: 'kilometers' });
+
+          map.getSource(ROUTE_SOURCE_ID)?.setData({ type: 'Feature', geometry: routeLineRef.current.geometry });
+          ensureCarLayer(leg2Coords[0]); 
         }
 
-        // Draw Leg 2 Line
-        routeLineRef.current = turf.lineString(leg2Coords);
-        routeDistanceRef.current = turf.length(routeLineRef.current, { units: 'kilometers' });
-
-        map.getSource(ROUTE_SOURCE_ID)?.setData({
-          type: 'Feature',
-          geometry: routeLineRef.current.geometry,
-        });
-
-        ensureCarLayer(leg2Coords[0]); // Ensure car is still there
-
-        // Hit the gas pedal toward destination
-        interpRef.current = 0;
-        lastTsRef.current = null;
-        cancelAnimationFrame(animFrameRef.current);
-        animFrameRef.current = requestAnimationFrame(animateVehicleRef.current);
+        if (!isDriverMode) {
+          interpRef.current = 0;
+          lastTsRef.current = null;
+          cancelAnimationFrame(animFrameRef.current);
+          animFrameRef.current = requestAnimationFrame(animateVehicleRef.current);
+        }
       }
 
       // ⚪ PHASE 4: RIDE COMPLETED
       else if (activeRide.status === 'completed') {
-        cancelAnimationFrame(animFrameRef.current);
-        if (dropoffCoords && vehicleLayerRef.current) {
-          vehicleLayerRef.current.setCoords(dropoffCoords); // Snap to dropoff
+        if (!isDriverMode) cancelAnimationFrame(animFrameRef.current);
+        if (actualDropoff && vehicleLayerRef.current && !isDriverMode) {
+          vehicleLayerRef.current.setCoords(actualDropoff); 
         }
-        // Wipe the route line from the map
         map.getSource(ROUTE_SOURCE_ID)?.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: [] } });
+        if (actualDropoff) {
+          map.flyTo({ center: actualDropoff, zoom: 14.5, pitch: 0, bearing: 0, duration: 2000 });
+        }
       }
     };
 
     syncMapToStatus();
-  }, [activeRide?.status, pickupCoords, dropoffCoords]);
+  }, [activeRide?.status, pickupCoords, dropoffCoords, isDriverMode]);
 
   // ── Safety: disable simulation on unmount ───────────────────────────────────
   useEffect(() => {

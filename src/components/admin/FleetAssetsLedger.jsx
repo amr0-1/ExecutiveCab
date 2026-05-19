@@ -209,6 +209,7 @@ export default function FleetAssetsLedger({ onRowClick }) {
             <col className="fal__col-driver" />
             <col className="fal__col-vehicle" />
             <col className="fal__col-plate" />
+            <col className="fal__col-rating" />
             <col className="fal__col-status" />
           </colgroup>
 
@@ -229,6 +230,7 @@ export default function FleetAssetsLedger({ onRowClick }) {
               <th className="fal__th" scope="col">Driver</th>
               <th className="fal__th" scope="col">Vehicle</th>
               <th className="fal__th" scope="col">License Plate</th>
+              <th className="fal__th" scope="col">Rating</th>
               <th className="fal__th" scope="col">Status</th>
             </tr>
           </thead>
@@ -236,7 +238,7 @@ export default function FleetAssetsLedger({ onRowClick }) {
           <tbody>
             {assets.length === 0 && (
               <tr>
-                <td colSpan={5} className="fal__empty">{loading ? 'Loading fleet assets…' : 'No fleet assets found'}</td>
+                <td colSpan={6} className="fal__empty">{loading ? 'Loading fleet assets…' : 'No fleet assets found'}</td>
               </tr>
             )}
             {assets.map((asset) => {
@@ -272,6 +274,11 @@ export default function FleetAssetsLedger({ onRowClick }) {
                   </td>
                   <td className="fal__td">
                     <span className="fal__plate">{asset.licensePlate}</span>
+                  </td>
+                  <td className="fal__td">
+                    <span className="fal__rating" style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '0.78rem', color: 'rgba(200,191,176,0.85)' }}>
+                      ★ {(asset.averageRating ?? 5.0).toFixed(1)}
+                    </span>
                   </td>
                   <td className="fal__td">
                     <StatusBadge status={asset.assetStatus} />

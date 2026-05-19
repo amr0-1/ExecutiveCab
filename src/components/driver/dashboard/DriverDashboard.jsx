@@ -9,6 +9,7 @@ import RideRequestSheet from '../ride/RideRequestSheet';
 import ActiveNavigationUI from '../ride/ActiveNavigationUI';
 import RideCompletionSheet from '../ride/RideCompletionSheet';
 import DriverMap from '../map/DriverMap';
+import DriverComplaintPanel from '../support/DriverComplaintPanel';
 import socketService from '../../../services/socketService';
 import useDriverStore from '../../../store/useDriverStore';
 import { getUser } from '../../../utils/devAuth';
@@ -51,6 +52,7 @@ export default function DriverDashboard() {
   const previousCoordsRef = useRef(null);
   const [driverLocation, setDriverLocation] = useState(null);
   const [toggleError, setToggleError] = useState(null);
+  const [complaintOpen, setComplaintOpen] = useState(false);
 
   // ── Zustand driver store — centralized socket state ─────────────────────
   const {
@@ -467,6 +469,61 @@ export default function DriverDashboard() {
               transition={{ type: 'spring', ...HEAVY_SPRING }}
             >
               <DriverProfile />
+            </motion.div>
+          )}
+          {activeTab === 'support' && (
+            <motion.div
+              key="support"
+              className="dd__section"
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ type: 'spring', ...HEAVY_SPRING }}
+            >
+              <div style={{ padding: '8px 0' }}>
+                <span style={{
+                  fontFamily: "'JetBrains Mono', monospace",
+                  fontSize: '0.68rem',
+                  letterSpacing: '0.12em',
+                  textTransform: 'uppercase',
+                  color: 'rgba(200,191,176,0.4)',
+                }}>SUPPORT · COMPLAINTS</span>
+                <h2 style={{
+                  fontFamily: "'Geometric', 'DM Sans', sans-serif",
+                  fontSize: '1.2rem',
+                  fontWeight: 700,
+                  color: 'rgba(200,191,176,0.95)',
+                  margin: '6px 0 16px',
+                }}>Driver Support</h2>
+                <motion.button
+                  style={{
+                    width: '100%',
+                    padding: '14px 20px',
+                    borderRadius: '12px',
+                    border: '1px solid rgba(200,191,176,0.15)',
+                    background: 'rgba(200,191,176,0.06)',
+                    color: 'rgba(200,191,176,0.85)',
+                    fontFamily: "'Geometric', 'DM Sans', sans-serif",
+                    fontSize: '0.85rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                  }}
+                  whileHover={{ scale: 1.01, background: 'rgba(200,191,176,0.1)' }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => setComplaintOpen(true)}
+                >
+                  <span style={{ fontSize: '1rem' }}>⚑</span>
+                  File a Complaint
+                </motion.button>
+              </div>
+
+              <DriverComplaintPanel
+                open={complaintOpen}
+                onClose={() => setComplaintOpen(false)}
+              />
             </motion.div>
           )}
         </AnimatePresence>

@@ -99,7 +99,7 @@ router.get('/complaints', async (req, res) => {
 
     const [complaints, total] = await Promise.all([
       Complaint.find(filter)
-        .populate('user', 'name email phone')
+        .populate('user', 'name email phone role')
         .populate('rideId', 'pickup_address dropoff_address status tier final_fare')
         .populate('resolvedBy', 'name email')
         .sort({ createdAt: -1 })
